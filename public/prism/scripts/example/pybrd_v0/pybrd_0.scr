@@ -1,6 +1,6 @@
 // Example: MicroPython board test script
 // !! NOTE: Only works if there is a provisioned Micro Python board on USB !!
-// !!       See public/prism/drivers/iba01/upybrd.py for provision instructions
+// !!       See public/prism/drivers/iba01/README.txt for provision instructions
 {
   "info": {
     "product": "pybrd_1",
@@ -28,7 +28,7 @@
                                           "min": 1,  "max": 2.3,  "scale": 0.0008057, "unit": "UNIT_VOLTS" },
 
         {"id": "PYBRD0020_adc_read",      "enable": true,  "pin": "TEMP", "samples": 2,
-                                          "min": 19, "max": 27, "unit": "UNIT_CELCIUS" },
+                                          "min": 19, "max": 47, "unit": "UNIT_CELCIUS" },
 
         {"id": "PYBRD0020_adc_read",      "enable": true,  "pin": "VBAT", "samples": 2,
                                           "min": 0, "max": 4, "unit": "UNIT_VOLTS" },
