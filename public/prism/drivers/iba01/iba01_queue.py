@@ -5,19 +5,26 @@ class MicroPyQueue(object):
     """ Special Queue for sending commands and getting return items from a MicroPython Process
 
     """
+    MAX_ITEMS = 10
 
-    def __init__(self):
+    def __init__(self, max_items=MAX_ITEMS):
         self.lock = _thread.allocate_lock()
         self.items = []
+        self.max_items = max_items
 
     def put(self, item):
         """ Put an item into the queue
 
         :param item: dict of format, {"method": <class_method>, "args": <args>}
-        :return: None
+        :return: True on queue, False on error or too many items
         """
+        ret = True
         with self.lock:
+            if len(self.items) >= self.max_items:
+                self.items.pop()
+                ret = False
             self.items.append(item)
+        return ret
 
     def get(self, method=None, all=False):
         """ Get an item from the queue
