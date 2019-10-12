@@ -6,8 +6,6 @@ Sistemi Corp, copyright, all rights reserved, 2019
 Notes:
 1)
 """
-import pyb
-import machine
 from time import sleep_ms
 
 from iba01_const import *
@@ -62,8 +60,8 @@ class Supply12(object):
 
     LDO_ENABLE_SHIFT = 6    # bit location of the LDOs enable pin
 
-    LDO_VOLTAGE_MIN = [1650, 500]   # LDO output minimum, based on type index
-    LDO_VOLTAGE_MAX = 3500          # LDO output maximum
+    LDO_VOLTAGE_MIN = [1650,  500]  # LDO output minimum, based on type index
+    LDO_VOLTAGE_MAX = [4500, 3500]  # LDO output maximum, based on type index
     LDO_SET_VOLTAGE_MASK = 0x3f     # mask of the voltage set pins
     LDO_VOLTAGE_50mv = 50           # LSB of the LDO volt range
     LDO_VOLTAGE_50mv_SHIFT = 0      # register location of the 50mv pin
@@ -131,6 +129,8 @@ class Supply12(object):
         if self._debug:
             self._debug("reset CONFIG_P0 0x{:02x}".format(val), 115, _DEBUG_FILE, self._name)
 
+        self.voltage_mv(self.LDO_VOLTAGE_MIN[self._type])
+
     def _state(self):
         # for debugging, print everything
         pass
@@ -173,7 +173,7 @@ class Supply12(object):
         :return: success, voltage_mv
         """
         # validate voltage_mv, check range, and divisible by 50 mV
-        if self.LDO_VOLTAGE_MIN[self._type] <= voltage_mv <= self.LDO_VOLTAGE_MAX and (voltage_mv % self.LDO_VOLTAGE_50mv) == 0:
+        if self.LDO_VOLTAGE_MIN[self._type] <= voltage_mv <= self.LDO_VOLTAGE_MAX[self._type] and (voltage_mv % self.LDO_VOLTAGE_50mv) == 0:
             self._voltage_mv = voltage_mv
             # set the LDO control pins via the I2C GPIO mux
             set_voltage = 0
