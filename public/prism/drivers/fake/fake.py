@@ -28,8 +28,6 @@ class HWDriver(object):
         "drivers": ["public.prism.drivers.fake.fake"]
       },
 
-    drivers is a list, so multiple HWDriver can be called.
-
     This is a fake HW driver to simulate and show what a HWDriver is required to do.
     """
     SFN = os.path.basename(__file__)
@@ -53,7 +51,7 @@ class HWDriver(object):
 
         Note:
         1) The hw driver objects are expected to have an 'id' field, the lowest
-        id is assigned to channel 0, the next highest to channel 1, etc
+           id is assigned to channel 0, the next highest to channel 1, etc
 
         :return: >0 number of channels,
                   0 does not indicate num channels, like a shared hardware driver
@@ -86,6 +84,9 @@ class HWDriver(object):
     def close(self):
         self.logger.info("closed")
 
+
+# -----------------------------------------------------------------------------------------------------
+# CLI interface example to test the driver
 
 def parse_args():
     epilog = """
