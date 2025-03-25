@@ -12,7 +12,8 @@ from core.sys_log import pub_notice
 # import your hardware driver class, and details
 from public.prism.drivers.fake.Fake import Fake, VERSION, DRIVER_TYPE
 
-NUM_CHANNELS = 1  # set this to simulate multiple channels, range 1-4
+NUM_CHANNELS = 1  # set this to simulate multiple channels, range 1-8
+                  # Note this can be changed in Prism GUI, see Menu->Demo
 
 
 class HWDriver(object):
@@ -123,5 +124,7 @@ if __name__ == '__main__':
     logger = logging.getLogger()
 
     d = HWDriver()
-    d.discover_channels()
-    logger.info("Number channels: {}".format(d.num_channels()))
+    num_channels, driver_type, drivers = d.discover_channels()
+    logger.info("discover_channels: num channels {}, type {}, drivers {}".format(num_channels,
+                                                                                 driver_type,
+                                                                                 drivers))
