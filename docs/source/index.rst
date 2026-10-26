@@ -24,6 +24,7 @@ EMAIL: info@sistemi.ca for more information.
    lente_main
    _system
    _prodplan
+   _coverage
    _database
    _traceability
    _development
@@ -32,3 +33,4 @@ EMAIL: info@sistemi.ca for more information.
    _deployment
    _mes_integration
    _version_history
+   _assistant
