@@ -60,20 +60,21 @@ see <a class="reference internal" href="#designing-the-pogo-board">Designing the
 <li><p><a class="reference internal" href="#getting-started" id="id2">Getting Started</a></p>
 <ul>
 <li><p><a class="reference internal" href="#bond-board-config" id="id3">BOND Board Config</a></p></li>
+<li><p><a class="reference internal" href="#your-copy-of-the-bond-driver" id="id4">Your Copy of the BOND Driver</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#designing-the-pogo-board" id="id4">Designing the Pogo Board</a></p>
+<li><p><a class="reference internal" href="#designing-the-pogo-board" id="id5">Designing the Pogo Board</a></p>
 <ul>
-<li><p><a class="reference internal" href="#start-a-pogo-board-project" id="id5">Start a Pogo Board Project</a></p></li>
-<li><p><a class="reference internal" href="#schematic" id="id6">Schematic</a></p></li>
-<li><p><a class="reference internal" href="#layout" id="id7">Layout</a></p></li>
-<li><p><a class="reference internal" href="#stack-up-step-model" id="id8">Stack Up STEP Model</a></p></li>
-<li><p><a class="reference internal" href="#mechanical" id="id9">Mechanical</a></p></li>
+<li><p><a class="reference internal" href="#start-a-pogo-board-project" id="id6">Start a Pogo Board Project</a></p></li>
+<li><p><a class="reference internal" href="#schematic" id="id7">Schematic</a></p></li>
+<li><p><a class="reference internal" href="#layout" id="id8">Layout</a></p></li>
+<li><p><a class="reference internal" href="#stack-up-step-model" id="id9">Stack Up STEP Model</a></p></li>
+<li><p><a class="reference internal" href="#mechanical" id="id10">Mechanical</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#header-definition-file" id="id10">Header Definition File</a></p></li>
-<li><p><a class="reference internal" href="#test-code" id="id11">Test Code</a></p></li>
-<li><p><a class="reference internal" href="#command-line" id="id12">Command Line</a></p></li>
+<li><p><a class="reference internal" href="#header-definition-file" id="id11">Header Definition File</a></p></li>
+<li><p><a class="reference internal" href="#test-code" id="id12">Test Code</a></p></li>
+<li><p><a class="reference internal" href="#command-line" id="id13">Command Line</a></p></li>
 </ul>
 </nav>
 <section id="getting-started">
@@ -102,9 +103,11 @@ check the USB-PD supply and its cable first.</p></li>
 <li><p>With no Pogo board or DUT connected, run the self test script <cite>bond_selftest_0.scr</cite>.
 It checks the BOND supplies, the header ADCs against the 2.5V reference, the battery
 emulator and the DUT supply.</p></li>
+<li><p>Copy the BOND driver to your own folder beside it, for example
+<cite>public/prism/drivers/A4401_BOND_myco</cite>, see <a class="reference internal" href="#your-copy-of-the-bond-driver">Your Copy of the BOND Driver</a>.</p></li>
 <li><p>Copy the example folder to your product, for example
-<cite>public/prism/scripts/myproduct/BLT</cite>, and change the scripts and test code, see the example’s
-<cite>README.md</cite>.  The <cite>BOND</cite> test items are examples, add your own tests named for your stage, for example
+<cite>public/prism/scripts/myproduct/BLT</cite>, point it at your driver copy, and change the scripts
+and test code, see the example’s <cite>README.md</cite>.  The <cite>BOND</cite> test items are examples, add your own tests named for your stage, for example
 <cite>BLT100_voltage</cite>, see <a class="reference internal" href="_prodplan.html#test-items"><span class="std std-ref">Test Items</span></a>.</p></li>
 </ol>
 <p><cite>bond_update_0.scr</cite> updates the firmware of a BOND that is already programmed, with any
@@ -131,9 +134,51 @@ the board layout adds to the 50 mOhm sense resistors.  <cite>bond_update_0.scr</
 <cite>bond_config_0.scr</cite> record the calibrated values.</p></li>
 </ul>
 </section>
+<section id="your-copy-of-the-bond-driver">
+<h3><a class="toc-backref" href="#id4" role="doc-backlink">Your Copy of the BOND Driver</a><a class="headerlink" href="#your-copy-of-the-bond-driver" title="Link to this heading">¶</a></h3>
+<p>Your test programs use your own copy of the BOND driver, in a folder beside Sistemi’s
+<cite>public/prism/drivers/A4401_BOND</cite>, never that folder itself.</p>
+<ul class="simple">
+<li><p>You can change your copy, the Python driver or the firmware, for your product.</p></li>
+<li><p>A change to Sistemi’s BOND driver can break your test programs, for example a changed method
+or a new firmware version that needs every BOND updated.  When you merge Sistemi’s <cite>scripts</cite>
+repo into your fork, only <cite>A4401_BOND</cite> changes, your copy does not.  You take the BOND
+changes you want into your copy, one commit at a time, when you are ready to test them.</p></li>
+</ul>
+<p>Make the copy, from the <cite>scripts</cite> folder, with your own name for it,</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cp<span class="w"> </span>-r<span class="w"> </span>public/prism/drivers/A4401_BOND<span class="w"> </span>public/prism/drivers/A4401_BOND_myco
+rm<span class="w"> </span>-rf<span class="w"> </span>public/prism/drivers/A4401_BOND_myco/__pycache__
+sed<span class="w"> </span>-i<span class="w"> </span><span class="s1">&#39;s/public\.prism\.drivers\.A4401_BOND\./public.prism.drivers.A4401_BOND_myco./g&#39;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>public/prism/drivers/A4401_BOND_myco/*.py
+git<span class="w"> </span>add<span class="w"> </span>public/prism/drivers/A4401_BOND_myco
+git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;BOND driver copy A4401_BOND_myco, from A4401_BOND </span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>--short<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">&quot;</span>
+</pre></div>
+</div>
+<p>Only the folder name changes, keep the file names, so Sistemi’s BOND commits apply to your copy.
+Then in your copy of the example folder, change <cite>public.prism.drivers.A4401_BOND</cite> to
+<cite>public.prism.drivers.A4401_BOND_myco</cite> in the <cite>“drivers”</cite> of each <cite>.scr</cite> file and the imports
+of <cite>bond_P00xx.py</cite>, and <cite>BOND_TEENSY_CLI_LOADER_PATH</cite> and <cite>BOND_ASSETS_PATH</cite> in
+<cite>bond_P00xx.py</cite>.</p>
+<p>To take one of Sistemi’s BOND commits into your copy, after merging Sistemi’s repo,</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>log<span class="w"> </span>--oneline<span class="w"> </span>--<span class="w"> </span>public/prism/drivers/A4401_BOND<span class="w">      </span><span class="c1"># Sistemi&#39;s BOND commits</span>
+git<span class="w"> </span>diff<span class="w"> </span>--relative<span class="o">=</span>public/prism/drivers/A4401_BOND<span class="w"> </span>&lt;commit&gt;^<span class="w"> </span>&lt;commit&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>git<span class="w"> </span>apply<span class="w"> </span>-3<span class="w"> </span>--directory<span class="o">=</span>public/prism/drivers/A4401_BOND_myco
+</pre></div>
+</div>
+<p>Take them oldest first.  <cite>git apply -3</cite> keeps your own changes, and marks a conflict where
+Sistemi changed the same lines, fix it and <cite>git add</cite> the file.  When the commit changes the
+firmware (<cite>server/teensy4_server</cite>), build it from your copy, see <cite>server/README.md</cite> in the
+driver folder, copy the <cite>.hex</cite> and <cite>.elf</cite> into your example copy’s <cite>assets</cite> folder, and update
+each BOND with <cite>bond_update_0.scr</cite>.</p>
+<p>When you change your copy’s firmware yourself, give it a version of your own in
+<cite>server/teensy4_server/version.h</cite>, for example <cite>0.3.100</cite> from <cite>0.3.0</cite>, three numbers only.  The
+driver refuses a BOND running another version, so a BOND with Sistemi’s firmware is not used by
+mistake.  <cite>version.h</cite> then conflicts each time you take a Sistemi firmware commit: keep your
+own version, the next one.</p>
+</section>
 </section>
 <section id="designing-the-pogo-board">
-<h2><a class="toc-backref" href="#id4" role="doc-backlink">Designing the Pogo Board</a><a class="headerlink" href="#designing-the-pogo-board" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id5" role="doc-backlink">Designing the Pogo Board</a><a class="headerlink" href="#designing-the-pogo-board" title="Link to this heading">¶</a></h2>
 <p>Start your Pogo board from Sistemi’s template, the Altium Designer project
 <a class="reference external" href="https://github.com/sistemicorp/a5800-BONDPogo">a5800-BONDPogo</a>.  It has the four BOND
 headers already placed where they mate with BOND, a spring pin part, the BOND schematic and a 3D
@@ -149,7 +194,7 @@ pin.  The template’s <cite>README.md</cite> lists its files.</p>
 <p>Plan the test points and their header pins first, see <a class="reference internal" href="_coverage.html"><span class="doc">PCBA Test Coverage</span></a>,
 sections Pin Budget, Test Point Location and From the Pin Map to the Pogo Board.</p>
 <section id="start-a-pogo-board-project">
-<h3><a class="toc-backref" href="#id5" role="doc-backlink">Start a Pogo Board Project</a><a class="headerlink" href="#start-a-pogo-board-project" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id6" role="doc-backlink">Start a Pogo Board Project</a><a class="headerlink" href="#start-a-pogo-board-project" title="Link to this heading">¶</a></h3>
 <p>Your Pogo board is usually private, and a GitHub fork of a public repo can’t be private.  Clone
 the template, and push it to a new, empty private repo,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">git</span> <span class="n">clone</span> <span class="n">https</span><span class="p">:</span><span class="o">//</span><span class="n">github</span><span class="o">.</span><span class="n">com</span><span class="o">/</span><span class="n">sistemicorp</span><span class="o">/</span><span class="n">a5800</span><span class="o">-</span><span class="n">BONDPogo</span><span class="o">.</span><span class="n">git</span> <span class="n">myproduct</span><span class="o">-</span><span class="n">Pogo</span>
@@ -163,7 +208,7 @@ the template, and push it to a new, empty private repo,</p>
 and the title blocks to your own part number.</p>
 </section>
 <section id="schematic">
-<h3><a class="toc-backref" href="#id6" role="doc-backlink">Schematic</a><a class="headerlink" href="#schematic" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id7" role="doc-backlink">Schematic</a><a class="headerlink" href="#schematic" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>In <cite>Top.SchDoc</cite>, copy the spring pin <cite>TP1</cite> once for each DUT test point.  Name each after the
 test point and its net, for example <cite>TP1-VDD</cite>, <cite>TP2-IN5</cite>, the same as the Pin Map.</p></li>
@@ -181,7 +226,7 @@ the BOND schematic <cite>public/prism/drivers/A4401_BOND/a4402-SCH_05.pdf</cite>
 to match it.</p>
 </section>
 <section id="layout">
-<h3><a class="toc-backref" href="#id7" role="doc-backlink">Layout</a><a class="headerlink" href="#layout" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id8" role="doc-backlink">Layout</a><a class="headerlink" href="#layout" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Do not move the headers TH1-TH4, or change their footprints.  They must line up with the BOND
 headers.</p></li>
@@ -195,7 +240,7 @@ bottom of the Pogo board sits over BOND, keep it clear apart from the headers.</
 </ul>
 </section>
 <section id="stack-up-step-model">
-<h3><a class="toc-backref" href="#id8" role="doc-backlink">Stack Up STEP Model</a><a class="headerlink" href="#stack-up-step-model" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id9" role="doc-backlink">Stack Up STEP Model</a><a class="headerlink" href="#stack-up-step-model" title="Link to this heading">¶</a></h3>
 <p>The template layout has a 3D model of BOND (<cite>a4402-CAD_PCB1_01.step</cite>) mated to the Pogo board,
 and the template’s <cite>a5800-CAD_3DwBOND_01.step</cite> is the two boards together.  Add the 3D model of
 your DUT on its spring pins, and export a STEP of the whole stack up, BOND, Pogo board and DUT.
@@ -203,7 +248,7 @@ The jig’s mechanical design (the base, the DUT nest, the lid and its hold down
 model.</p>
 </section>
 <section id="mechanical">
-<h3><a class="toc-backref" href="#id9" role="doc-backlink">Mechanical</a><a class="headerlink" href="#mechanical" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id10" role="doc-backlink">Mechanical</a><a class="headerlink" href="#mechanical" title="Link to this heading">¶</a></h3>
 <p>These are typical values, check them against the spring pin’s datasheet and your jig.</p>
 <ul class="simple">
 <li><p>Spring pins: the template uses <cite>S13-503-SISTEMI</cite>.  When the jig is closed, compress each pin
@@ -223,7 +268,7 @@ definition file, pin by pin.</p>
 </section>
 </section>
 <section id="header-definition-file">
-<h2><a class="toc-backref" href="#id10" role="doc-backlink">Header Definition File</a><a class="headerlink" href="#header-definition-file" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id11" role="doc-backlink">Header Definition File</a><a class="headerlink" href="#header-definition-file" title="Link to this heading">¶</a></h2>
 <p>Each Pogo board has a header definition file, which sets how each header pin is used: <cite>ADC</cite>,
 <cite>DAC</cite>, <cite>GPO</cite>, <cite>GPI</cite> or not used.  The file is given with the driver in the script <cite>config</cite>,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;config&quot;</span><span class="p">:</span> <span class="p">{</span>
@@ -249,7 +294,7 @@ threshold (<cite>gpi_mv</cite>).</p></li>
 <a class="reference internal" href="_coverage.html#pin-budget"><span class="std std-ref">Pin Budget</span></a> in <a class="reference internal" href="_coverage.html"><span class="doc">PCBA Test Coverage</span></a>.</p>
 </section>
 <section id="test-code">
-<h2><a class="toc-backref" href="#id11" role="doc-backlink">Test Code</a><a class="headerlink" href="#test-code" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id12" role="doc-backlink">Test Code</a><a class="headerlink" href="#test-code" title="Link to this heading">¶</a></h2>
 <p>The setup item gets the BOND for its channel from the drivers, and records BOND’s id for
 traceability, see <a class="reference internal" href="_traceability.html"><span class="doc">Traceability</span></a>,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">drivers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shared_state</span><span class="o">.</span><span class="n">get_drivers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">chan</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">DRIVER_TYPE</span><span class="p">)</span>
@@ -308,7 +353,7 @@ their idle level.  The BOND driver also gives Prism the jig closed detect (<cite
 pass/fail LEDs (<cite>show_pass_fail</cite>), see <a class="reference internal" href="prism_drivers.html"><span class="doc">Drivers</span></a>.</p>
 </section>
 <section id="command-line">
-<h2><a class="toc-backref" href="#id12" role="doc-backlink">Command Line</a><a class="headerlink" href="#command-line" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id13" role="doc-backlink">Command Line</a><a class="headerlink" href="#command-line" title="Link to this heading">¶</a></h2>
 <p><cite>A4401_BOND_cli.py</cite> runs BOND methods without Prism, for bringing up a Pogo board and debugging,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">cd</span> <span class="o">~/</span><span class="n">git</span><span class="o">/</span><span class="n">scripts</span><span class="o">/</span><span class="n">public</span><span class="o">/</span><span class="n">prism</span><span class="o">/</span><span class="n">drivers</span><span class="o">/</span><span class="n">A4401_BOND</span>
 <span class="n">python</span> <span class="n">A4401_BOND_cli</span><span class="o">.</span><span class="n">py</span> <span class="o">-</span><span class="n">p</span> <span class="o">/</span><span class="n">dev</span><span class="o">/</span><span class="n">ttyACM0</span> <span class="n">status</span>

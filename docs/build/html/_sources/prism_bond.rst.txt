@@ -43,9 +43,11 @@ Getting Started
 #. With no Pogo board or DUT connected, run the self test script `bond_selftest_0.scr`.
    It checks the BOND supplies, the header ADCs against the 2.5V reference, the battery
    emulator and the DUT supply.
+#. Copy the BOND driver to your own folder beside it, for example
+   `public/prism/drivers/A4401_BOND_myco`, see `Your Copy of the BOND Driver`_.
 #. Copy the example folder to your product, for example
-   `public/prism/scripts/myproduct/BLT`, and change the scripts and test code, see the example's
-   `README.md`.  The `BOND` test items are examples, add your own tests named for your stage, for example
+   `public/prism/scripts/myproduct/BLT`, point it at your driver copy, and change the scripts
+   and test code, see the example's `README.md`.  The `BOND` test items are examples, add your own tests named for your stage, for example
    `BLT100_voltage`, see :ref:`_prodplan:Test Items`.
 
 `bond_update_0.scr` updates the firmware of a BOND that is already programmed, with any
@@ -73,6 +75,56 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
 * The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
   the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
   `bond_config_0.scr` record the calibrated values.
+
+
+Your Copy of the BOND Driver
+============================
+
+Your test programs use your own copy of the BOND driver, in a folder beside Sistemi's
+`public/prism/drivers/A4401_BOND`, never that folder itself.
+
+* You can change your copy, the Python driver or the firmware, for your product.
+* A change to Sistemi's BOND driver can break your test programs, for example a changed method
+  or a new firmware version that needs every BOND updated.  When you merge Sistemi's `scripts`
+  repo into your fork, only `A4401_BOND` changes, your copy does not.  You take the BOND
+  changes you want into your copy, one commit at a time, when you are ready to test them.
+
+Make the copy, from the `scripts` folder, with your own name for it,
+
+.. code-block:: bash
+
+    cp -r public/prism/drivers/A4401_BOND public/prism/drivers/A4401_BOND_myco
+    rm -rf public/prism/drivers/A4401_BOND_myco/__pycache__
+    sed -i 's/public\.prism\.drivers\.A4401_BOND\./public.prism.drivers.A4401_BOND_myco./g' \
+        public/prism/drivers/A4401_BOND_myco/*.py
+    git add public/prism/drivers/A4401_BOND_myco
+    git commit -m "BOND driver copy A4401_BOND_myco, from A4401_BOND $(git rev-parse --short HEAD)"
+
+Only the folder name changes, keep the file names, so Sistemi's BOND commits apply to your copy.
+Then in your copy of the example folder, change `public.prism.drivers.A4401_BOND` to
+`public.prism.drivers.A4401_BOND_myco` in the `"drivers"` of each `.scr` file and the imports
+of `bond_P00xx.py`, and `BOND_TEENSY_CLI_LOADER_PATH` and `BOND_ASSETS_PATH` in
+`bond_P00xx.py`.
+
+To take one of Sistemi's BOND commits into your copy, after merging Sistemi's repo,
+
+.. code-block:: bash
+
+    git log --oneline -- public/prism/drivers/A4401_BOND      # Sistemi's BOND commits
+    git diff --relative=public/prism/drivers/A4401_BOND <commit>^ <commit> | \
+        git apply -3 --directory=public/prism/drivers/A4401_BOND_myco
+
+Take them oldest first.  `git apply -3` keeps your own changes, and marks a conflict where
+Sistemi changed the same lines, fix it and `git add` the file.  When the commit changes the
+firmware (`server/teensy4_server`), build it from your copy, see `server/README.md` in the
+driver folder, copy the `.hex` and `.elf` into your example copy's `assets` folder, and update
+each BOND with `bond_update_0.scr`.
+
+When you change your copy's firmware yourself, give it a version of your own in
+`server/teensy4_server/version.h`, for example `0.3.100` from `0.3.0`, three numbers only.  The
+driver refuses a BOND running another version, so a BOND with Sistemi's firmware is not used by
+mistake.  `version.h` then conflicts each time you take a Sistemi firmware commit: keep your
+own version, the next one.
 
 
 Designing the Pogo Board

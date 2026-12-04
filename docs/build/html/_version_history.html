@@ -226,6 +226,13 @@ lsb_first)</cite> sends 1-64 bytes to a part on the mezzanine board (J14) on chi
 returns the bytes read, SPI mode 0-3, ~200 kHz.  Test code no longer bit-bangs SPI with
 <cite>write_gpio</cite>/<cite>read_gpio</cite>.  The BOND CLI has <cite>spi_xfer –tx &lt;hex&gt; –mode &lt;0-3&gt;</cite>.  Update each
 BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND firmware 0.3.0: the release of the BOND firmware 0.2.x changes above, no other change.
+Update each BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
+<cite>public/prism/drivers/A4401_BOND</cite>, so you can change it for your product, and a change to
+Sistemi’s BOND driver can’t break them.  Take Sistemi’s BOND commits into your copy one at a
+time, see <a class="reference internal" href="prism_bond.html#your-copy-of-the-bond-driver"><span class="std std-ref">Your Copy of the BOND Driver</span></a>.  The Prism Assistant tells you to
+make the copy (Prism Assistant 0.5.6)</p></li>
 </ul>
 <p>Bug fixes,</p>
 <ul class="simple">
