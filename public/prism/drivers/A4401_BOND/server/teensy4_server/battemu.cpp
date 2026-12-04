@@ -150,15 +150,17 @@ String vbat_set(uint16_t mv) {
 }
 
 /* vbat_read
- *  - VBAT INA226 bus voltage (V) and current (mA)
+ *  - VBAT INA226 bus voltage (V) and current (mA), averaged over avg samples
+ *  - avg: 1, 4, 16, 64, 128, 256 or 512, the read takes avg * 2.2 ms, see ina226_read_avg()
  */
-String vbat_read(void) {
+String vbat_read(uint16_t avg) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
   if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
 
-  ina226_vbat.startSingleMeasurement();
-  doc["result"]["v"] = ina226_vbat.getBusVoltage_V();
-  doc["result"]["ima"] = ina226_vbat.getCurrent_mA();
+  float v, ima;
+  if (ina226_read_avg(ina226_vbat, avg, &v, &ima)) return rpc_error(doc, INA226_AVG_ERROR);
+  doc["result"]["v"] = v;
+  doc["result"]["ima"] = ima;
   return rpc_response(doc);  // always the last line of RPC API
 }
 

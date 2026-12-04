@@ -650,12 +650,17 @@ class A4401_BOND:
         """
         return self._call('pd_status')
 
-    def vdut_read(self):
-        """ Read INA226 for VDUT
+    def vdut_read(self, avg: int = 1):
+        """ Read INA226 for VDUT, voltage (V) and current (mA)
+        - avg: the INA226 averages this many samples, 1, 4, 16, 64, 128, 256 or 512.  Each
+          sample is 2.2 ms (a 1.1 ms current and a 1.1 ms voltage conversion), so the read takes
+          avg * 2.2 ms, 512 is ~1.1 s.  Use it for a load that is not steady, such as a PWM
+          driven LED: average over many PWM periods, for example avg=64 (~140 ms) for a 7.5 ms
+          period.  Any other avg fails with "avg must be 1, 4, 16, 64, 128, 256 or 512"
 
         :return: {'success': True, 'method': 'vdut_read', 'result': {'v': 3.0, 'ima': 0.05}}
         """
-        return self._call('vdut_read')
+        return self._call('vdut_read', avg)
 
     def vdut_set(self, mv: int):
         """ Set VDUT Voltage in mV, 1000-20000
@@ -683,13 +688,18 @@ class A4401_BOND:
         """
         return self._call('vdut_reset')
 
-    def vbat_read(self):
-        """ Read INA226 for VBAT
+    def vbat_read(self, avg: int = 1):
+        """ Read INA226 for VBAT, voltage (V) and current (mA)
+        - avg: the INA226 averages this many samples, 1, 4, 16, 64, 128, 256 or 512.  Each
+          sample is 2.2 ms (a 1.1 ms current and a 1.1 ms voltage conversion), so the read takes
+          avg * 2.2 ms, 512 is ~1.1 s.  Use it for a load that is not steady, such as a PWM
+          driven LED: average over many PWM periods, for example avg=64 (~140 ms) for a 7.5 ms
+          period.  Any other avg fails with "avg must be 1, 4, 16, 64, 128, 256 or 512"
 
         :return: {'success': True, 'method': 'vbat_read',
                   'result': {'v': 3.99875, 'ima': 20.50781}}
         """
-        return self._call('vbat_read')
+        return self._call('vbat_read', avg)
 
     def vbat_set(self, mv: int):
         """ Set VBAT (Battery emulator), 1500-5000 mV in 50 mV steps

@@ -163,14 +163,16 @@ String vdut_set(uint16_t mv) {
 }
 
 /* vdut_read
- *  - VDUT INA226 bus voltage (V) and current (mA)
+ *  - VDUT INA226 bus voltage (V) and current (mA), averaged over avg samples
+ *  - avg: 1, 4, 16, 64, 128, 256 or 512, the read takes avg * 2.2 ms, see ina226_read_avg()
  */
-String vdut_read(void) {
+String vdut_read(uint16_t avg) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
 
-  ina226_vdut.startSingleMeasurement();
-  doc["result"]["v"] = ina226_vdut.getBusVoltage_V();
-  doc["result"]["ima"] = ina226_vdut.getCurrent_mA();
+  float v, ima;
+  if (ina226_read_avg(ina226_vdut, avg, &v, &ima)) return rpc_error(doc, INA226_AVG_ERROR);
+  doc["result"]["v"] = v;
+  doc["result"]["ima"] = ima;
   return rpc_response(doc);  // always the last line of RPC API
 }
 

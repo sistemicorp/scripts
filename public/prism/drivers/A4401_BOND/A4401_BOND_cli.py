@@ -141,7 +141,14 @@ def parse_args():
                                  default=None, required=True)
     subp.add_parser('reboot', help='restart BOND, it runs its power up self test again')
 
-    subp.add_parser('vbat_read')
+    vbat_read = subp.add_parser('vbat_read')
+    vbat_read.add_argument('--avg',
+                           dest="_avg",
+                           action='store',
+                           type=int,
+                           choices=[1, 4, 16, 64, 128, 256, 512],
+                           help='average over this many samples, each 2.2 ms',
+                           default=1)
     vbat_set = subp.add_parser('vbat_set')
     vbat_set.add_argument('--mv',
                           dest="_mv",
@@ -151,7 +158,14 @@ def parse_args():
                           required=True,
                           default=500)
 
-    subp.add_parser('vdut_read')
+    vdut_read = subp.add_parser('vdut_read')
+    vdut_read.add_argument('--avg',
+                           dest="_avg",
+                           action='store',
+                           type=int,
+                           choices=[1, 4, 16, 64, 128, 256, 512],
+                           help='average over this many samples, each 2.2 ms',
+                           default=1)
     vdut_set = subp.add_parser('vdut_set')
     vdut_set.add_argument('--mv',
                           dest="_mv",
@@ -398,7 +412,7 @@ def bist_voltage(args):
 def vdut_read(args):
     logging.info("vdut_read: {}".format(args))
 
-    response = teensy.vdut_read()
+    response = teensy.vdut_read(args._avg)
     logging.info("{}".format(response))
     return response["success"]
 
@@ -406,7 +420,7 @@ def vdut_read(args):
 def vbat_read(args):
     logging.info("vbat_read: {}".format(args))
 
-    response = teensy.vbat_read()
+    response = teensy.vbat_read(args._avg)
     logging.info("{}".format(response))
     return response["success"]
 
