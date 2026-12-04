@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.3"
+SERVER_VERSION = "0.5.6"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -153,6 +153,35 @@ Rules to follow when helping:
   flexibility, and ask the customer to check their BOND against the BOND schematic
   public/prism/drivers/A4401_BOND/a4402-SCH_05.pdf.  See docs/source/prism_bond.rst
   Designing the Pogo Board for the steps, the stack up STEP model and the mechanical guidance.
+- BOND driver copy: a customer's test programs use their own copy of the BOND driver, a
+  folder beside public/prism/drivers/A4401_BOND such as A4401_BOND_myco, never A4401_BOND
+  itself.  They may change the copy for their product, and a change to Sistemi's BOND driver
+  (a changed method, a new firmware version) can't break their test programs: they take
+  Sistemi's BOND commits into the copy one at a time when ready to test them.  When a customer
+  starts with BOND, or their scripts import public.prism.drivers.A4401_BOND, tell them to make
+  the copy first.  Point their example copy (.scr "drivers", bond_P00xx.py imports,
+  BOND_TEENSY_CLI_LOADER_PATH, BOND_ASSETS_PATH) at it.  Never edit A4401_BOND in their fork.
+  See docs/source/prism_bond.rst Your Copy of the BOND Driver for the commands.
+- BOND power: BOND needs its USB-PD supply as well as the Teensy USB to the computer.  A
+  forgotten USB-PD supply is a common bring up mistake: the display stays blank and the Teensy
+  LED blinks quickly while BOND waits, then after about 40 s setup fails (setup_fail_code 64,
+  supply) and BOND does not retry.  When a customer reports a blank BOND display, a blinking
+  Teensy LED, or a BOND that is not found or fails its driver init right after power up, first
+  ask whether USB-PD is connected; then connect it and unplug/plug in the Teensy USB.
+- BOND board config: each BOND stores the parts fitted on it (current sense resistors R50/R27,
+  200 or 50 mOhm, and whether the battery emulator is fitted), and its power up self test uses
+  them.  bond_progfresh_0.scr asks for them when a BOND is programmed, bond_config_0.scr asks
+  again for a programmed BOND.  A BOND whose display shows SELFTEST:check config or
+  BATTEM:check config, or whose driver init fails its self test, needs bond_config_0.scr.
+  Without the battery emulator, never plan or write VBAT tests (vbat_set, vbat_read, ...), they
+  return "battery emulator not fitted".  Ask the customer which parts their BONDs have, don't
+  assume.  See docs/source/prism_bond.rst BOND Board Config.
+- BOND supplies on/off: set the voltage, then connect it to the DUT, and disconnect to turn it
+  off: VDUT is vdut_set() then vdut_con(True/False), VBAT is vbat_set() then
+  iox_vbat_con(True/False).  Never use vdut_en() or iox_vbat_en() in test code, they are low
+  level, the supplies are enabled at BOND power up.  iox_vbat_en(False) turns the battery
+  emulator off, then vbat_set() fails ("VBAT not enabled", or "set vbat beyond tolerance
+  limit" on BOND firmware before 0.2.4, which keeps it off until a BOND power cycle).
 - Older test code checks each driver response with an `if not response["success"]:` block
   that only logs, ends the item INTERNAL_ERROR and returns.  It still works.  When writing
   new code use self.expect(); when reviewing or changing older code, propose moving it to
@@ -250,6 +279,8 @@ Review my Prism test script {script} and its Python test code.
    can cause it (keep, with the reason in the docstring) or not (move to self.expect()).
    Check the item that first opens the DUT link records "the DUT answered" with a fail msg.
    Check shared locks are held with `with`, not acquire/release.
+   Check BOND supplies are turned on and off with vdut_con() and iox_vbat_con(); list each
+   vdut_en() or iox_vbat_en() call in the test code, to remove.
    Check each pass/fail check is a UNIT_BOOLEAN that is True when it passes (not str(value)
    with force_fail), every measurement is logged with self.log_bullet(), there are no
    placeholder measurements for tests that aren't done, and the docstrings and comments match
@@ -313,14 +344,23 @@ Help me use BOND (the Sistemi Bed of Nails tester) for {product}.
 1. Read docs/source/prism_bond.rst and public/prism/drivers/A4401_BOND/README.md.
 2. Look at public/prism/scripts/example/BOND_v0 and use python_api on
    public/prism/drivers/A4401_BOND/A4401_BOND.py for the BOND methods.
-3. Ask me (numbered) which DUT signals connect to which BOND headers and pins, and what each
-   signal needs (ADC, DAC, GPO, GPI, DUT supply, battery emulator).
-4. If the Pogo board is not designed yet, take me through docs/source/prism_bond.rst
+   Ask me whether I have my own copy of the BOND driver beside A4401_BOND; if not, take me
+   through docs/source/prism_bond.rst Your Copy of the BOND Driver first, and use my copy
+   from then on.
+3. Ask me whether my BONDs have USB-PD connected (a blank display and a blinking Teensy LED
+   means no USB-PD), are programmed and pass their power up self test, and whether
+   they have the battery emulator fitted.  A new BOND is programmed with bond_progfresh_0.scr,
+   which asks for its board config (the parts fitted); a BOND that fails its self test with
+   "check config" on its display needs bond_config_0.scr.  Tell me how to run them with
+   `python prism_dev.py --script <path>`.
+4. Ask me (numbered) which DUT signals connect to which BOND headers and pins, and what each
+   signal needs (ADC, DAC, GPO, GPI, DUT supply, battery emulator if fitted).
+5. If the Pogo board is not designed yet, take me through docs/source/prism_bond.rst
    Designing the Pogo Board: the a5800-BONDPogo template, the schematic, the layout, the stack
    up STEP model and the mechanical checks.
-5. Help me write the Pogo board header definition file, and the test items that use it,
+6. Help me write the Pogo board header definition file, and the test items that use it,
    passing each BOND response to self.expect().
-6. Lint the script with lint_script.
+7. Lint the script with lint_script.
 """
 
 PROMPT_ADD_EQUIPMENT = """\

@@ -20,15 +20,34 @@ your DUT, that plugs into the BOND headers.
 Getting Started
 ***************
 
-#. Program the BOND firmware into a new BOND, with the example script `bond_progfresh_0.scr`,
-   or with the Arduino IDE, see `public/prism/drivers/A4401_BOND/server/README.md`.
-   Only one BOND may be plugged in while programming.
+#. Program the BOND firmware into a new BOND with the example script `bond_progfresh_0.scr`.
+   Only one BOND may be plugged in while programming.  A new Teensy that still runs its factory
+   sketch may not enter the bootloader by itself: when the loader waits, press the Teensy's
+   program button.  After a Teensy memory wipe (program button held 15 s) the Teensy is not on
+   USB until its program button is pressed once, press it before running the script.
+#. The script then asks which parts are fitted on this BOND, as BONDs can be built with
+   different parts: the current sense resistors R50 (VDUT) and R27 (VBAT), 200 or 50 mOhm, and
+   the battery emulator.  Check the board or its BOM.  BOND stores the answers as its board
+   config, keeps it across firmware updates, and uses it in its power up self test.  To change it
+   later, run `bond_config_0.scr`.  See :ref:`prism_bond:BOND Board Config`.
+#. Power up BOND from a USB-PD supply, on BOND's USB-PD connector, as well as the Teensy USB
+   to the computer.  The display shows each setup step.  When setup fails, the display shows
+   the step and the failing supply or part, for example `voltage V6V 5781` (the 6 V supply reads
+   5781 mV), the RED LED is on and the Teensy LED blinks the fail code.
+#. **USB-PD not connected** is a common mistake at bring up.  With only the Teensy USB connected,
+   the display stays blank (it can't be used until USB-PD powers BOND) and the Teensy LED blinks
+   quickly while BOND waits for USB-PD.  After about 40 s BOND stops waiting and fails setup
+   (fail code 6, supply), and it does not retry: connect USB-PD, then restart BOND by
+   unplugging and plugging in the Teensy USB.  A blank display with a blinking Teensy LED means
+   check the USB-PD supply and its cable first.
 #. With no Pogo board or DUT connected, run the self test script `bond_selftest_0.scr`.
    It checks the BOND supplies, the header ADCs against the 2.5V reference, the battery
    emulator and the DUT supply.
+#. Copy the BOND driver to your own folder beside it, for example
+   `public/prism/drivers/A4401_BOND_myco`, see `Your Copy of the BOND Driver`_.
 #. Copy the example folder to your product, for example
-   `public/prism/scripts/myproduct/BLT`, and change the scripts and test code, see the example's
-   `README.md`.  The `BOND` test items are examples, add your own tests named for your stage, for example
+   `public/prism/scripts/myproduct/BLT`, point it at your driver copy, and change the scripts
+   and test code, see the example's `README.md`.  The `BOND` test items are examples, add your own tests named for your stage, for example
    `BLT100_voltage`, see :ref:`_prodplan:Test Items`.
 
 `bond_update_0.scr` updates the firmware of a BOND that is already programmed, with any
@@ -37,6 +56,75 @@ version than the BOND driver is refused by the other scripts, so update it first
 is needed and the jig does not need to be closed.  The item `UPD020_verify` passes only when the
 BOND runs the new firmware.  Run it only once per Prism start, as the BOND's USB port can change
 after the update.  The Arduino IDE must be closed while Prism uses BOND.
+
+
+BOND Board Config
+=================
+
+Each BOND stores the parts fitted on it, its board config, and its power up self test uses it.
+
+* `bond_progfresh_0.scr` asks for it when a BOND is programmed, `bond_config_0.scr` asks again
+  for a BOND that is already programmed.  Both reboot BOND and check that its self test passes.
+* A BOND without a board config, for example one programmed before the board config existed,
+  gets the default at its next boot: 200 mOhm current sense resistors and the battery emulator
+  fitted.  Those BONDs run as before.
+* A wrong board config fails the self test, the display shows `SELFTEST:check config` or
+  `BATTEM:check config`.  Run `bond_config_0.scr`.
+* Without the battery emulator, BOND does not test it, and the VBAT functions return the error
+  `battery emulator not fitted`.  Don't plan VBAT tests for such a BOND.
+* The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
+  the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
+  `bond_config_0.scr` record the calibrated values.
+
+
+Your Copy of the BOND Driver
+============================
+
+Your test programs use your own copy of the BOND driver, in a folder beside Sistemi's
+`public/prism/drivers/A4401_BOND`, never that folder itself.
+
+* You can change your copy, the Python driver or the firmware, for your product.
+* A change to Sistemi's BOND driver can break your test programs, for example a changed method
+  or a new firmware version that needs every BOND updated.  When you merge Sistemi's `scripts`
+  repo into your fork, only `A4401_BOND` changes, your copy does not.  You take the BOND
+  changes you want into your copy, one commit at a time, when you are ready to test them.
+
+Make the copy, from the `scripts` folder, with your own name for it,
+
+.. code-block:: bash
+
+    cp -r public/prism/drivers/A4401_BOND public/prism/drivers/A4401_BOND_myco
+    rm -rf public/prism/drivers/A4401_BOND_myco/__pycache__
+    sed -i 's/public\.prism\.drivers\.A4401_BOND\./public.prism.drivers.A4401_BOND_myco./g' \
+        public/prism/drivers/A4401_BOND_myco/*.py
+    git add public/prism/drivers/A4401_BOND_myco
+    git commit -m "BOND driver copy A4401_BOND_myco, from A4401_BOND $(git rev-parse --short HEAD)"
+
+Only the folder name changes, keep the file names, so Sistemi's BOND commits apply to your copy.
+Then in your copy of the example folder, change `public.prism.drivers.A4401_BOND` to
+`public.prism.drivers.A4401_BOND_myco` in the `"drivers"` of each `.scr` file and the imports
+of `bond_P00xx.py`, and `BOND_TEENSY_CLI_LOADER_PATH` and `BOND_ASSETS_PATH` in
+`bond_P00xx.py`.
+
+To take one of Sistemi's BOND commits into your copy, after merging Sistemi's repo,
+
+.. code-block:: bash
+
+    git log --oneline -- public/prism/drivers/A4401_BOND      # Sistemi's BOND commits
+    git diff --relative=public/prism/drivers/A4401_BOND <commit>^ <commit> | \
+        git apply -3 --directory=public/prism/drivers/A4401_BOND_myco
+
+Take them oldest first.  `git apply -3` keeps your own changes, and marks a conflict where
+Sistemi changed the same lines, fix it and `git add` the file.  When the commit changes the
+firmware (`server/teensy4_server`), build it from your copy, see `server/README.md` in the
+driver folder, copy the `.hex` and `.elf` into your example copy's `assets` folder, and update
+each BOND with `bond_update_0.scr`.
+
+When you change your copy's firmware yourself, give it a version of your own in
+`server/teensy4_server/version.h`, for example `0.3.100` from `0.3.0`, three numbers only.  The
+driver refuses a BOND running another version, so a BOND with Sistemi's firmware is not used by
+mistake.  `version.h` then conflicts each time you take a Sistemi firmware commit: keep your
+own version, the next one.
 
 
 Designing the Pogo Board
@@ -199,9 +287,39 @@ to `self.expect()`, which ends the item as `INTERNAL_ERROR` when `success` is `F
 The main methods, see `A4401_BOND.py` for all of them and their arguments,
 
 * header pins: `bond_max_hdr_adc`, `bond_max_hdr_dac`, `bond_max_hdr_gpo`, `bond_max_hdr_gpi`
-* DUT supply: `vdut_set`, `vdut_en`, `vdut_con`, `vdut_read`, `vdut_get_fault`
-* battery emulator: `vbat_set`, `vbat_read`, `iox_vbat_en`, `iox_vbat_con`
-* other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`
+* DUT supply (VDUT, 1-20V): `vdut_set` sets the voltage, `vdut_con` connects it to the DUT
+  (relay), `vdut_read`, `vdut_get_fault`.  Turn VDUT on and off with `vdut_con`.  `vdut_en`
+  is low level and not needed, the VDUT supply is enabled at BOND power up.  `vdut_en(False)`
+  resets the supply, `vdut_en(True)` then starts it again at 5V
+* battery emulator (VBAT, 1.5-5V): `vbat_set` sets the voltage, `iox_vbat_con` connects it to
+  the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
+  low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.
+  After `iox_vbat_en(False)` it has no output, and `vbat_set` fails with `VBAT not enabled`
+* averaging: `vdut_read(avg)` and `vbat_read(avg)` average the voltage and current over `avg`
+  samples, 1 (default), 4, 16, 64, 128, 256 or 512.  Each sample is 2.2 ms, so the read takes
+  `avg` x 2.2 ms (512 is ~1.1 s).  Use it for a load that is not steady, such as a PWM driven
+  LED: `avg=64` (~140 ms) averages over ~19 periods of a 7.5 ms PWM,
+
+  ::
+
+      response = self.expect(self.teensy.vbat_read(avg=64))
+
+* SPI: `spi_xfer(tx, mode, lsb_first)` sends the bytes `tx` (1-64) on chip select 2 to a part
+  on the mezzanine board, J14-9 MOSI, J14-11 SCLK, J14-13 MISO, J14-15 CS2, 3.3V logic, SCLK
+  ~200 kHz.  `mode` is the SPI mode 0-3 (default 0), `lsb_first` the bit order (default
+  `False`, MSB first).  CS2 is low for the whole call.  `result['rx']` is the bytes read on
+  MISO as hex, `bytes.fromhex(response['result']['rx'])`.  MOSI, SCLK and MISO are shared with
+  BOND's MAX11311s, so the part must release MISO while CS2 is high.  An AD9833 (mode 2,
+  16-bit words), 1 kHz sine with a 25 MHz MCLK, one word per call,
+
+  ::
+
+      # reset, FREQ0 low 14 bits, FREQ0 high 14 bits, PHASE0, run
+      for word in ("2100", "69f1", "4000", "c000", "2000"):
+          self.expect(self.teensy.spi_xfer(bytes.fromhex(word), mode=2))
+
+* other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`,
+  `pd_status` (USB-PD supply voltage and current)
 
 BOND is reset at the start and end of every test, which sets the DACs to 0V and the GPOs to
 their idle level.  The BOND driver also gives Prism the jig closed detect (`play`) and the

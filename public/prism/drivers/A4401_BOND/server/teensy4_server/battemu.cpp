@@ -5,6 +5,7 @@
  *  VBAT output depends on the LTM8052 ADJ pin resistors, 5.1k & 5.1k were used.
  */
 #include "battemu.h"
+#include "bond_config.h"
 #include "bond_board.h"
 #include "bond_max_iox.h"
 #include "rpc_helpers.h"
@@ -108,17 +109,30 @@ int battemu_set_mv(uint16_t mv, uint16_t *measured_mv) {
   return 0;
 }
 
+/* battemu_reset
+ * - called by bond_reset(), re-enables the battery emulator (VBAT_EN, the LTM8052 RUN pin)
+ *   after an iox_vbat_en(False), so it doesn't stay off into the next test
+ * - only once calibrated, setup() enables it in battemu_init()
+ * - VBAT returns to the last vbat_set() voltage, VBAT_CON is not changed
+ */
+void battemu_reset(void) {
+  if (batt_ctx.cal_done) iox_set(IOX_PORT_VBAT_EN, true);
+}
+
 /* bond_batt_emu_cal
  * - repeat the battery emulator calibration (setup() already did one)
  */
 String bond_batt_emu_cal(void) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
   if (battemu_init()) return rpc_error(doc, "battemu_init");
   return rpc_response(doc);  // always the last line of RPC API
 }
 
 String vbat_set(uint16_t mv) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
+  if (!iox_vbat_enabled()) return rpc_error(doc, "VBAT not enabled, iox_vbat_en(True)");
   char buf[LINE_MAX_LENGTH];
 
   uint16_t measured_mv = 0;
@@ -136,20 +150,24 @@ String vbat_set(uint16_t mv) {
 }
 
 /* vbat_read
- *  - VBAT INA226 bus voltage (V) and current (mA)
+ *  - VBAT INA226 bus voltage (V) and current (mA), averaged over avg samples
+ *  - avg: 1, 4, 16, 64, 128, 256 or 512, the read takes avg * 2.2 ms, see ina226_read_avg()
  */
-String vbat_read(void) {
+String vbat_read(uint16_t avg) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
 
-  ina226_vbat.startSingleMeasurement();
-  doc["result"]["v"] = ina226_vbat.getBusVoltage_V();
-  doc["result"]["ima"] = ina226_vbat.getCurrent_mA();
+  float v, ima;
+  if (ina226_read_avg(ina226_vbat, avg, &v, &ima)) return rpc_error(doc, INA226_AVG_ERROR);
+  doc["result"]["v"] = v;
+  doc["result"]["ima"] = ima;
   return rpc_response(doc);  // always the last line of RPC API
 }
 
 // return the first DEBUG_LUT_ENTRIES of the battery emulator LUT
 String debug_batt_emu(void) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
 
   JsonArray vbat = doc["result"]["vbat"].to<JsonArray>();
   JsonArray dac = doc["result"]["dac"].to<JsonArray>();

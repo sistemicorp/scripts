@@ -83,8 +83,8 @@ example `/mcp__prism-assistant__migrate_version`,
   responses and to `fail=` for measurement fail messages, see
   :ref:`prism_programs:Test Equipment Errors`, :ref:`prism_programs:DUT Command Errors` and
   :ref:`prism_programs:Binning Failures`
-* `use_bond` - design the Pogo board from the template, set up BOND and its Pogo board
-  header definition
+* `use_bond` - check the BOND is programmed with its board config (the parts fitted), design
+  the Pogo board from the template, set up BOND and its Pogo board header definition
 * `analyze_coverage` - analyse which faults the test detects on each part of a PCBA, see
   :doc:`PCBA Test Coverage <_coverage>`
 * `add_equipment` - add test equipment to a jig, one per jig or shared, with its driver

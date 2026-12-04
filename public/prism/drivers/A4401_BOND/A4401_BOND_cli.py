@@ -44,6 +44,7 @@ def parse_args():
     Examples:  (run from public/prism/drivers/A4401_BOND)
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 version
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n iox_led_green --enable
+    $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n spi_xfer --tx 2100 --mode 2
     """
     parser = argparse.ArgumentParser(description='A4401_BOND_cli',
                                      formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -81,6 +82,23 @@ def parse_args():
     write_gpio.add_argument('--state', dest="_state", choices=('1', '0'),
                             help='True|False', required=True)
 
+    spi_xfer = subp.add_parser('spi_xfer', help='SPI transfer on chip select 2 (mezzanine J14)')
+    spi_xfer.add_argument('--tx',
+                          dest="_tx",
+                          action='store',
+                          type=str,
+                          help='bytes to send as hex, 1-64 bytes, for example 2100',
+                          required=True)
+    spi_xfer.add_argument('--mode',
+                          dest="_mode",
+                          action='store',
+                          type=int,
+                          choices=[0, 1, 2, 3],
+                          help='SPI mode, default 0',
+                          default=0)
+    spi_xfer.add_argument('--lsb-first', dest="_lsb_first", action='store_true',
+                          help='send each byte LSB first', default=False)
+
     read_gpio = subp.add_parser('read_gpio')
     read_gpio.add_argument('--pin-number',
                            dest="_pin_number",
@@ -117,7 +135,38 @@ def parse_args():
                               help='name (V6V, V5V, V3V3A, V3V3D, V2V5NEG)',
                               default=None, required=True)
 
-    subp.add_parser('vbat_read')
+    subp.add_parser('bond_config_get')
+    bond_config_set = subp.add_parser(
+        'bond_config_set', help='write the board config (population options), then reboot BOND')
+    bond_config_set.add_argument('--vbat-shunt-mohm',
+                                 dest="_vbat_shunt_mohm",
+                                 action='store',
+                                 type=int,
+                                 help='fitted R27, INA226 VBAT shunt, mOhm (200 or 50)',
+                                 default=None, required=True)
+    bond_config_set.add_argument('--vdut-shunt-mohm',
+                                 dest="_vdut_shunt_mohm",
+                                 action='store',
+                                 type=int,
+                                 help='fitted R50, INA226 VDUT shunt, mOhm (200 or 50)',
+                                 default=None, required=True)
+    bond_config_set.add_argument('--battemu-fitted',
+                                 dest="_battemu_fitted",
+                                 action='store',
+                                 type=int,
+                                 choices=[0, 1],
+                                 help='1 if the battery emulator (VBAT) parts are fitted, else 0',
+                                 default=None, required=True)
+    subp.add_parser('reboot', help='restart BOND, it runs its power up self test again')
+
+    vbat_read = subp.add_parser('vbat_read')
+    vbat_read.add_argument('--avg',
+                           dest="_avg",
+                           action='store',
+                           type=int,
+                           choices=[1, 4, 16, 64, 128, 256, 512],
+                           help='average over this many samples, each 2.2 ms',
+                           default=1)
     vbat_set = subp.add_parser('vbat_set')
     vbat_set.add_argument('--mv',
                           dest="_mv",
@@ -127,13 +176,20 @@ def parse_args():
                           required=True,
                           default=500)
 
-    subp.add_parser('vdut_read')
+    vdut_read = subp.add_parser('vdut_read')
+    vdut_read.add_argument('--avg',
+                           dest="_avg",
+                           action='store',
+                           type=int,
+                           choices=[1, 4, 16, 64, 128, 256, 512],
+                           help='average over this many samples, each 2.2 ms',
+                           default=1)
     vdut_set = subp.add_parser('vdut_set')
     vdut_set.add_argument('--mv',
                           dest="_mv",
                           action='store',
                           type=int,
-                          help='voltage, 1000-9000 mV',
+                          help='voltage, 1000-20000 mV',
                           required=True,
                           default=500)
 
@@ -167,14 +223,18 @@ def parse_args():
                               help='Assert LED BLUE',
                               default=False)
 
-    vdut_en = subp.add_parser('vdut_en', description="Enable/Disable VDUT SMPS (TPS55289)")
+    vdut_en = subp.add_parser(
+        'vdut_en', description="Enable/Disable VDUT SMPS (TPS55289), low level, use vdut_con to "
+                               "turn VDUT on/off at the DUT.  Enable re-initializes it to 5V")
     vdut_en.add_argument('--enable',
                          dest="_enable",
                          action='store_true',
                          help='Assert VDUTSMPS_EN',
                          default=False)
 
-    vdut_con = subp.add_parser('vdut_con', description="Connect/Disconnect VDUT to the DUT")
+    vdut_con = subp.add_parser(
+        'vdut_con', description="Connect/Disconnect VDUT to the DUT (relay), set the voltage "
+                                "with vdut_set first")
     vdut_con.add_argument('--enable',
                           dest="_enable",
                           action='store_true',
@@ -182,7 +242,7 @@ def parse_args():
                           default=False)
 
     subp.add_parser('vdut_get_fault', description="Get VDUT TPS55289 faults")
-    subp.add_parser('vdut_reset', description="Reset VDUT TPS55289")
+    subp.add_parser('vdut_reset', description="Reset VDUT TPS55289, VDUT is then 5V")
 
     vbus_en = subp.add_parser(
         'vbus_en', description="Enable/Disable VBUS, External USB-C (HDR3 port 9)")
@@ -292,6 +352,7 @@ def parse_args():
     subp.add_parser('sequence', description="Runs commands in sequence")
 
     subp.add_parser('temperature', description="Get temperature")
+    subp.add_parser('pd_status', description="USB-PD (CYPD3176) status, VBUS voltage and current")
 
     # add new commands here...
 
@@ -342,6 +403,20 @@ def write_gpio(args):
     return response["success"]
 
 
+def spi_xfer(args):
+    logging.info("spi_xfer: {}".format(args))
+
+    try:
+        tx = bytes.fromhex(args._tx)
+    except ValueError:
+        logging.error("--tx must be hex, 2 digits per byte")
+        return False
+
+    response = teensy.spi_xfer(tx, args._mode, args._lsb_first)
+    logging.info("{}".format(response))
+    return response["success"]
+
+
 def read_gpio(args):
     logging.info("read_gpio: {}".format(args))
 
@@ -369,7 +444,7 @@ def bist_voltage(args):
 def vdut_read(args):
     logging.info("vdut_read: {}".format(args))
 
-    response = teensy.vdut_read()
+    response = teensy.vdut_read(args._avg)
     logging.info("{}".format(response))
     return response["success"]
 
@@ -377,7 +452,7 @@ def vdut_read(args):
 def vbat_read(args):
     logging.info("vbat_read: {}".format(args))
 
-    response = teensy.vbat_read()
+    response = teensy.vbat_read(args._avg)
     logging.info("{}".format(response))
     return response["success"]
 
@@ -494,6 +569,38 @@ def debug_batt_emu(args):
     return response["success"]
 
 
+def bond_config_get(args):
+    logging.info("bond_config_get: {}".format(args))
+
+    response = teensy.bond_config_get()
+    logging.info("{}".format(response))
+    return response["success"]
+
+
+def bond_config_set(args):
+    logging.info("bond_config_set: {}".format(args))
+
+    response = teensy.bond_config_set(args._vbat_shunt_mohm, args._vdut_shunt_mohm,
+                                      bool(args._battemu_fitted))
+    logging.info("{}".format(response))
+    if not response["success"]:
+        return False
+
+    response = teensy.reboot()
+    logging.info("{}".format(response))
+    logging.info("BOND reboots with the new config, its USB port can change")
+    return response["success"]
+
+
+def reboot(args):
+    logging.info("reboot: {}".format(args))
+
+    response = teensy.reboot()
+    logging.info("{}".format(response))
+    logging.info("BOND reboots, its USB port can change")
+    return response["success"]
+
+
 def status(args):
     logging.info("status: {}".format(args))
 
@@ -506,6 +613,14 @@ def temperature(args):
     logging.info("temperature: {}".format(args))
 
     response = teensy.temperature()
+    logging.info("{}".format(response))
+    return response["success"]
+
+
+def pd_status(args):
+    logging.info("pd_status: {}".format(args))
+
+    response = teensy.pd_status()
     logging.info("{}".format(response))
     return response["success"]
 
@@ -609,6 +724,11 @@ def sequence(args):
     return response["success"]
 
 
+# commands that only connect to BOND, no firmware version check or init
+NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage', 'pd_status',
+                    'bond_config_get', 'bond_config_set', 'reboot']
+
+
 if __name__ == '__main__':
     args = parse_args()
     exit_code = 0
@@ -624,7 +744,11 @@ if __name__ == '__main__':
                               "pogo_hdr_definition._json")
     teensy = A4401_BOND(args.port, loggerIn=logging, header_def_filename=header_def)
 
-    success = teensy.init(configure_headers=not args._skip_init)
+    # these commands only connect, they work on a BOND that failed its power up self test
+    if args._cmd in NO_INIT_COMMANDS:
+        success = teensy.connect()
+    else:
+        success = teensy.init(configure_headers=not args._skip_init)
     if not success:
         logging.error("Failed to create teensy instance")
         teensy.close()
@@ -635,6 +759,7 @@ if __name__ == '__main__':
         'uid': uid,
         'version': version,
         'write_gpio': write_gpio,
+        'spi_xfer': spi_xfer,
         'read_gpio': read_gpio,
         'read_adc': read_adc,
         'bist_voltage': bist_voltage,
@@ -663,8 +788,12 @@ if __name__ == '__main__':
         'bond_batt_emu_cal': bond_batt_emu_cal,
         'debug_batt_emu': debug_batt_emu,
         'status': status,
+        'bond_config_get': bond_config_get,
+        'bond_config_set': bond_config_set,
+        'reboot': reboot,
         'sequence': sequence,
         'temperature': temperature,
+        'pd_status': pd_status,
         'list': list_methods,
     }
     if args._cmd in commands:

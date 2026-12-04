@@ -191,9 +191,66 @@ limit.  The Prism Assistant writes and reviews one sided checks this way (Prism 
 <cite>&lt;STAGE&gt;nnn_&lt;description&gt;</cite> (for example <cite>TST010_meas</cite>, <cite>PROG020_program</cite>, <cite>BOND030_adc_check</cite>),
 with <cite>&lt;STAGE&gt;000_SETUP</cite> and <cite>&lt;STAGE&gt;990_TEARDOWN</cite>, and limits and other values are fields on the
 item (<cite>“min”: 0</cite>), not in <cite>args</cite>.  <cite>args</cite> still works</p></li>
+<li><p>BOND board config (BOND firmware 0.2.1): BONDs can be built with different parts fitted, the
+current sense resistors R50/R27 (200 or 50 mOhm) and the battery emulator.  Each BOND stores
+its parts in the Teensy EEPROM, and its power up self test uses them.  <cite>bond_progfresh_0.scr</cite>
+asks the operator for them when a BOND is programmed, the new <cite>bond_config_0.scr</cite> asks again
+for a programmed BOND, and the CLI has <cite>bond_config_get</cite> / <cite>bond_config_set</cite>.  A BOND without a
+board config gets the default at its next boot (200 mOhm, battery emulator fitted), so BONDs
+in the field run as before.  Without the battery emulator its self test is skipped and the
+VBAT functions return <cite>battery emulator not fitted</cite>.  The self test now calibrates the VDUT and
+VBAT current measurement on its 200 Ohm load, and its current limit is 10% (was 1 mA) before
+the calibration.  New RPCs <cite>bond_config_get</cite>, <cite>bond_config_set</cite>, <cite>reboot</cite>.  Update each BOND
+with <cite>bond_update_0.scr</cite>, see <a class="reference internal" href="prism_bond.html#bond-board-config"><span class="std std-ref">BOND Board Config</span></a>.  The BOND CLI’s <cite>status</cite>,
+<cite>version</cite>, <cite>uid</cite>, <cite>bist_voltage</cite> and config commands work on a BOND that failed its self test.  The Prism Assistant
+knows the board config and the “USB-PD not connected” symptoms (blank display, blinking Teensy
+LED), and its Use BOND prompt checks both first (Prism Assistant 0.5.4)</p></li>
+<li><p>BOND USB-PD status (BOND firmware 0.2.2): new RPC / driver method <cite>pd_status</cite> (also in the
+BOND CLI) reads the USB-PD controller (CYPD3176): the USB-PD supply voltage (<cite>vbus_mv</cite>, 100 mV
+steps) and current (<cite>ibus_ma</cite>, 50 mA steps), and the contract with the supply.  BOND shows the
+USB-PD voltage and current on its display at power up.  Update each BOND with
+<cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND VDUT up to 20 V (BOND firmware 0.2.3, BOND rev2 and rev3): <cite>vdut_set</cite> accepts
+1000-20000 mV (was 1000-9000).  The VDUT supply (TPS55289) is a buck-boost from the USB-PD
+supply (15 V on BOND rev2, 20 V on rev3), so VDUT can be at or above it.
+<cite>vdut_set</cite> waits for VDUT to ramp to the new voltage (up to ~35 ms for a full 1-20 V step)
+before it checks the measured voltage.  The self test still checks VDUT at 2-8 V.  Update each
+BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND current averaging (BOND firmware 0.2.5): <cite>vbat_read</cite> and <cite>vdut_read</cite> take <cite>avg</cite>, the
+number of samples the INA226 averages, 1 (default, as before), 4, 16, 64, 128, 256 or 512.
+Each sample is 2.2 ms, so <cite>avg=64</cite> takes ~140 ms.  For a load that is not steady, such as a
+PWM driven LED, test code no longer has to average many reads itself.  The BOND CLI has
+<cite>–avg</cite>.  Update each BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND SPI on chip select 2 (BOND firmware 0.2.6): new RPC / driver method <cite>spi_xfer(tx, mode,
+lsb_first)</cite> sends 1-64 bytes to a part on the mezzanine board (J14) on chip select 2 and
+returns the bytes read, SPI mode 0-3, ~200 kHz.  Test code no longer bit-bangs SPI with
+<cite>write_gpio</cite>/<cite>read_gpio</cite>.  The BOND CLI has <cite>spi_xfer –tx &lt;hex&gt; –mode &lt;0-3&gt;</cite>.  Update each
+BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND firmware 0.3.0: the release of the BOND firmware 0.2.x changes above, no other change.
+Update each BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
+<cite>public/prism/drivers/A4401_BOND</cite>, so you can change it for your product, and a change to
+Sistemi’s BOND driver can’t break them.  Take Sistemi’s BOND commits into your copy one at a
+time, see <a class="reference internal" href="prism_bond.html#your-copy-of-the-bond-driver"><span class="std std-ref">Your Copy of the BOND Driver</span></a>.  The Prism Assistant tells you to
+make the copy (Prism Assistant 0.5.6)</p></li>
 </ul>
 <p>Bug fixes,</p>
 <ul class="simple">
+<li><p>[BUGFIX] BOND firmware 0.2.4: after <cite>iox_vbat_en(False)</cite>, <cite>vbat_set</cite> failed with
+<cite>set vbat beyond tolerance limit</cite> (the battery emulator was off, VBAT read ~200 mV), and
+it stayed off in every later test, as BOND <cite>reset</cite> did not enable it again.  <cite>reset</cite> (start
+and end of each test) now enables the battery emulator again, and <cite>vbat_set</cite> with it disabled
+returns <cite>VBAT not enabled, iox_vbat_en(True)</cite>.  Use <cite>iox_vbat_con</cite> to turn VBAT on and off at
+the DUT, the battery emulator is enabled at BOND power up.  The Prism Assistant writes VBAT
+tests this way, and its review flags <cite>iox_vbat_en</cite> in test code (Prism Assistant 0.5.5).
+Update each BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>[BUGFIX] BOND firmware 0.2.3: after <cite>vdut_en(False)</cite> then <cite>vdut_en(True)</cite>, VDUT stayed at 5 V
+and <cite>vdut_set</cite> did not change it until <cite>vdut_reset</cite>.  <cite>vdut_en(True)</cite> now re-initializes the
+VDUT supply (TPS55289), VDUT is then 5 V until <cite>vdut_set</cite>.  <cite>vdut_set</cite> with VDUT disabled
+returns <cite>VDUT not enabled</cite> (was <cite>TPS55289 i2c write</cite>).  Use <cite>vdut_con</cite> to turn VDUT on and
+off at the DUT, the VDUT supply is enabled at BOND power up and stays enabled</p></li>
+<li><p>[BUGFIX] BOND firmware 0.2.2: the CYPD3176 (USB-PD) registers read 0, except its ID.  The
+firmware sent one byte of the 16-bit register address, and wrote a stray byte after each read</p></li>
 <li><p>[BUGFIX] BOND_v0 example: <cite>P1100_ADC_check</cite> and <cite>P1300_ADC</cite> passed whatever the measurement,
 the firmware update items could leave the shared lock held when stopped, and the teardown
 did not turn the self test load off.  teensy4_v0 had the same lock bug.</p></li>
@@ -201,6 +258,12 @@ did not turn the self test load off.  teensy4_v0 had the same lock bug.</p></li>
 firmware version, as its driver refused that BOND.  It now uses <cite>hwdrv_A4401_BOND_update</cite>, which
 accepts any firmware version and needs no Pogo board or closed jig.  After the update the BOND is
 found again by its USB port, and must pass the full driver init with the new version.</p></li>
+<li><p>[BUGFIX] BOND firmware 0.2.1: the display stayed blank when BOND setup failed on its supplies,
+because setup waited for VSYS to be exactly 6.00 V before it started the display.  Setup now
+waits only for VSYS to be on (USB-PD negotiated), starts the display, then checks each supply.
+A failing supply and its reading are shown on the display, for example <cite>voltage V6V 5781</cite>, and
+<cite>setup fail code</cite> moved to its own line.  V6V passes from 5.60 to 6.15 V, as some BONDs set
+VSYS lower than 6 V.</p></li>
 <li><p>[BUGFIX] Station Manager user sync (<cite>SYNCUSERS</cite>) failed on Prism, and sent every user instead of
 only <cite>SERVERSYNC</cite> users</p></li>
 <li><p>[BUGFIX] Stations with <cite>auto_sync_scripts</cite> off were treated as on by Lente</p></li>
