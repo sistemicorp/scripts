@@ -618,3 +618,45 @@ def test_read_avg_is_passed_to_bond():
     assert bond.vbat_read(avg=64)["success"]
     assert bond.vdut_read(512)["success"]
     assert rpc.calls[-2:] == [("vbat_read", (64,)), ("vdut_read", (512,))]
+
+
+def test_spi_xfer_sends_hex_mode_and_bit_order():
+    """[Happy] AD9833 style write, mode 2, MSB first"""
+    rpc = FakeRPC(results={"spi_xfer": {"rx": "0000"}})
+    bond = make_bond(rpc=rpc)
+    response = bond.spi_xfer(bytes([0x21, 0x00]), mode=2)
+    assert response["success"]
+    assert response["result"]["rx"] == "0000"
+    assert rpc.calls[-1] == ("spi_xfer", (b"2100", 2, False))
+
+
+def test_spi_xfer_defaults_and_list_input():
+    """[Happy] mode 0 MSB first by default, a list of ints is accepted"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.spi_xfer([0xab], lsb_first=True)["success"]
+    assert rpc.calls[-1] == ("spi_xfer", (b"ab", 0, True))
+
+
+@pytest.mark.parametrize("tx, mode", [
+    (b"", 0),                                   # nothing to send
+    (bytes(A4401_BOND.SPI_XFER_MAX_BYTES + 1), 0),  # past the firmware limit
+    (b"\x00", 4),                               # no such mode
+    (b"\x00", -1),
+])
+def test_spi_xfer_bad_args_not_sent(tx, mode):
+    """[Sad] bad length or mode fails without calling BOND"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    response = bond.spi_xfer(tx, mode=mode)
+    assert not response["success"]
+    assert response["method"] == "spi_xfer"
+    assert all(c[0] != "spi_xfer" for c in rpc.calls)
+
+
+def test_spi_xfer_max_length_is_sent():
+    """[Edge] 64 bytes is allowed"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.spi_xfer(bytes(range(64)))["success"]
+    assert rpc.calls[-1][1][0] == bytes(range(64)).hex().encode()

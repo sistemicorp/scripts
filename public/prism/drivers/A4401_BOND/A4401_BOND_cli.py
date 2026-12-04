@@ -44,6 +44,7 @@ def parse_args():
     Examples:  (run from public/prism/drivers/A4401_BOND)
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 version
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n iox_led_green --enable
+    $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n spi_xfer --tx 2100 --mode 2
     """
     parser = argparse.ArgumentParser(description='A4401_BOND_cli',
                                      formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -80,6 +81,23 @@ def parse_args():
                             default=None, required=True)
     write_gpio.add_argument('--state', dest="_state", choices=('1', '0'),
                             help='True|False', required=True)
+
+    spi_xfer = subp.add_parser('spi_xfer', help='SPI transfer on chip select 2 (mezzanine J14)')
+    spi_xfer.add_argument('--tx',
+                          dest="_tx",
+                          action='store',
+                          type=str,
+                          help='bytes to send as hex, 1-64 bytes, for example 2100',
+                          required=True)
+    spi_xfer.add_argument('--mode',
+                          dest="_mode",
+                          action='store',
+                          type=int,
+                          choices=[0, 1, 2, 3],
+                          help='SPI mode, default 0',
+                          default=0)
+    spi_xfer.add_argument('--lsb-first', dest="_lsb_first", action='store_true',
+                          help='send each byte LSB first', default=False)
 
     read_gpio = subp.add_parser('read_gpio')
     read_gpio.add_argument('--pin-number',
@@ -381,6 +399,20 @@ def write_gpio(args):
         _state = False
 
     response = teensy.write_gpio(args._pin_number, _state)
+    logging.info("{}".format(response))
+    return response["success"]
+
+
+def spi_xfer(args):
+    logging.info("spi_xfer: {}".format(args))
+
+    try:
+        tx = bytes.fromhex(args._tx)
+    except ValueError:
+        logging.error("--tx must be hex, 2 digits per byte")
+        return False
+
+    response = teensy.spi_xfer(tx, args._mode, args._lsb_first)
     logging.info("{}".format(response))
     return response["success"]
 
@@ -727,6 +759,7 @@ if __name__ == '__main__':
         'uid': uid,
         'version': version,
         'write_gpio': write_gpio,
+        'spi_xfer': spi_xfer,
         'read_gpio': read_gpio,
         'read_adc': read_adc,
         'bist_voltage': bist_voltage,

@@ -14,6 +14,7 @@
  *  - battemu.*            battery emulator (VBAT)
  *  - bond_selftest.*      reset (DUT safe state) and the power up self test
  *  - bond_config.*        board config (population options), stored in EEPROM
+ *  - bond_spi.*           SPI to the DUT (mezzanine) on chip select 2
  *  - rpc_helpers.*        RPC response document helpers
  *  - src/                 device libraries (MAX11311, OLED, TMP1075, CYPD3176)
  *
@@ -35,6 +36,7 @@
 #include "battemu.h"
 #include "bond_selftest.h"
 #include "bond_config.h"
+#include "bond_spi.h"
 #include "src/oled/bond_oled.h"
 
 // setup_fail_code bit numbers, see status()
@@ -324,6 +326,7 @@ void loop(void) {
     init_gpio, "init_gpio: Initializes GPIO (INPUT, INPUT_PULLUP, OUTPUT).",
     read_gpio, "read_gpio: Reads GPIO (HIGH or LOW).",
     write_gpio, "write_gpio: Writes GPIO (HIGH or LOW).",
+    spi_xfer, "spi_xfer: SPI transfer on chip select 2 (mezzanine J14), mode 0-3",
     reset, "reset: Set BOND to the DUT safe state (not a Teensy reset).",
     status, "status: status flags",
     temperature, "temperature: Get temperature degC",
