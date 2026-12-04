@@ -237,7 +237,8 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
 * header pins: `bond_max_hdr_adc`, `bond_max_hdr_dac`, `bond_max_hdr_gpo`, `bond_max_hdr_gpi`
 * DUT supply: `vdut_set`, `vdut_en`, `vdut_con`, `vdut_read`, `vdut_get_fault`
 * battery emulator: `vbat_set`, `vbat_read`, `iox_vbat_en`, `iox_vbat_con`
-* other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`
+* other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`,
+  `pd_status` (USB-PD supply voltage and current)
 
 BOND is reset at the start and end of every test, which sets the DACs to 0V and the GPOs to
 their idle level.  The BOND driver also gives Prism the jig closed detect (`play`) and the

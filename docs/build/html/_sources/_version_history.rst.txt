@@ -176,9 +176,16 @@ screenshots.
   `version`, `uid`, `bist_voltage` and config commands work on a BOND that failed its self test.  The Prism Assistant
   knows the board config and the "USB-PD not connected" symptoms (blank display, blinking Teensy
   LED), and its Use BOND prompt checks both first (Prism Assistant 0.5.4)
+* BOND USB-PD status (BOND firmware 0.2.2): new RPC / driver method `pd_status` (also in the
+  BOND CLI) reads the USB-PD controller (CYPD3176): the USB-PD supply voltage (`vbus_mv`, 100 mV
+  steps) and current (`ibus_ma`, 50 mA steps), and the contract with the supply.  BOND shows the
+  USB-PD voltage and current on its display at power up.  Update each BOND with
+  `bond_update_0.scr`
 
 Bug fixes,
 
+* [BUGFIX] BOND firmware 0.2.2: the CYPD3176 (USB-PD) registers read 0, except its ID.  The
+  firmware sent one byte of the 16-bit register address, and wrote a stray byte after each read
 * [BUGFIX] BOND_v0 example: `P1100_ADC_check` and `P1300_ADC` passed whatever the measurement,
   the firmware update items could leave the shared lock held when stopped, and the teardown
   did not turn the self test load off.  teensy4_v0 had the same lock bug.
