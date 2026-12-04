@@ -11,7 +11,6 @@ import subprocess
 import os
 import pyudev
 
-from public.prism.drivers.common.list_serial import serial_ports
 from public.prism.drivers.A4401_BOND.A4401_BOND import A4401_BOND, DRIVER_TYPE, DRIVER_TYPE_PROG, \
     DRIVER_TYPE_UPDATE
 from public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND import teensy_ports
@@ -168,61 +167,129 @@ class bond_P00xx(TestItem):
 
         self.item_end()  # always last line of test
 
-    def PROG030_reconnect(self):
-        """ Verify Teensy
-        - by verifying that we can install instance of driver
+    def PROG030_connect(self):
+        """ Connect to the new BOND after it is programmed
+        - waits for BOND to boot, only one Teensy is on USB (PROG010_check)
+        - connects without the full driver init: on its first boot BOND writes the default
+          board config, which can fail its self test on a BOND with other parts fitted
+        - caches the USB path, to find the port again after the reboot in PROG050_verify
 
-        {"id": "PROG030_verify",         "enable": true, "delay": 10 },
+        {"id": "PROG030_connect",       "enable": true, "delay": 24, "timeout": 40 },
 
         """
         ctx = self.item_start()  # always first line of test
         self.log_bullet(f"{ctx.item.delay}s wait for boot")
         self.sleep(ctx.item.delay)
-        self.log_bullet("done wait")
 
-        port_candidates = serial_ports()
-        self.logger.info("Serial Ports to look for Teensy {}".format(port_candidates))
-
-        found_teensy = False
-        for port in port_candidates:
-            if "ttyACM" not in port:  # this does not work on Windows as only see "COM#"
-                self.logger.info("skipping port {}...".format(port))
-                continue
-
-            self.logger.info("Trying teensy at {}...".format(port))
-
-            # create an instance of Teensy()
-            # Bare minimum init -- does not require 'pogo_hdr_definition._json'
-            _teensy = A4401_BOND(port, loggerIn=logging.getLogger("teensy.try"))
-            success = _teensy.init(skip_max11311=True)
-            if not success:
-                self.log_bullet("Failed init")
-                self.logger.error("failed on {}...".format(port))
-
-            else:
-                self.log_bullet("Found teensy")
-                found_teensy = True
-                break
-
-        if not found_teensy:
-            self.log_bullet("Teensy not found")
+        ports = teensy_ports()
+        self.logger.info(f"Teensy ports {ports}")
+        if len(ports) != 1:
+            self.log_bullet(f"Teensys on USB: {len(ports)}")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
+        port, device_path = ports[0]
 
-        result = self.expect(_teensy.unique_id())
+        self.teensy = A4401_BOND(port, loggerIn=logging.getLogger("teensy.prog"))
+        if not self.teensy.connect():
+            self.log_bullet("Failed connect")
+            self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+            return
+        self._teensy_usb_path = device_path
 
-        unique_id = result['result']['unique_id']
-        _, _, _bullet = ctx.record.measurement("teensy4_id", unique_id, ResultAPI.UNIT_STRING)
+        result = self.expect(self.teensy.unique_id())
+        _, _, _bullet = ctx.record.measurement("teensy4_id", result['result']['unique_id'],
+                                               ResultAPI.UNIT_STRING)
         self.log_bullet(_bullet)
 
-        result = self.expect(_teensy.version())
-
-        version = result['result']['version']
-        _, _, _bullet = ctx.record.measurement("teensy4_version", version, ResultAPI.UNIT_STRING)
-        self.log_bullet(_bullet)
-
-        _teensy.close()
         self.item_end()  # always last line of test
+
+    def _ask(self, question, choices, current, timeout):
+        """ Ask the operator to pick one of choices, return its index, or None on timeout/abort
+        - the choice equal to current is marked "(current)"
+        """
+        self.log_bullet(question)
+        buttons = [f"{c} (current)" if c == current else c for c in choices]
+        response = self.input_button(buttons, timeout=timeout)
+        if not response["success"]:
+            self.log_bullet(response.get("err") or "no answer")
+            return None
+        return response["button"]
+
+    def PROG040_config(self):
+        """ Board config, ask the operator which parts are fitted on this BOND
+        - BOND builds can have different parts fitted, BOND stores them as its board config,
+          and uses them in its power up self test, see A4401_BOND.bond_config_set()
+        - the operator checks the board (or its BOM) for each part
+        - writes the config and reboots BOND, PROG050_verify checks BOND passes its self test
+        - prompt_timeout: seconds to answer each question
+
+        {"id": "PROG040_config",        "enable": true, "prompt_timeout": 120, "timeout": 600 },
+
+        """
+        ctx = self.item_start()  # always first line of test
+
+        result = self.expect(self.teensy.bond_config_get())
+        current = result['result']
+
+        shunts = [f"{mohm} mOhm" for mohm in A4401_BOND.SHUNT_MOHM_CHOICES]
+
+        answer = self._ask("VDUT shunt R50 ?", shunts,
+                           f"{current['vdut_shunt_mohm']} mOhm", ctx.item.prompt_timeout)
+        if answer is None:
+            self.item_end(ResultAPI.RECORD_RESULT_FAIL)
+            return
+        vdut_shunt_mohm = A4401_BOND.SHUNT_MOHM_CHOICES[answer]
+
+        answer = self._ask("VBAT shunt R27 ?", shunts,
+                           f"{current['vbat_shunt_mohm']} mOhm", ctx.item.prompt_timeout)
+        if answer is None:
+            self.item_end(ResultAPI.RECORD_RESULT_FAIL)
+            return
+        vbat_shunt_mohm = A4401_BOND.SHUNT_MOHM_CHOICES[answer]
+
+        fitted = ["Fitted", "Not fitted"]
+        answer = self._ask("Battery emulator ?", fitted,
+                           fitted[0] if current['battemu_fitted'] else fitted[1],
+                           ctx.item.prompt_timeout)
+        if answer is None:
+            self.item_end(ResultAPI.RECORD_RESULT_FAIL)
+            return
+        battemu_fitted = answer == 0
+
+        summary = (f"R50 {vdut_shunt_mohm}, R27 {vbat_shunt_mohm} mOhm, "
+                   f"battemu {fitted[0] if battemu_fitted else fitted[1]}")
+        answer = self._ask(f"Write {summary} ?", ["Write", "Cancel"], None, ctx.item.prompt_timeout)
+        if answer != 0:
+            self.log_bullet("not written")
+            self.item_end(ResultAPI.RECORD_RESULT_FAIL)
+            return
+
+        self.expect(self.teensy.bond_config_set(vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted))
+
+        # battemu as text, a boolean measurement of False is a FAIL
+        measurement_results = []
+        for name, value, unit in (("vdut_shunt", vdut_shunt_mohm, ResultAPI.UNIT_MILLIOHMS),
+                                  ("vbat_shunt", vbat_shunt_mohm, ResultAPI.UNIT_MILLIOHMS),
+                                  ("battemu", fitted[0 if battemu_fitted else 1].lower(),
+                                   ResultAPI.UNIT_STRING)):
+            _, _result, _bullet = ctx.record.measurement(name, value, unit)
+            self.log_bullet(_bullet)
+            measurement_results.append(_result)
+
+        # BOND uses the config from its next boot
+        self.expect(self.teensy.reboot())
+        self.teensy.close()
+
+        self.item_end(measurement_results)  # always last line of test
+
+    def PROG050_verify(self):
+        """ Verify BOND after the board config was written, see _reconnect_verify()
+
+        {"id": "PROG050_verify",        "enable": true, "delay": 24, "timeout": 40 },
+
+        """
+        ctx = self.item_start()  # always first line of test
+        self.item_end(self._reconnect_verify(ctx))  # always last line of test
 
     def UPD000_SETUP(self):
         """ Setup BOND for Update (means its already running a BOND server firmware)
@@ -349,18 +416,17 @@ class bond_P00xx(TestItem):
 
         return None
 
-    def UPD020_verify(self):
-        """ Verify Teensy
-        - by verifying that we can re-install instance of driver after the update
-        - this is difficult because on USB re-enumeration teensy may be on a different
-          serial port.  So use the usb_path to find the correct port.
+    def _reconnect_verify(self, ctx):
+        """ Find BOND again after it rebooted, and check it with the full driver init
+        - on USB re-enumeration the Teensy may be on a different serial port, so the cached
+          USB path (self._teensy_usb_path) is used to find the port
+        - the full init checks the firmware version, the power up self test (status) and
+          the BIST voltages, there is no header definition file here
+        - records the unique id, the firmware version and the board config
         - NOTE when BOND boots it has a long self test to run, so there is a large delay
 
-        {"id": "UPD020_verify",         "enable": true, "delay": 24 },
-
+        :return: result for item_end()
         """
-        ctx = self.item_start()  # always first line of test
-
         # Teensy should be re-enumerating on USB, using a simple delay to let that happen
         self.log_bullet(f"{ctx.item.delay}s wait for boot")
         TIME_WAIT_FOR_BOOT_S = 0
@@ -370,45 +436,67 @@ class bond_P00xx(TestItem):
             TIME_WAIT_FOR_BOOT_S += TIME_STEP_S
             self.log_bullet(f"{TIME_WAIT_FOR_BOOT_S}s waited")
             if self.aborted.is_set():  # timed out or aborted
-                self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
-                return
+                return ResultAPI.RECORD_RESULT_INTERNAL_ERROR
 
         self.log_bullet("done wait")
 
         port = self._find_matching_ttyACM_from_usb_path(self._teensy_usb_path)
         if port is None:
             self.log_bullet("Failed find port")
-            self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
-            return
+            return ResultAPI.RECORD_RESULT_INTERNAL_ERROR
 
         self.logger.info("Trying teensy at {}...".format(port))
 
-        # re-connect to teensy at new port, the full init checks the firmware version,
-        # status and BIST voltages, there is no header definition file for the update
         self.teensy.set_port(port)
         success = self.teensy.init(skip_max11311=True)
         if not success:
-            self.log_bullet("Failed init")
+            # a wrong board config fails the self test, the BOND display shows the failure
+            self.log_bullet("Failed init, see BOND display")
             self.logger.error("failed on {}...".format(port))
-            self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
-            return
+            return ResultAPI.RECORD_RESULT_INTERNAL_ERROR
 
         self.log_bullet("Found teensy")
 
         result = self.expect(self.teensy.unique_id())
-
-        unique_id = result['result']['unique_id']
-        _, _, _bullet = ctx.record.measurement("teensy4_id", unique_id, ResultAPI.UNIT_STRING)
+        _, _, _bullet = ctx.record.measurement("teensy4_id", result['result']['unique_id'],
+                                               ResultAPI.UNIT_STRING)
         self.log_bullet(_bullet)
 
         result = self.expect(self.teensy.version())
-
-        version = result['result']['version']
-        _, _, _bullet = ctx.record.measurement("teensy4_version", version, ResultAPI.UNIT_STRING)
+        _, _, _bullet = ctx.record.measurement("teensy4_version", result['result']['version'],
+                                               ResultAPI.UNIT_STRING)
         self.log_bullet(_bullet)
 
-        self.log_bullet("! ONLY RUN ONCE !")
-        self.item_end()  # always last line of test
+        result = self.expect(self.teensy.bond_config_get())
+        config = result['result']
+        self.log_bullet(f"config: R50 {config['vdut_shunt_mohm']}, "
+                        f"R27 {config['vbat_shunt_mohm']} mOhm, "
+                        f"battemu {'fitted' if config['battemu_fitted'] else 'not fitted'}")
+
+        # the shunts BOND calibrated on its self test load, the difference from the
+        # config is the board layout (or a wrong config, which fails the self test)
+        names = ["vdut_shunt_cal_mohm"]
+        if config['battemu_fitted']:
+            names.append("vbat_shunt_cal_mohm")  # VBAT is not calibrated without it
+        for name in names:
+            _, _, _bullet = ctx.record.measurement(name.replace("_mohm", ""),
+                                                   round(config[name], 1),
+                                                   ResultAPI.UNIT_MILLIOHMS)
+            self.log_bullet(_bullet)
+        return ResultAPI.RECORD_RESULT_PASS
+
+    def UPD020_verify(self):
+        """ Verify BOND after the firmware update, see _reconnect_verify()
+        - the update keeps the board config
+
+        {"id": "UPD020_verify",         "enable": true, "delay": 24 },
+
+        """
+        ctx = self.item_start()  # always first line of test
+        result = self._reconnect_verify(ctx)
+        if result == ResultAPI.RECORD_RESULT_PASS:
+            self.log_bullet("! ONLY RUN ONCE !")
+        self.item_end(result)  # always last line of test
 
     def PROG800_usb_tree(self):
         """ USB Tree
@@ -449,6 +537,8 @@ class bond_P00xx(TestItem):
 
         """
         ctx = self.item_start()  # always first line of test
+        if self.teensy is not None:
+            self.teensy.close()  # a second close does nothing
 
         self.item_end()  # always last line of test
 

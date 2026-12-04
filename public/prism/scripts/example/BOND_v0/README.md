@@ -3,6 +3,11 @@
 BOND (Bed of Nails Design) is Sistemi's open source Board Level Tester (BLT), built around a
 Teensy 4.1.  This folder is the example Prism test program for BOND.  Copy it to start your own product.
 
+Copy the BOND driver too, to a folder beside `public/prism/drivers/A4401_BOND`, and point your
+copy of this folder at it, so you can change it for your product and take Sistemi's BOND
+changes when you are ready.  See Your Copy of the BOND Driver on the BOND page of the Prism
+docs (`docs/source/prism_bond.rst`).
+
 ## Repositories
 
 * [sistemicorp/a44-BOND](https://github.com/sistemicorp/a44-BOND): the BOND hardware, an Altium
@@ -21,7 +26,8 @@ Teensy 4.1.  This folder is the example Prism test program for BOND.  Copy it to
 | `bond_P00xx.py` | Test code for all the scripts in this folder |
 | `bond_selftest_0.scr` | BOND self test, no Pogo board or DUT connected |
 | `bond_update_0.scr` | Update the firmware of BONDs that are already programmed, any version |
-| `bond_progfresh_0.scr` | Program a new (never programmed) BOND, one BOND on USB |
+| `bond_progfresh_0.scr` | Program a new (never programmed) BOND, one BOND on USB, and set its board config |
+| `bond_config_0.scr` | Set the board config (parts fitted) of a BOND that is already programmed |
 | `assets/teensy4_server.ino.hex` (`.elf`) | The BOND firmware that the update/program scripts load |
 | `assets/pogo_hdr_definition._json` | Pogo board pin to BOND header port mapping |
 
@@ -43,8 +49,25 @@ Unit tests for the driver, CLI and HW drivers are in `tests/test_a4401_bond.py`,
 
 ## Init or Update your BOND board
 
-* A new BOND: program it with the Arduino IDE, see
-  `public/prism/drivers/A4401_BOND/server/README.md`, or use `bond_progfresh_0.scr`.
+* A new BOND: program it with `bond_progfresh_0.scr`, with only that BOND on USB.
+
+      ~/git/scripts$ python prism_dev.py --script public/prism/scripts/example/BOND_v0/bond_progfresh_0.scr
+
+  A new Teensy may not enter its bootloader by itself, press its program button when
+  `PROG020_program` waits.  After a Teensy memory wipe (program button held 15 s, which also
+  erases the board config) the Teensy is not on USB, press its program button once before
+  running the script.  `PROG040_config` then asks which parts are fitted on this BOND
+  (the shunts R50 and R27, 200 or 50 mOhm, and the battery emulator), check the board or its BOM.
+  BOND stores the answers as its board config and reboots, and `PROG050_verify` checks that its
+  power up self test passes.  See the BOND Board Config section of
+  `public/prism/drivers/A4401_BOND/README.md`.  A BOND programmed with the Arduino IDE (see
+  `public/prism/drivers/A4401_BOND/server/README.md`) has the default board config, run
+  `bond_config_0.scr` if its parts are different.
+* BOND needs its USB-PD supply as well as the Teensy USB.  A blank display with the Teensy
+  LED blinking quickly means BOND is waiting for USB-PD.  After about 40 s it gives up and does
+  not retry: connect USB-PD, then unplug and plug in the Teensy USB.
+* A BOND whose self test fails with `SELFTEST:check config` or `BATTEM:check config` on its
+  display, or whose parts were changed: run `bond_config_0.scr`.
 * A BOND that is already programmed: update it with `bond_update_0.scr`.  The Arduino IDE must be
   closed.  No Pogo board or jig is needed.
 
@@ -172,6 +195,9 @@ Every RPC has the same shape (see `rpc_helpers.h`),
 * A new device that must work for BOND to be usable is checked in `_setup()` in
   `teensy4_server.ino`.  Add a `SETUP_FAIL_*` bit for it.  The Python driver's `init()` refuses a
   BOND whose `status` shows a non-zero `setup_fail_code`.
+* A part that is fitted on some BONDs only (a population option) goes in the board config
+  (`bond_config.*`), with a default that is the old behaviour, and a question in
+  `PROG040_config`, see the BOND Board Config section of the driver `README.md`.
 * The firmware's ranges (`VDUT_MAX_MV`, `HDR_DAC_MV_MAX`, ...) and the Python driver's ranges
   must agree.
 
@@ -183,7 +209,7 @@ In `public/prism/drivers/A4401_BOND`,
   argument range and an example return,
 
       def vdut_set(self, mv: int):
-          """ Set VDUT Voltage in mV, 1000-9000
+          """ Set VDUT Voltage in mV, 1000-20000
 
           :return: {'success': True, 'method': 'vdut_set',
                     'result': {'mv': 3000, 'measured_mv': 3001}}

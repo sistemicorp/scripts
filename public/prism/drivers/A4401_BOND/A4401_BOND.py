@@ -58,6 +58,7 @@ class A4401_BOND:
     GPIO_MODE_LIST = [GPIO_MODE_INPUT, GPIO_MODE_OUTPUT, GPIO_MODE_INPUT_PULLUP]
 
     JIG_CLOSE_GPIO = 6  # BUTTON1 GPIO number for Jig Closed detect, set to None if not using
+    SPI_XFER_MAX_BYTES = 64  # most bytes in one spi_xfer() call, firmware limit
     JIG_CLOSED_STATE = 1  # BUTTON1 reads 1 when the jig is closed
 
     GPIO_NUMBER_MIN = 0
@@ -82,6 +83,11 @@ class A4401_BOND:
     HDR_MODES_NONE = [None, "null", "None", "none"]
     HDR_DAC_MV_MAX = 10000
     HDR_GPI_MV_MAX = 2500
+
+    # board config (population options), stored on BOND, see bond_config_set()
+    SHUNT_MOHM_MIN = 1
+    SHUNT_MOHM_MAX = 1000
+    SHUNT_MOHM_CHOICES = [200, 50]  # fitted R27/R50 values, the first is the default
 
     LDO_MV_MIN = 600
     LDO_MV_MAX = 3900
@@ -503,9 +509,48 @@ class A4401_BOND:
         """
         return self._call('status')
 
+    def bond_config_get(self):
+        """ Board config stored on BOND, the population options of this BOND
+        - BOND reads it at boot, an empty config is set to the defaults (200 mOhm shunts,
+          battery emulator fitted), which are the parts of every BOND before the config existed
+        :return: {'success': True, 'method': 'bond_config_get',
+                  'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
+                             'battemu_fitted': True}}
+        """
+        return self._call('bond_config_get')
+
+    def bond_config_set(self, vbat_shunt_mohm: int, vdut_shunt_mohm: int, battemu_fitted: bool):
+        """ Write the board config to BOND, it takes effect at the next boot, see reboot()
+        - a wrong config fails the BOND power up self test (VDUT/VBAT current, battery emulator)
+
+        :param vbat_shunt_mohm: fitted R27 (INA226 VBAT shunt), mOhm
+        :param vdut_shunt_mohm: fitted R50 (INA226 VDUT shunt), mOhm
+        :param battemu_fitted: True if the battery emulator (VBAT) parts are fitted
+        :return: {'success': True, 'method': 'bond_config_set',
+                  'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50,
+                             'battemu_fitted': True}}
+        """
+        for name, mohm in (("vbat_shunt_mohm", vbat_shunt_mohm),
+                           ("vdut_shunt_mohm", vdut_shunt_mohm)):
+            if not isinstance(mohm, int) or isinstance(mohm, bool) or \
+                    not (self.SHUNT_MOHM_MIN <= mohm <= self.SHUNT_MOHM_MAX):
+                return self._error('bond_config_set', f'Invalid parameter {name} {mohm}')
+        if not isinstance(battemu_fitted, bool):
+            return self._error('bond_config_set',
+                               f'Invalid parameter battemu_fitted {battemu_fitted}')
+        return self._call('bond_config_set', vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted)
+
+    def reboot(self):
+        """ Restart BOND, it runs its power up self test again (for example after bond_config_set)
+        - USB re-enumerates, the port can change, close this connection after the call
+        :return: {'success': True, 'method': 'reboot', 'result': {}}
+        """
+        return self._call('reboot')
+
     def reset(self):
         """ reset BOND to the DUT safe state (not a Teensy reset)
         - VDUT and VBAT disconnected, self test off, header DACs 0V, header GPOs idle
+        - the battery emulator is enabled again if iox_vbat_en(False) turned it off
         :return: {'success': True, 'method': 'reset', 'result': {}}
         """
         return self._call('reset')
@@ -577,6 +622,25 @@ class A4401_BOND:
         """
         return self._call('write_gpio', pin_number, state)
 
+    def spi_xfer(self, tx: bytes, mode: int = 0, lsb_first: bool = False):
+        """ SPI transfer on chip select 2 (SPI_CS2_HDR4), to a part on the mezzanine board,
+        J14-9 MOSI, J14-11 SCLK, J14-13 MISO, J14-15 CS2, 3.3V logic, ~200 kHz SCLK.
+        CS2 is low for the whole transfer.  MOSI/SCLK/MISO are shared with BOND's MAX11311s,
+        so the part must release MISO while CS2 is high.
+
+        :param tx: bytes to send, 1-64, for example bytes([0x21, 0x00])
+        :param mode: SPI mode 0-3, (CPOL, CPHA), for example the AD9833 is mode 2
+        :param lsb_first: False sends each byte MSB first
+        :return: {'success': True, 'method': 'spi_xfer', 'result': {'rx': '<hex>'}}
+                 rx is the bytes read on MISO as hex, bytes.fromhex(rx) gives the bytes
+        """
+        tx = bytes(tx)
+        if not 1 <= len(tx) <= self.SPI_XFER_MAX_BYTES:
+            return self._error('spi_xfer', f"tx must be 1-{self.SPI_XFER_MAX_BYTES} bytes")
+        if mode not in (0, 1, 2, 3):
+            return self._error('spi_xfer', "mode must be 0-3")
+        return self._call('spi_xfer', tx.hex().encode(), mode, lsb_first)
+
     def bist_voltage(self, name):
         """ Read BIST voltage
 
@@ -593,15 +657,33 @@ class A4401_BOND:
         """
         return self._call('temperature')
 
-    def vdut_read(self):
-        """ Read INA226 for VDUT
+    def pd_status(self):
+        """ Read the USB-PD controller (CYPD3176) status
+        - vbus_mv: USB-PD supply voltage, 100 mV resolution
+        - ibus_ma: USB-PD supply current, 50 mA resolution
+        - pdo, rdo: the contract with the USB-PD supply, raw
+
+        :return: {'success': True, 'method': 'pd_status',
+                  'result': {'device_mode': 129, 'type_c_status': 133, 'pd_status': 1024,
+                             'pdo': ..., 'rdo': ..., 'event_status': ...,
+                             'vbus_mv': 20000, 'ibus_ma': 250}}
+        """
+        return self._call('pd_status')
+
+    def vdut_read(self, avg: int = 1):
+        """ Read INA226 for VDUT, voltage (V) and current (mA)
+        - avg: the INA226 averages this many samples, 1, 4, 16, 64, 128, 256 or 512.  Each
+          sample is 2.2 ms (a 1.1 ms current and a 1.1 ms voltage conversion), so the read takes
+          avg * 2.2 ms, 512 is ~1.1 s.  Use it for a load that is not steady, such as a PWM
+          driven LED: average over many PWM periods, for example avg=64 (~140 ms) for a 7.5 ms
+          period.  Any other avg fails with "avg must be 1, 4, 16, 64, 128, 256 or 512"
 
         :return: {'success': True, 'method': 'vdut_read', 'result': {'v': 3.0, 'ima': 0.05}}
         """
-        return self._call('vdut_read')
+        return self._call('vdut_read', avg)
 
     def vdut_set(self, mv: int):
-        """ Set VDUT Voltage in mV, 1000-9000
+        """ Set VDUT Voltage in mV, 1000-20000
         - BOND has a 10ms internal settling time, and checks the measured voltage
 
         :return: {'success': True, 'method': 'vdut_set',
@@ -620,23 +702,30 @@ class A4401_BOND:
 
     def vdut_reset(self):
         """ VDUT TPS55289 reset and re-init
-        - the VDUT voltage must be set again after this
+        - VDUT is the TPS55289 default (5V) after this, use vdut_set() to change it
 
         :return: {'success': True, 'method': 'vdut_reset', 'result': {}}
         """
         return self._call('vdut_reset')
 
-    def vbat_read(self):
-        """ Read INA226 for VBAT
+    def vbat_read(self, avg: int = 1):
+        """ Read INA226 for VBAT, voltage (V) and current (mA)
+        - avg: the INA226 averages this many samples, 1, 4, 16, 64, 128, 256 or 512.  Each
+          sample is 2.2 ms (a 1.1 ms current and a 1.1 ms voltage conversion), so the read takes
+          avg * 2.2 ms, 512 is ~1.1 s.  Use it for a load that is not steady, such as a PWM
+          driven LED: average over many PWM periods, for example avg=64 (~140 ms) for a 7.5 ms
+          period.  Any other avg fails with "avg must be 1, 4, 16, 64, 128, 256 or 512"
 
         :return: {'success': True, 'method': 'vbat_read',
                   'result': {'v': 3.99875, 'ima': 20.50781}}
         """
-        return self._call('vbat_read')
+        return self._call('vbat_read', avg)
 
     def vbat_set(self, mv: int):
         """ Set VBAT (Battery emulator), 1500-5000 mV in 50 mV steps
         - BOND has a 50ms internal settling time, and checks the measured voltage
+        - then use iox_vbat_con() to turn VBAT on/off at the DUT
+        - fails with 'VBAT not enabled' after iox_vbat_en(False), see iox_vbat_en()
 
         :return: {'success': True, 'method': 'vbat_set',
                   'result': {'mv': <int>, 'measured_mv': <int>}}
@@ -644,7 +733,12 @@ class A4401_BOND:
         return self._call('vbat_set', mv)
 
     def vdut_en(self, state: bool):
-        """ VDUT SMPS Enable/Disable
+        """ VDUT SMPS (TPS55289) Enable/Disable, low level
+        - Use vdut_con() to turn VDUT on/off at the DUT.  The TPS55289 is enabled at BOND
+          power up and stays enabled, there is no need to call this.
+        - Disable resets the TPS55289 registers.  Enable (when disabled) re-initializes it,
+          VDUT is then the TPS55289 default (5V), use vdut_set() to change it.
+        - vdut_set() fails with 'VDUT not enabled' while it is disabled.
 
         :return: {'success': True, 'method': 'vdut_en',
                   'result': {'assert': False, 'level': False}}
@@ -652,7 +746,8 @@ class A4401_BOND:
         return self._call('vdut_en', state)
 
     def vdut_con(self, state: bool):
-        """ VDUT SMPS Connect to DUT
+        """ VDUT SMPS Connect to DUT (relay), this is how to turn VDUT on/off at the DUT
+        - set the voltage with vdut_set() first
         - there is no delay on BOND for voltages to settle
 
         :return: {'success': True, 'method': 'vdut_con',
@@ -721,7 +816,11 @@ class A4401_BOND:
         return self._call('iox_selftest', state)
 
     def iox_vbat_en(self, state: bool):
-        """ Enable VBAT (battery emulator)
+        """ Battery emulator (LTM8052) Enable/Disable, low level
+        - Use iox_vbat_con() to turn VBAT on/off at the DUT.  The battery emulator is enabled
+          at BOND power up and by reset(), there is no need to call this.
+        - Disabled, the battery emulator has no output, vbat_set() fails with
+          'VBAT not enabled'.  Enable restores the last vbat_set() voltage.
 
         :return: {'success': True, 'method': 'iox_vbat_en',
                   'result': {'assert': False, 'level': False}}
@@ -729,7 +828,8 @@ class A4401_BOND:
         return self._call('iox_vbat_en', state)
 
     def iox_vbat_con(self, state: bool):
-        """ Connect VBAT to DUT
+        """ Connect VBAT to DUT (relay), this is how to turn VBAT on/off at the DUT
+        - set the voltage with vbat_set() first
         - there is no delay on BOND for voltages to settle
 
         :return: {'success': True, 'method': 'iox_vbat_con',

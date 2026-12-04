@@ -13,6 +13,7 @@ import types
 import pytest
 from serial import SerialException
 
+from public.prism.api import ResultAPI
 from public.prism.drivers.A4401_BOND import A4401_BOND as bond_module
 from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND as hwdrv_module
 from public.prism.drivers.A4401_BOND.A4401_BOND import A4401_BOND
@@ -271,13 +272,16 @@ class FakeCliBond:
     def version(self):
         return {"success": True}
 
+    def temperature(self):
+        return {"success": True}
+
     def close(self):
         FakeCliBond.closed = True
 
 
 @pytest.mark.parametrize("argv, code", [
     (["-p", "x", "bond_max_hdr_adc", "--header", "1", "--pin", "6"], 1),
-    (["-p", "x", "-n", "version"], 0),
+    (["-p", "x", "-n", "temperature"], 0),
 ])
 def test_cli_exit_code(monkeypatch, argv, code):
     """[Unhappy] the CLI always exited 0"""
@@ -450,3 +454,209 @@ def test_update_finds_port_on_same_usb_device(monkeypatch):
     assert item._find_matching_ttyACM_from_usb_path(before) == "/dev/ttyACM1"
     monkeypatch.setattr(upd_module, "teensy_ports", lambda: after[:1])
     assert item._find_matching_ttyACM_from_usb_path(before) is None
+
+
+# ---- board config (population options) ------------------------------------------------------
+
+@pytest.mark.parametrize("args", [
+    (0, 50, True), (50, 1001, True), (50, 50, 1), ("50", 50, True), (True, 50, True),
+])
+def test_bond_config_set_rejects(args):
+    """[Unhappy] an invalid board config is refused before it reaches BOND"""
+    bond = make_bond()
+    response = bond.bond_config_set(*args)
+    assert not response["success"]
+    assert "bond_config_set" not in bond.rpc.names()
+
+
+def test_bond_config_set_sends_values():
+    """[Happy] a valid board config is sent in the firmware argument order"""
+    bond = make_bond()
+    assert bond.bond_config_set(200, 50, False)["success"]
+    assert ("bond_config_set", (200, 50, False)) in bond.rpc.calls
+
+
+class FakeCliConfigBond(FakeCliBond):
+    """Stands in for A4401_BOND in the CLI, records the config calls."""
+    calls = []
+
+    def init(self, configure_headers=True):
+        FakeCliConfigBond.calls.append("init")
+        return True
+
+    def connect(self):
+        FakeCliConfigBond.calls.append("connect")
+        return True
+
+    def bond_config_set(self, vbat, vdut, battemu):
+        FakeCliConfigBond.calls.append(("bond_config_set", vbat, vdut, battemu))
+        return {"success": True}
+
+    def reboot(self):
+        FakeCliConfigBond.calls.append("reboot")
+        return {"success": True}
+
+    def status(self):
+        FakeCliConfigBond.calls.append("status")
+        return {"success": True}
+
+    def pd_status(self):
+        FakeCliConfigBond.calls.append("pd_status")
+        return {"success": True}
+
+
+@pytest.mark.parametrize("argv, expected", [
+    (["bond_config_set", "--vbat-shunt-mohm", "200", "--vdut-shunt-mohm", "50",
+      "--battemu-fitted", "0"], ["connect", ("bond_config_set", 200, 50, False), "reboot"]),
+    (["status"], ["connect", "status"]),
+    (["pd_status"], ["connect", "pd_status"]),
+])
+def test_cli_config_commands_skip_init(monkeypatch, argv, expected):
+    """[Unhappy] the CLI could not reach a BOND that failed its self test, as init() refuses it"""
+    FakeCliConfigBond.calls = []
+    fake = types.ModuleType("A4401_BOND")
+    fake.A4401_BOND = FakeCliConfigBond
+    monkeypatch.setitem(sys.modules, "A4401_BOND", fake)
+    monkeypatch.setattr(sys, "argv", ["A4401_BOND_cli.py", "-p", "x"] + argv)
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(CLI, run_name="__main__")
+    assert e.value.code == 0
+    assert FakeCliConfigBond.calls == expected
+
+
+class FakeRecord:
+    """Records measurements, a boolean False is a FAIL as in Prism"""
+
+    def __init__(self):
+        self.measurements = []
+
+    def measurement(self, name, value, unit):
+        self.measurements.append((name, value, unit))
+        result = "FAIL" if unit == ResultAPI.UNIT_BOOLEAN and value is False else "PASS"
+        return result == "PASS", result, f"{name} {value}"
+
+
+class FakeConfigTeensy:
+    def __init__(self, current):
+        self.current = current
+        self.calls = []
+
+    def bond_config_get(self):
+        return {"success": True, "method": "bond_config_get", "result": dict(self.current)}
+
+    def bond_config_set(self, vbat, vdut, battemu):
+        self.calls.append(("bond_config_set", vbat, vdut, battemu))
+        return {"success": True, "method": "bond_config_set", "result": {}}
+
+    def reboot(self):
+        self.calls.append("reboot")
+        return {"success": True, "method": "reboot", "result": {}}
+
+    def close(self):
+        self.calls.append("close")
+
+
+def run_prog040(answers, current=None):
+    """Run PROG040_config with the operator pressing the buttons in answers (None: timeout)"""
+    from public.prism.scripts.example.BOND_v0 import bond_P00xx as prog_module
+    item = prog_module.bond_P00xx.__new__(prog_module.bond_P00xx)
+    item.logger = logging.getLogger("test.prog040")
+    item.teensy = FakeConfigTeensy(current or {"vbat_shunt_mohm": 200, "vdut_shunt_mohm": 200,
+                                               "battemu_fitted": True})
+    item.bullets, item.prompts, item.ended = [], [], []
+    answers = list(answers)
+
+    def input_button(buttons, timeout=10):
+        item.prompts.append(buttons)
+        answer = answers.pop(0)
+        if answer is None:
+            return {"success": False, "button": None, "err": "Timeout"}
+        return {"success": True, "button": answer, "err": None}
+
+    ctx = types.SimpleNamespace(item=types.SimpleNamespace(prompt_timeout=1), record=FakeRecord())
+    item.item_start = lambda: ctx
+    item.item_end = lambda result=None: item.ended.append(result)
+    item.log_bullet = item.bullets.append
+    item.expect = lambda response: response
+    item.input_button = input_button
+    item.record = ctx.record
+    item.PROG040_config()
+    return item
+
+
+def test_prog040_config_writes_answers_and_reboots():
+    """[Happy] the operator's answers are written as the board config, then BOND reboots"""
+    item = run_prog040([1, 1, 1, 0])  # 50, 50, Not fitted, Write
+    assert item.teensy.calls == [("bond_config_set", 50, 50, False), "reboot", "close"]
+    assert item.prompts[0] == ["200 mOhm (current)", "50 mOhm"]
+    assert item.prompts[2] == ["Fitted (current)", "Not fitted"]
+    assert item.ended == [["PASS", "PASS", "PASS"]]  # [Unhappy] "not fitted" was a FAIL
+    assert ("battemu", "not fitted", ResultAPI.UNIT_STRING) in item.record.measurements
+
+
+@pytest.mark.parametrize("answers", [[0, 0, 0, 1], [0, None], [None]])
+def test_prog040_config_cancel_or_timeout_writes_nothing(answers):
+    """[Unhappy] a cancel or a prompt timeout must not write a board config"""
+    item = run_prog040(answers)
+    assert item.teensy.calls == []
+    assert item.ended == [ResultAPI.RECORD_RESULT_FAIL]
+
+
+def test_read_avg_default_is_one_sample():
+    """[Happy] vbat_read()/vdut_read() send avg=1, as before averaging was added"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.vbat_read()["success"]
+    assert bond.vdut_read()["success"]
+    assert rpc.calls[-2:] == [("vbat_read", (1,)), ("vdut_read", (1,))]
+
+
+def test_read_avg_is_passed_to_bond():
+    """[Happy] averaging for a PWM load"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.vbat_read(avg=64)["success"]
+    assert bond.vdut_read(512)["success"]
+    assert rpc.calls[-2:] == [("vbat_read", (64,)), ("vdut_read", (512,))]
+
+
+def test_spi_xfer_sends_hex_mode_and_bit_order():
+    """[Happy] AD9833 style write, mode 2, MSB first"""
+    rpc = FakeRPC(results={"spi_xfer": {"rx": "0000"}})
+    bond = make_bond(rpc=rpc)
+    response = bond.spi_xfer(bytes([0x21, 0x00]), mode=2)
+    assert response["success"]
+    assert response["result"]["rx"] == "0000"
+    assert rpc.calls[-1] == ("spi_xfer", (b"2100", 2, False))
+
+
+def test_spi_xfer_defaults_and_list_input():
+    """[Happy] mode 0 MSB first by default, a list of ints is accepted"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.spi_xfer([0xab], lsb_first=True)["success"]
+    assert rpc.calls[-1] == ("spi_xfer", (b"ab", 0, True))
+
+
+@pytest.mark.parametrize("tx, mode", [
+    (b"", 0),                                   # nothing to send
+    (bytes(A4401_BOND.SPI_XFER_MAX_BYTES + 1), 0),  # past the firmware limit
+    (b"\x00", 4),                               # no such mode
+    (b"\x00", -1),
+])
+def test_spi_xfer_bad_args_not_sent(tx, mode):
+    """[Sad] bad length or mode fails without calling BOND"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    response = bond.spi_xfer(tx, mode=mode)
+    assert not response["success"]
+    assert response["method"] == "spi_xfer"
+    assert all(c[0] != "spi_xfer" for c in rpc.calls)
+
+
+def test_spi_xfer_max_length_is_sent():
+    """[Edge] 64 bytes is allowed"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.spi_xfer(bytes(range(64)))["success"]
+    assert rpc.calls[-1][1][0] == bytes(range(64)).hex().encode()

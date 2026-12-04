@@ -12,6 +12,7 @@
 typedef struct {
   uint8_t pin;
   uint16_t mv;       // expected reading
+  uint16_t tol_mv;   // tolerance for this rail, 0: setup() and bist_voltage() defaults
   const char *name;
 } bist_voltage_t;
 
@@ -24,6 +25,7 @@ unsigned int teensy_read_adc(unsigned int pin, unsigned int sample_num, unsigned
 unsigned int bist_adc_to_mv(unsigned int adc_raw);
 void mem_info(uint32_t *stack, uint32_t *heap, uint32_t *psram);
 void set_setup_fail_code(uint16_t code);
+bool teensy_reboot_pending(void);
 
 // RPC API
 String unique_id(void);
@@ -32,6 +34,7 @@ String version(void);
 String status(void);
 String temperature(void);
 String reboot_to_bootloader(void);
+String reboot(void);
 String set_led(bool on);
 String read_adc(unsigned int pin_number, unsigned int sample_num, unsigned int sample_rate);
 String init_gpio(int pin_number, String &mode);

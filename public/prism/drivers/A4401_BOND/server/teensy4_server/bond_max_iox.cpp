@@ -4,6 +4,7 @@
  *  MAX11311 IOX (IO Expander), see bond_max_iox.h
  */
 #include "bond_max_iox.h"
+#include "bond_config.h"
 #include "bond_pins.h"
 #include "rpc_helpers.h"
 #include "src/oled/bond_oled.h"
@@ -82,9 +83,14 @@ int init_max_iox(void) {
   return 0;
 }
 
+static bool _vbat_en = false;  // IOX_PORT_VBAT_EN level, the GPO can't be read back
+
 void iox_set(MAX11300::MAX11300_Ports port, bool assert) {
   max_iox.gpio_write(port, assert ? 1 : 0);
+  if (port == IOX_PORT_VBAT_EN) _vbat_en = assert;
 }
+
+bool iox_vbat_enabled(void) { return _vbat_en; }
 
 void iox_leds(bool green, bool yellow, bool red, bool blue) {
   iox_set(IOX_PORT_LED_GREEN, green);
@@ -104,8 +110,19 @@ static String _iox_rpc(const char *method, MAX11300::MAX11300_Ports port, bool a
   return rpc_response(doc);  // always the last line of RPC API
 }
 
-String iox_vbat_con(bool assert) { return _iox_rpc(__func__, IOX_PORT_VBAT_CON, assert); }
-String iox_vbat_en(bool assert) { return _iox_rpc(__func__, IOX_PORT_VBAT_EN, assert); }
+/* _iox_vbat_rpc
+ * - an IOX GPO RPC of the battery emulator, refused when it is not fitted
+ */
+static String _iox_vbat_rpc(const char *method, MAX11300::MAX11300_Ports port, bool assert) {
+  if (!bond_battemu_fitted()) {
+    JsonDocument &doc = rpc_begin(method);  // always first line of RPC API
+    return rpc_error(doc, "battery emulator not fitted");
+  }
+  return _iox_rpc(method, port, assert);
+}
+
+String iox_vbat_con(bool assert) { return _iox_vbat_rpc(__func__, IOX_PORT_VBAT_CON, assert); }
+String iox_vbat_en(bool assert) { return _iox_vbat_rpc(__func__, IOX_PORT_VBAT_EN, assert); }
 String iox_selftest(bool assert) { return _iox_rpc(__func__, IOX_PORT_SELFTEST, assert); }
 String iox_led_green(bool assert) { return _iox_rpc(__func__, IOX_PORT_LED_GREEN, assert); }
 String iox_led_yellow(bool assert) { return _iox_rpc(__func__, IOX_PORT_LED_YELLOW, assert); }

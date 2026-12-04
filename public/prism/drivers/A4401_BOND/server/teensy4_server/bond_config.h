@@ -1,0 +1,42 @@
+/*  Sistemi Corporation, copyright, all rights reserved, 2026
+ *  Martin Guthrie
+ *
+ *  BOND board config: the population options of this BOND, stored in the Teensy EEPROM
+ *  - BONDs can be built with different parts fitted, for example the INA226 shunt resistors
+ *    (R27 VBAT, R50 VDUT) or no battery emulator
+ *  - set when a BOND is first programmed (bond_progfresh_0.scr asks the operator), and changed
+ *    with bond_config_0.scr or A4401_BOND_cli.py bond_config_set
+ *  - kept across firmware updates, read by setup(), a change takes effect at the next boot
+ *  - an empty EEPROM (new Teensy, or a BOND programmed before the config existed) gets the
+ *    defaults written, which are the parts every BOND had before, so those BONDs run as before
+ *  - to add a field: add it at the end of bond_config_t, bump BOND_CONFIG_LAYOUT, give it a
+ *    default (the old behaviour), and add it to bond_config_get/bond_config_set
+ */
+#pragma once
+
+#include <Arduino.h>
+
+#define BOND_CONFIG_SHUNT_MOHM_MIN      1
+#define BOND_CONFIG_SHUNT_MOHM_MAX      1000
+#define BOND_CONFIG_DEFAULT_SHUNT_MOHM  200
+#define BOND_CONFIG_DEFAULT_BATTEMU     true
+
+typedef struct {
+  uint32_t magic;            // BOND_CONFIG_MAGIC when a config was written
+  uint16_t layout;           // BOND_CONFIG_LAYOUT of this struct
+  uint16_t vbat_shunt_mohm;  // R27, INA226 VBAT shunt
+  uint16_t vdut_shunt_mohm;  // R50, INA226 VDUT shunt
+  uint8_t battemu_fitted;    // 1: battery emulator (VBAT) parts are fitted
+  uint8_t reserved;
+  uint16_t checksum;         // sum of the bytes before this field
+} bond_config_t;
+
+// internal API, use these from other modules, never the RPC functions
+bool bond_config_load(void);               // false: EEPROM was empty, the defaults were written
+const bond_config_t *bond_config(void);    // the loaded config, after bond_config_load()
+bool bond_battemu_fitted(void);
+void bond_config_shunt_cal(float vbat_ratio, float vdut_ratio);  // from the self test
+
+// RPC API
+String bond_config_get(void);
+String bond_config_set(int vbat_shunt_mohm, int vdut_shunt_mohm, bool battemu_fitted);
