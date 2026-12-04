@@ -266,10 +266,12 @@ class bond_P00xx(TestItem):
 
         self.expect(self.teensy.bond_config_set(vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted))
 
+        # battemu as text, a boolean measurement of False is a FAIL
         measurement_results = []
         for name, value, unit in (("vdut_shunt", vdut_shunt_mohm, ResultAPI.UNIT_MILLIOHMS),
                                   ("vbat_shunt", vbat_shunt_mohm, ResultAPI.UNIT_MILLIOHMS),
-                                  ("battemu_fitted", battemu_fitted, ResultAPI.UNIT_BOOLEAN)):
+                                  ("battemu", fitted[0 if battemu_fitted else 1].lower(),
+                                   ResultAPI.UNIT_STRING)):
             _, _result, _bullet = ctx.record.measurement(name, value, unit)
             self.log_bullet(_bullet)
             measurement_results.append(_result)
@@ -473,7 +475,10 @@ class bond_P00xx(TestItem):
 
         # the shunts BOND calibrated on its self test load, the difference from the
         # config is the board layout (or a wrong config, which fails the self test)
-        for name in ("vdut_shunt_cal_mohm", "vbat_shunt_cal_mohm"):
+        names = ["vdut_shunt_cal_mohm"]
+        if config['battemu_fitted']:
+            names.append("vbat_shunt_cal_mohm")  # VBAT is not calibrated without it
+        for name in names:
             _, _, _bullet = ctx.record.measurement(name.replace("_mohm", ""),
                                                    round(config[name], 1),
                                                    ResultAPI.UNIT_MILLIOHMS)
