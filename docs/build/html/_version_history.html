@@ -210,9 +210,20 @@ BOND CLI) reads the USB-PD controller (CYPD3176): the USB-PD supply voltage (<ci
 steps) and current (<cite>ibus_ma</cite>, 50 mA steps), and the contract with the supply.  BOND shows the
 USB-PD voltage and current on its display at power up.  Update each BOND with
 <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND VDUT up to 20 V (BOND firmware 0.2.3, BOND rev2 and rev3): <cite>vdut_set</cite> accepts
+1000-20000 mV (was 1000-9000).  The VDUT supply (TPS55289) is a buck-boost from the USB-PD
+supply (15 V on BOND rev2, 20 V on rev3), so VDUT can be at or above it.
+<cite>vdut_set</cite> waits for VDUT to ramp to the new voltage (up to ~35 ms for a full 1-20 V step)
+before it checks the measured voltage.  The self test still checks VDUT at 2-8 V.  Update each
+BOND with <cite>bond_update_0.scr</cite></p></li>
 </ul>
 <p>Bug fixes,</p>
 <ul class="simple">
+<li><p>[BUGFIX] BOND firmware 0.2.3: after <cite>vdut_en(False)</cite> then <cite>vdut_en(True)</cite>, VDUT stayed at 5 V
+and <cite>vdut_set</cite> did not change it until <cite>vdut_reset</cite>.  <cite>vdut_en(True)</cite> now re-initializes the
+VDUT supply (TPS55289), VDUT is then 5 V until <cite>vdut_set</cite>.  <cite>vdut_set</cite> with VDUT disabled
+returns <cite>VDUT not enabled</cite> (was <cite>TPS55289 i2c write</cite>).  Use <cite>vdut_con</cite> to turn VDUT on and
+off at the DUT, the VDUT supply is enabled at BOND power up and stays enabled</p></li>
 <li><p>[BUGFIX] BOND firmware 0.2.2: the CYPD3176 (USB-PD) registers read 0, except its ID.  The
 firmware sent one byte of the 16-bit register address, and wrote a stray byte after each read</p></li>
 <li><p>[BUGFIX] BOND_v0 example: <cite>P1100_ADC_check</cite> and <cite>P1300_ADC</cite> passed whatever the measurement,

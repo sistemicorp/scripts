@@ -271,7 +271,10 @@ to <cite>self.expect()</cite>, which ends the item as <cite>INTERNAL_ERROR</cite
 <p>The main methods, see <cite>A4401_BOND.py</cite> for all of them and their arguments,</p>
 <ul class="simple">
 <li><p>header pins: <cite>bond_max_hdr_adc</cite>, <cite>bond_max_hdr_dac</cite>, <cite>bond_max_hdr_gpo</cite>, <cite>bond_max_hdr_gpi</cite></p></li>
-<li><p>DUT supply: <cite>vdut_set</cite>, <cite>vdut_en</cite>, <cite>vdut_con</cite>, <cite>vdut_read</cite>, <cite>vdut_get_fault</cite></p></li>
+<li><p>DUT supply (VDUT, 1-20V): <cite>vdut_set</cite> sets the voltage, <cite>vdut_con</cite> connects it to the DUT
+(relay), <cite>vdut_read</cite>, <cite>vdut_get_fault</cite>.  Turn VDUT on and off with <cite>vdut_con</cite>.  <cite>vdut_en</cite>
+is low level and not needed, the VDUT supply is enabled at BOND power up.  <cite>vdut_en(False)</cite>
+resets the supply, <cite>vdut_en(True)</cite> then starts it again at 5V</p></li>
 <li><p>battery emulator: <cite>vbat_set</cite>, <cite>vbat_read</cite>, <cite>iox_vbat_en</cite>, <cite>iox_vbat_con</cite></p></li>
 <li><p>other: <cite>bond_ldo_set</cite>, <cite>vbus_en</cite>, <cite>led</cite>, <cite>version</cite>, <cite>unique_id</cite>, <cite>temperature</cite>, <cite>reset</cite>,
 <cite>pd_status</cite> (USB-PD supply voltage and current)</p></li>

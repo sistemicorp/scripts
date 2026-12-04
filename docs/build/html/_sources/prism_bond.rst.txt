@@ -235,7 +235,10 @@ to `self.expect()`, which ends the item as `INTERNAL_ERROR` when `success` is `F
 The main methods, see `A4401_BOND.py` for all of them and their arguments,
 
 * header pins: `bond_max_hdr_adc`, `bond_max_hdr_dac`, `bond_max_hdr_gpo`, `bond_max_hdr_gpi`
-* DUT supply: `vdut_set`, `vdut_en`, `vdut_con`, `vdut_read`, `vdut_get_fault`
+* DUT supply (VDUT, 1-20V): `vdut_set` sets the voltage, `vdut_con` connects it to the DUT
+  (relay), `vdut_read`, `vdut_get_fault`.  Turn VDUT on and off with `vdut_con`.  `vdut_en`
+  is low level and not needed, the VDUT supply is enabled at BOND power up.  `vdut_en(False)`
+  resets the supply, `vdut_en(True)` then starts it again at 5V
 * battery emulator: `vbat_set`, `vbat_read`, `iox_vbat_en`, `iox_vbat_con`
 * other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`,
   `pd_status` (USB-PD supply voltage and current)
