@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.3"
+SERVER_VERSION = "0.5.4"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -153,6 +153,14 @@ Rules to follow when helping:
   flexibility, and ask the customer to check their BOND against the BOND schematic
   public/prism/drivers/A4401_BOND/a4402-SCH_05.pdf.  See docs/source/prism_bond.rst
   Designing the Pogo Board for the steps, the stack up STEP model and the mechanical guidance.
+- BOND board config: each BOND stores the parts fitted on it (current sense resistors R50/R27,
+  200 or 50 mOhm, and whether the battery emulator is fitted), and its power up self test uses
+  them.  bond_progfresh_0.scr asks for them when a BOND is programmed, bond_config_0.scr asks
+  again for a programmed BOND.  A BOND whose display shows SELFTEST:check config or
+  BATTEM:check config, or whose driver init fails its self test, needs bond_config_0.scr.
+  Without the battery emulator, never plan or write VBAT tests (vbat_set, vbat_read, ...), they
+  return "battery emulator not fitted".  Ask the customer which parts their BONDs have, don't
+  assume.  See docs/source/prism_bond.rst BOND Board Config.
 - Older test code checks each driver response with an `if not response["success"]:` block
   that only logs, ends the item INTERNAL_ERROR and returns.  It still works.  When writing
   new code use self.expect(); when reviewing or changing older code, propose moving it to
@@ -313,14 +321,19 @@ Help me use BOND (the Sistemi Bed of Nails tester) for {product}.
 1. Read docs/source/prism_bond.rst and public/prism/drivers/A4401_BOND/README.md.
 2. Look at public/prism/scripts/example/BOND_v0 and use python_api on
    public/prism/drivers/A4401_BOND/A4401_BOND.py for the BOND methods.
-3. Ask me (numbered) which DUT signals connect to which BOND headers and pins, and what each
-   signal needs (ADC, DAC, GPO, GPI, DUT supply, battery emulator).
-4. If the Pogo board is not designed yet, take me through docs/source/prism_bond.rst
+3. Ask me whether my BONDs are programmed and pass their power up self test, and whether
+   they have the battery emulator fitted.  A new BOND is programmed with bond_progfresh_0.scr,
+   which asks for its board config (the parts fitted); a BOND that fails its self test with
+   "check config" on its display needs bond_config_0.scr.  Tell me how to run them with
+   `python prism_dev.py --script <path>`.
+4. Ask me (numbered) which DUT signals connect to which BOND headers and pins, and what each
+   signal needs (ADC, DAC, GPO, GPI, DUT supply, battery emulator if fitted).
+5. If the Pogo board is not designed yet, take me through docs/source/prism_bond.rst
    Designing the Pogo Board: the a5800-BONDPogo template, the schematic, the layout, the stack
    up STEP model and the mechanical checks.
-5. Help me write the Pogo board header definition file, and the test items that use it,
+6. Help me write the Pogo board header definition file, and the test items that use it,
    passing each BOND response to self.expect().
-6. Lint the script with lint_script.
+7. Lint the script with lint_script.
 """
 
 PROMPT_ADD_EQUIPMENT = """\

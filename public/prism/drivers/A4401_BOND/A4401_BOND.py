@@ -83,6 +83,11 @@ class A4401_BOND:
     HDR_DAC_MV_MAX = 10000
     HDR_GPI_MV_MAX = 2500
 
+    # board config (population options), stored on BOND, see bond_config_set()
+    SHUNT_MOHM_MIN = 1
+    SHUNT_MOHM_MAX = 1000
+    SHUNT_MOHM_CHOICES = [200, 50]  # fitted R27/R50 values, the first is the default
+
     LDO_MV_MIN = 600
     LDO_MV_MAX = 3900
 
@@ -502,6 +507,44 @@ class A4401_BOND:
                   'result': {'setup_fail_code': 0, 'stack_kb': <>, 'heap_kb': <>, 'psram_kb': <>}}
         """
         return self._call('status')
+
+    def bond_config_get(self):
+        """ Board config stored on BOND, the population options of this BOND
+        - BOND reads it at boot, an empty config is set to the defaults (200 mOhm shunts,
+          battery emulator fitted), which are the parts of every BOND before the config existed
+        :return: {'success': True, 'method': 'bond_config_get',
+                  'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
+                             'battemu_fitted': True}}
+        """
+        return self._call('bond_config_get')
+
+    def bond_config_set(self, vbat_shunt_mohm: int, vdut_shunt_mohm: int, battemu_fitted: bool):
+        """ Write the board config to BOND, it takes effect at the next boot, see reboot()
+        - a wrong config fails the BOND power up self test (VDUT/VBAT current, battery emulator)
+
+        :param vbat_shunt_mohm: fitted R27 (INA226 VBAT shunt), mOhm
+        :param vdut_shunt_mohm: fitted R50 (INA226 VDUT shunt), mOhm
+        :param battemu_fitted: True if the battery emulator (VBAT) parts are fitted
+        :return: {'success': True, 'method': 'bond_config_set',
+                  'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50,
+                             'battemu_fitted': True}}
+        """
+        for name, mohm in (("vbat_shunt_mohm", vbat_shunt_mohm),
+                           ("vdut_shunt_mohm", vdut_shunt_mohm)):
+            if not isinstance(mohm, int) or isinstance(mohm, bool) or \
+                    not (self.SHUNT_MOHM_MIN <= mohm <= self.SHUNT_MOHM_MAX):
+                return self._error('bond_config_set', f'Invalid parameter {name} {mohm}')
+        if not isinstance(battemu_fitted, bool):
+            return self._error('bond_config_set',
+                               f'Invalid parameter battemu_fitted {battemu_fitted}')
+        return self._call('bond_config_set', vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted)
+
+    def reboot(self):
+        """ Restart BOND, it runs its power up self test again (for example after bond_config_set)
+        - USB re-enumerates, the port can change, close this connection after the call
+        :return: {'success': True, 'method': 'reboot', 'result': {}}
+        """
+        return self._call('reboot')
 
     def reset(self):
         """ reset BOND to the DUT safe state (not a Teensy reset)

@@ -5,6 +5,7 @@
  *  VBAT output depends on the LTM8052 ADJ pin resistors, 5.1k & 5.1k were used.
  */
 #include "battemu.h"
+#include "bond_config.h"
 #include "bond_board.h"
 #include "bond_max_iox.h"
 #include "rpc_helpers.h"
@@ -113,12 +114,14 @@ int battemu_set_mv(uint16_t mv, uint16_t *measured_mv) {
  */
 String bond_batt_emu_cal(void) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
   if (battemu_init()) return rpc_error(doc, "battemu_init");
   return rpc_response(doc);  // always the last line of RPC API
 }
 
 String vbat_set(uint16_t mv) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
   char buf[LINE_MAX_LENGTH];
 
   uint16_t measured_mv = 0;
@@ -140,6 +143,7 @@ String vbat_set(uint16_t mv) {
  */
 String vbat_read(void) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
 
   ina226_vbat.startSingleMeasurement();
   doc["result"]["v"] = ina226_vbat.getBusVoltage_V();
@@ -150,6 +154,7 @@ String vbat_read(void) {
 // return the first DEBUG_LUT_ENTRIES of the battery emulator LUT
 String debug_batt_emu(void) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  if (!bond_battemu_fitted()) return rpc_error(doc, "battery emulator not fitted");
 
   JsonArray vbat = doc["result"]["vbat"].to<JsonArray>();
   JsonArray dac = doc["result"]["dac"].to<JsonArray>();

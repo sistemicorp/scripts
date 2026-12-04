@@ -1,7 +1,7 @@
 /*  Sistemi Corporation, copyright, all rights reserved, 2021-2026
  *  Martin Guthrie
  *
- *  BOND (a4402) Teensy 4.1 simpleRPC server, schematic a4402-SCH_05.
+ *  BOND (a4402/a4403) Teensy 4.1 simpleRPC server, schematics a4402-SCH_05, a4403-CAD-SCH_03.
  *
  *  Code organization:
  *  - teensy4_server.ino   setup(), loop() and the RPC table (this file)
@@ -13,6 +13,7 @@
  *  - bond_vdut.*          VDUT supply (TPS55289)
  *  - battemu.*            battery emulator (VBAT)
  *  - bond_selftest.*      reset (DUT safe state) and the power up self test
+ *  - bond_config.*        board config (population options), stored in EEPROM
  *  - rpc_helpers.*        RPC response document helpers
  *  - src/                 device libraries (MAX11311, OLED, TMP1075, CYPD3176)
  *
@@ -33,6 +34,7 @@
 #include "bond_vdut.h"
 #include "battemu.h"
 #include "bond_selftest.h"
+#include "bond_config.h"
 #include "src/oled/bond_oled.h"
 
 // setup_fail_code bit numbers, see status()
@@ -47,8 +49,11 @@
 #define SETUP_FAIL_CYPD3176     11
 
 #define CYPD3176_DEVICE_ID      0x2011
-#define BIST_VOLTAGE_TOL_MV     50
-#define V6V_WAIT_TRIES          100
+#define BIST_VOLTAGE_TOL_MV     50    // rails with tol_mv 0 in bist_voltages[]
+#define VSYS_WAIT_TRIES         100
+#define VSYS_UP_MIN_MV          5000  // V6V above this, USB-PD is on and U16 is regulating
+                                      // (5V VBUS alone gives ~4V after D1 and U16 dropout)
+#define I2C_PULLUP_MIN_MV       3000  // V3V3D above this, the I2C pull-ups (R1/R2) are powered
 #define BIST_TRIES              10
 #define BIST_GOOD_READINGS      2
 #define BIST_ADC_SAMPLES        10
@@ -59,10 +64,18 @@
 static unsigned int setup_blink_code = 0;
 static bool setup_ok = false;
 
+/* _rail_mv
+ * - read a supply rail on its BIST ADC pin
+ */
+static unsigned int _rail_mv(unsigned int pin) {
+  return bist_adc_to_mv(teensy_read_adc(pin, BIST_ADC_SAMPLES, BIST_ADC_RATE_MS));
+}
+
 static bool _bist_in_tol(const bist_voltage_t &bv, unsigned int *mv_out) {
-  unsigned int mv = bist_adc_to_mv(teensy_read_adc(bv.pin, BIST_ADC_SAMPLES, BIST_ADC_RATE_MS));
+  unsigned int mv = _rail_mv(bv.pin);
+  unsigned int tol = bv.tol_mv ? bv.tol_mv : BIST_VOLTAGE_TOL_MV;
   *mv_out = mv;
-  return (mv < (unsigned int)bv.mv + BIST_VOLTAGE_TOL_MV) && (mv + BIST_VOLTAGE_TOL_MV > bv.mv);
+  return (mv < (unsigned int)bv.mv + tol) && (mv + tol > bv.mv);
 }
 
 static bool _setup_fail(uint16_t code, const char *msg) {
@@ -72,19 +85,24 @@ static bool _setup_fail(uint16_t code, const char *msg) {
   return false;
 }
 
-/* _wait_for_v6v
- * - wait on V6V, indicating USB-PD is on
- * - can't use I2C while CYPD3176 is waiting for USB-PD
+/* _wait_for_vsys
+ * - wait on VSYS (V6V) to come up, indicating USB-PD is on and U16 is regulating
+ * - this is only a presence check, the exact V6V voltage is checked by _check_rails(),
+ *   which runs after the display is up so a rail error can be shown
+ * - can't use I2C while CYPD3176 is waiting for USB-PD, and the I2C pull-ups (R1/R2) are
+ *   on V3V3D, which is made from VSYS
  * - when VIN is not present, there is back powering of CYPD3176 causing it NOT
  *   to negotiate USB-PD, toggling VSYS_EN_PIN (VSYS ~6V, powers the rest of BOND) fixes this
+ * - VSYS_EN_PIN is left HIGH, also on a timeout, so the display can be tried
+ * - mv_out: the last V6V reading
  */
-static bool _wait_for_v6v(void) {
-  unsigned int mv = 0;
+static bool _wait_for_vsys(unsigned int *mv_out) {
   int good = BIST_GOOD_READINGS;
-  for (int tries = V6V_WAIT_TRIES; tries > 0; tries--) {
+  for (int tries = VSYS_WAIT_TRIES; tries > 0; tries--) {
     digitalWrite(VSYS_EN_PIN, HIGH);
     delay(100);
-    if (_bist_in_tol(bist_voltages[0], &mv) && --good == 0) return true;
+    *mv_out = _rail_mv(BIST_VOLTAGE_V6V_PIN);
+    if (*mv_out > VSYS_UP_MIN_MV && --good == 0) return true;
     digitalWrite(VSYS_EN_PIN, LOW);
     delay(20);
     digitalWrite(LED_BUILTIN, HIGH);
@@ -92,6 +110,9 @@ static bool _wait_for_v6v(void) {
     digitalWrite(LED_BUILTIN, LOW);
     delay(200);
   }
+  digitalWrite(VSYS_EN_PIN, HIGH);
+  delay(100);
+  *mv_out = _rail_mv(BIST_VOLTAGE_V6V_PIN);
   return false;
 }
 
@@ -157,19 +178,39 @@ static void _ina226_init(INA226_WE &ina, float shunt_ohms) {
 static bool _setup(void) {
   char buf[LINE_MAX_LENGTH];
 
-  if (!_wait_for_v6v()) {
-    set_setup_fail_code(SETUP_FAIL_VOLTAGE);
-    setup_blink_code = SETUP_FAIL_VOLTAGE;
-    return false;  // no display yet, I2C can't be used
-  }
+  // the board config holds the fitted parts, an empty EEPROM gets the defaults written
+  bool cfg_stored = bond_config_load();
+  const bond_config_t *cfg = bond_config();
+
+  unsigned int v6v_mv = 0;
+  bool vsys_up = _wait_for_vsys(&v6v_mv);
 
   Serial.begin(115200);
+
+  // the display needs the I2C pull-ups, which are on V3V3D (from VSYS)
+  if (_rail_mv(BIST_VOLTAGE_V3V3D_PIN) < I2C_PULLUP_MIN_MV) {
+    set_setup_fail_code(SETUP_FAIL_VOLTAGE);
+    setup_blink_code = SETUP_FAIL_VOLTAGE;
+    return false;  // no display, I2C can't be used
+  }
+
   Wire.begin();
   Wire.setClock(400000);
   oled_init();
 
   snprintf(buf, LINE_MAX_LENGTH, "version %s", VERSION);
   oled_print(OLED_LINE_MEM, buf, false);
+
+  if (!vsys_up) {
+    snprintf(buf, LINE_MAX_LENGTH, "no USB-PD V6V %u", v6v_mv);
+    oled_print(OLED_LINE_DEBUG, buf, true);
+    return _setup_fail(SETUP_FAIL_VOLTAGE, "SETUP:USB-PD");
+  }
+
+  snprintf(buf, LINE_MAX_LENGTH, "cfg %u %u mR bemu %c", cfg->vbat_shunt_mohm,
+           cfg->vdut_shunt_mohm, cfg->battemu_fitted ? 'Y' : 'N');
+  oled_print(OLED_LINE_DEBUG, buf, false);
+  if (!cfg_stored) oled_print(OLED_LINE_ERROR, "config: defaults set", false);
 
   oled_print(OLED_LINE_STATUS, "SETUP:SUPPLY CHECK", false);
   if (!_check_rails()) return _setup_fail(SETUP_FAIL_VOLTAGE, "SETUP:voltage");
@@ -191,10 +232,12 @@ static bool _setup(void) {
   bond_reset();
 
   oled_print(OLED_LINE_STATUS, "SETUP:BIST", false);
-  if (!ina226_vbat.init()) return _setup_fail(SETUP_FAIL_INA226_VBAT, "SETUP:INA226_VBAT");
-  _ina226_init(ina226_vbat, INA226_VBAT_SHUNT_OHMS);
+  if (cfg->battemu_fitted) {  // the VBAT INA226 is part of the battery emulator
+    if (!ina226_vbat.init()) return _setup_fail(SETUP_FAIL_INA226_VBAT, "SETUP:INA226_VBAT");
+    _ina226_init(ina226_vbat, cfg->vbat_shunt_mohm / 1000.0f);
+  }
   if (!ina226_vdut.init()) return _setup_fail(SETUP_FAIL_INA226_VDUT, "SETUP:INA226_VDUT");
-  _ina226_init(ina226_vdut, INA226_VDUT_SHUNT_OHMS);
+  _ina226_init(ina226_vdut, cfg->vdut_shunt_mohm / 1000.0f);
 
   tmp1075.begin();
   tmp1075.setConversionTime(TMP1075::ConversionTime220ms);
@@ -204,11 +247,14 @@ static bool _setup(void) {
   if (vdut_init()) return _setup_fail(SETUP_FAIL_VDUT, "SETUP:vdut");
   if (init_max_hdr_bist()) return _setup_fail(SETUP_FAIL_MAX_HDR, "SETUP:max_hdr_bist");
 
-  oled_print(OLED_LINE_STATUS, "SETUP:BATTEM CAL", false);
-  if (battemu_init()) return _setup_fail(SETUP_FAIL_BATTEM, "SETUP:battemu_init");
+  // a wrong bond_config (shunts, battery emulator) fails here, so the message points to it
+  if (cfg->battemu_fitted) {
+    oled_print(OLED_LINE_STATUS, "SETUP:BATTEM CAL", false);
+    if (battemu_init()) return _setup_fail(SETUP_FAIL_BATTEM, "BATTEM:check config");
+  }
 
   oled_print(OLED_LINE_STATUS, "SETUP:SELF TEST", false);
-  if (bond_self_test()) return _setup_fail(SETUP_FAIL_SELFTEST, "SETUP:self_test");
+  if (bond_self_test()) return _setup_fail(SETUP_FAIL_SELFTEST, "SELFTEST:check config");
 
   oled_print(OLED_LINE_STATUS, "SETUP:COMPLETE", false);
   return true;
@@ -249,11 +295,17 @@ void loop(void) {
     if (!setup_ok) {
       char buf[LINE_MAX_LENGTH];
       snprintf(buf, LINE_MAX_LENGTH, "setup fail code %u", setup_blink_code);
-      oled_print(OLED_LINE_DEBUG, buf, true);
+      oled_print(OLED_LINE_ERROR, buf, true);  // DEBUG line keeps the failure detail
     }
     spinner_update();
   }
   oled_service(Serial.available() > 0);
+
+  if (teensy_reboot_pending()) {
+    Serial.flush();
+    delay(100);         // let the reboot response reach the host
+    SCB_AIRCR = 0x05FA0004;  // restart the Teensy
+  }
 
   // interface() is non-blocking
   // NOTE: !! the function name and description string beginning must match !!
@@ -263,6 +315,7 @@ void loop(void) {
     slot, "slot: Shows the Teensy's slot to differentiate multiple Teensys",
     set_led, "set_led: Set LED (ON/OFF).",
     reboot_to_bootloader, "reboot_to_bootloader: Reboot Teensy to bootloader for FW update via teensy_loader_cli",
+    reboot, "reboot: Restart BOND, setup() runs again",
     version, "version: Shows current version.",
     read_adc, "read_adc: Reads analog pin.",
     init_gpio, "init_gpio: Initializes GPIO (INPUT, INPUT_PULLUP, OUTPUT).",
@@ -272,6 +325,8 @@ void loop(void) {
     status, "status: status flags",
     temperature, "temperature: Get temperature degC",
     bist_voltage, "bist_voltage: Reads internal voltage",
+    bond_config_get, "bond_config_get: Get the board config (population options)",
+    bond_config_set, "bond_config_set: Set the board config, takes effect at the next boot",
 
     // A44BOND APIs
     bond_max_hdr_init, "bond_max_hdr_init: init max11311 on header #",
