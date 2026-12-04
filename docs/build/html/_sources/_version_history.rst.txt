@@ -190,6 +190,14 @@ screenshots.
 
 Bug fixes,
 
+* [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
+  `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
+  it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start
+  and end of each test) now enables the battery emulator again, and `vbat_set` with it disabled
+  returns `VBAT not enabled, iox_vbat_en(True)`.  Use `iox_vbat_con` to turn VBAT on and off at
+  the DUT, the battery emulator is enabled at BOND power up.  The Prism Assistant writes VBAT
+  tests this way, and its review flags `iox_vbat_en` in test code (Prism Assistant 0.5.5).
+  Update each BOND with `bond_update_0.scr`
 * [BUGFIX] BOND firmware 0.2.3: after `vdut_en(False)` then `vdut_en(True)`, VDUT stayed at 5 V
   and `vdut_set` did not change it until `vdut_reset`.  `vdut_en(True)` now re-initializes the
   VDUT supply (TPS55289), VDUT is then 5 V until `vdut_set`.  `vdut_set` with VDUT disabled

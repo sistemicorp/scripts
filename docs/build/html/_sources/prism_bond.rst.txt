@@ -239,7 +239,10 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
   (relay), `vdut_read`, `vdut_get_fault`.  Turn VDUT on and off with `vdut_con`.  `vdut_en`
   is low level and not needed, the VDUT supply is enabled at BOND power up.  `vdut_en(False)`
   resets the supply, `vdut_en(True)` then starts it again at 5V
-* battery emulator: `vbat_set`, `vbat_read`, `iox_vbat_en`, `iox_vbat_con`
+* battery emulator (VBAT, 1.5-5V): `vbat_set` sets the voltage, `iox_vbat_con` connects it to
+  the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
+  low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.
+  After `iox_vbat_en(False)` it has no output, and `vbat_set` fails with `VBAT not enabled`
 * other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`,
   `pd_status` (USB-PD supply voltage and current)
 
