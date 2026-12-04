@@ -83,9 +83,14 @@ int init_max_iox(void) {
   return 0;
 }
 
+static bool _vbat_en = false;  // IOX_PORT_VBAT_EN level, the GPO can't be read back
+
 void iox_set(MAX11300::MAX11300_Ports port, bool assert) {
   max_iox.gpio_write(port, assert ? 1 : 0);
+  if (port == IOX_PORT_VBAT_EN) _vbat_en = assert;
 }
+
+bool iox_vbat_enabled(void) { return _vbat_en; }
 
 void iox_leds(bool green, bool yellow, bool red, bool blue) {
   iox_set(IOX_PORT_LED_GREEN, green);

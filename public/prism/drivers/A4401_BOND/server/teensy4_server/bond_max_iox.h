@@ -33,6 +33,7 @@ extern MAX11300 max_iox;
 // internal API, use these from other modules, never the RPC functions
 int init_max_iox(void);
 void iox_set(MAX11300::MAX11300_Ports port, bool assert);
+bool iox_vbat_enabled(void);  // VBAT_EN (LTM8052 RUN) is asserted
 void iox_leds(bool green, bool yellow, bool red, bool blue);
 
 // RPC API
