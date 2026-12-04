@@ -287,6 +287,19 @@ LED: <cite>avg=64</cite> (~140 ms) averages over ~19 periods of a 7.5 ms PWM,</p
 </pre></div>
 </div>
 </li>
+<li><p>SPI: <cite>spi_xfer(tx, mode, lsb_first)</cite> sends the bytes <cite>tx</cite> (1-64) on chip select 2 to a part
+on the mezzanine board, J14-9 MOSI, J14-11 SCLK, J14-13 MISO, J14-15 CS2, 3.3V logic, SCLK
+~200 kHz.  <cite>mode</cite> is the SPI mode 0-3 (default 0), <cite>lsb_first</cite> the bit order (default
+<cite>False</cite>, MSB first).  CS2 is low for the whole call.  <cite>result[‘rx’]</cite> is the bytes read on
+MISO as hex, <cite>bytes.fromhex(response[‘result’][‘rx’])</cite>.  MOSI, SCLK and MISO are shared with
+BOND’s MAX11311s, so the part must release MISO while CS2 is high.  An AD9833 (mode 2,
+16-bit words), 1 kHz sine with a 25 MHz MCLK, one word per call,</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># reset, FREQ0 low 14 bits, FREQ0 high 14 bits, PHASE0, run</span>
+<span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;2100&quot;</span><span class="p">,</span> <span class="s2">&quot;69f1&quot;</span><span class="p">,</span> <span class="s2">&quot;4000&quot;</span><span class="p">,</span> <span class="s2">&quot;c000&quot;</span><span class="p">,</span> <span class="s2">&quot;2000&quot;</span><span class="p">):</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">expect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">teensy</span><span class="o">.</span><span class="n">spi_xfer</span><span class="p">(</span><span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">word</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>
+</pre></div>
+</div>
+</li>
 <li><p>other: <cite>bond_ldo_set</cite>, <cite>vbus_en</cite>, <cite>led</cite>, <cite>version</cite>, <cite>unique_id</cite>, <cite>temperature</cite>, <cite>reset</cite>,
 <cite>pd_status</cite> (USB-PD supply voltage and current)</p></li>
 </ul>

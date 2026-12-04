@@ -192,6 +192,11 @@ screenshots.
   Each sample is 2.2 ms, so `avg=64` takes ~140 ms.  For a load that is not steady, such as a
   PWM driven LED, test code no longer has to average many reads itself.  The BOND CLI has
   `--avg`.  Update each BOND with `bond_update_0.scr`
+* BOND SPI on chip select 2 (BOND firmware 0.2.6): new RPC / driver method `spi_xfer(tx, mode,
+  lsb_first)` sends 1-64 bytes to a part on the mezzanine board (J14) on chip select 2 and
+  returns the bytes read, SPI mode 0-3, ~200 kHz.  Test code no longer bit-bangs SPI with
+  `write_gpio`/`read_gpio`.  The BOND CLI has `spi_xfer --tx <hex> --mode <0-3>`.  Update each
+  BOND with `bond_update_0.scr`
 
 Bug fixes,
 

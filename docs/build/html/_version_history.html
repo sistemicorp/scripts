@@ -221,6 +221,11 @@ number of samples the INA226 averages, 1 (default, as before), 4, 16, 64, 128, 2
 Each sample is 2.2 ms, so <cite>avg=64</cite> takes ~140 ms.  For a load that is not steady, such as a
 PWM driven LED, test code no longer has to average many reads itself.  The BOND CLI has
 <cite>–avg</cite>.  Update each BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND SPI on chip select 2 (BOND firmware 0.2.6): new RPC / driver method <cite>spi_xfer(tx, mode,
+lsb_first)</cite> sends 1-64 bytes to a part on the mezzanine board (J14) on chip select 2 and
+returns the bytes read, SPI mode 0-3, ~200 kHz.  Test code no longer bit-bangs SPI with
+<cite>write_gpio</cite>/<cite>read_gpio</cite>.  The BOND CLI has <cite>spi_xfer –tx &lt;hex&gt; –mode &lt;0-3&gt;</cite>.  Update each
+BOND with <cite>bond_update_0.scr</cite></p></li>
 </ul>
 <p>Bug fixes,</p>
 <ul class="simple">

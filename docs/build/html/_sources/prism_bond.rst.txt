@@ -252,6 +252,20 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
 
       response = self.expect(self.teensy.vbat_read(avg=64))
 
+* SPI: `spi_xfer(tx, mode, lsb_first)` sends the bytes `tx` (1-64) on chip select 2 to a part
+  on the mezzanine board, J14-9 MOSI, J14-11 SCLK, J14-13 MISO, J14-15 CS2, 3.3V logic, SCLK
+  ~200 kHz.  `mode` is the SPI mode 0-3 (default 0), `lsb_first` the bit order (default
+  `False`, MSB first).  CS2 is low for the whole call.  `result['rx']` is the bytes read on
+  MISO as hex, `bytes.fromhex(response['result']['rx'])`.  MOSI, SCLK and MISO are shared with
+  BOND's MAX11311s, so the part must release MISO while CS2 is high.  An AD9833 (mode 2,
+  16-bit words), 1 kHz sine with a 25 MHz MCLK, one word per call,
+
+  ::
+
+      # reset, FREQ0 low 14 bits, FREQ0 high 14 bits, PHASE0, run
+      for word in ("2100", "69f1", "4000", "c000", "2000"):
+          self.expect(self.teensy.spi_xfer(bytes.fromhex(word), mode=2))
+
 * other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`,
   `pd_status` (USB-PD supply voltage and current)
 
