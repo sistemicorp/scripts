@@ -243,6 +243,15 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
   the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
   low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.
   After `iox_vbat_en(False)` it has no output, and `vbat_set` fails with `VBAT not enabled`
+* averaging: `vdut_read(avg)` and `vbat_read(avg)` average the voltage and current over `avg`
+  samples, 1 (default), 4, 16, 64, 128, 256 or 512.  Each sample is 2.2 ms, so the read takes
+  `avg` x 2.2 ms (512 is ~1.1 s).  Use it for a load that is not steady, such as a PWM driven
+  LED: `avg=64` (~140 ms) averages over ~19 periods of a 7.5 ms PWM,
+
+  ::
+
+      response = self.expect(self.teensy.vbat_read(avg=64))
+
 * other: `bond_ldo_set`, `vbus_en`, `led`, `version`, `unique_id`, `temperature`, `reset`,
   `pd_status` (USB-PD supply voltage and current)
 

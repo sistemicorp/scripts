@@ -269,7 +269,7 @@ to <cite>self.expect()</cite>, which ends the item as <cite>INTERNAL_ERROR</cite
 </pre></div>
 </div>
 <p>The main methods, see <cite>A4401_BOND.py</cite> for all of them and their arguments,</p>
-<ul class="simple">
+<ul>
 <li><p>header pins: <cite>bond_max_hdr_adc</cite>, <cite>bond_max_hdr_dac</cite>, <cite>bond_max_hdr_gpo</cite>, <cite>bond_max_hdr_gpi</cite></p></li>
 <li><p>DUT supply (VDUT, 1-20V): <cite>vdut_set</cite> sets the voltage, <cite>vdut_con</cite> connects it to the DUT
 (relay), <cite>vdut_read</cite>, <cite>vdut_get_fault</cite>.  Turn VDUT on and off with <cite>vdut_con</cite>.  <cite>vdut_en</cite>
@@ -279,6 +279,14 @@ resets the supply, <cite>vdut_en(True)</cite> then starts it again at 5V</p></li
 the DUT (relay), <cite>vbat_read</cite>.  Turn VBAT on and off with <cite>iox_vbat_con</cite>.  <cite>iox_vbat_en</cite> is
 low level and not needed, the battery emulator is enabled at BOND power up and by <cite>reset</cite>.
 After <cite>iox_vbat_en(False)</cite> it has no output, and <cite>vbat_set</cite> fails with <cite>VBAT not enabled</cite></p></li>
+<li><p>averaging: <cite>vdut_read(avg)</cite> and <cite>vbat_read(avg)</cite> average the voltage and current over <cite>avg</cite>
+samples, 1 (default), 4, 16, 64, 128, 256 or 512.  Each sample is 2.2 ms, so the read takes
+<cite>avg</cite> x 2.2 ms (512 is ~1.1 s).  Use it for a load that is not steady, such as a PWM driven
+LED: <cite>avg=64</cite> (~140 ms) averages over ~19 periods of a 7.5 ms PWM,</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expect</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">teensy</span><span class="o">.</span><span class="n">vbat_read</span><span class="p">(</span><span class="n">avg</span><span class="o">=</span><span class="mi">64</span><span class="p">))</span>
+</pre></div>
+</div>
+</li>
 <li><p>other: <cite>bond_ldo_set</cite>, <cite>vbus_en</cite>, <cite>led</cite>, <cite>version</cite>, <cite>unique_id</cite>, <cite>temperature</cite>, <cite>reset</cite>,
 <cite>pd_status</cite> (USB-PD supply voltage and current)</p></li>
 </ul>

@@ -187,6 +187,11 @@ screenshots.
   `vdut_set` waits for VDUT to ramp to the new voltage (up to ~35 ms for a full 1-20 V step)
   before it checks the measured voltage.  The self test still checks VDUT at 2-8 V.  Update each
   BOND with `bond_update_0.scr`
+* BOND current averaging (BOND firmware 0.2.5): `vbat_read` and `vdut_read` take `avg`, the
+  number of samples the INA226 averages, 1 (default, as before), 4, 16, 64, 128, 256 or 512.
+  Each sample is 2.2 ms, so `avg=64` takes ~140 ms.  For a load that is not steady, such as a
+  PWM driven LED, test code no longer has to average many reads itself.  The BOND CLI has
+  `--avg`.  Update each BOND with `bond_update_0.scr`
 
 Bug fixes,
 
