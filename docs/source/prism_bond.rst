@@ -30,10 +30,16 @@ Getting Started
    the battery emulator.  Check the board or its BOM.  BOND stores the answers as its board
    config, keeps it across firmware updates, and uses it in its power up self test.  To change it
    later, run `bond_config_0.scr`.  See :ref:`prism_bond:BOND Board Config`.
-#. Power up BOND from a USB-PD supply.  The display shows each setup step.  When setup fails,
-   the display shows the step and the failing supply or part, for example `voltage V6V 5781`
-   (the 6 V supply reads 5781 mV), the RED LED is on and the Teensy LED blinks the fail code.
-   The display stays blank only when BOND's 3.3 V supply (V3V3D) is off.
+#. Power up BOND from a USB-PD supply, on BOND's USB-PD connector, as well as the Teensy USB
+   to the computer.  The display shows each setup step.  When setup fails, the display shows
+   the step and the failing supply or part, for example `voltage V6V 5781` (the 6 V supply reads
+   5781 mV), the RED LED is on and the Teensy LED blinks the fail code.
+#. **USB-PD not connected** is a common mistake at bring up.  With only the Teensy USB connected,
+   the display stays blank (it can't be used until USB-PD powers BOND) and the Teensy LED blinks
+   quickly while BOND waits for USB-PD.  After about 40 s BOND stops waiting and fails setup
+   (fail code 6, supply), and it does not retry: connect USB-PD, then restart BOND by
+   unplugging and plugging in the Teensy USB.  A blank display with a blinking Teensy LED means
+   check the USB-PD supply and its cable first.
 #. With no Pogo board or DUT connected, run the self test script `bond_selftest_0.scr`.
    It checks the BOND supplies, the header ADCs against the 2.5V reference, the battery
    emulator and the DUT supply.

@@ -174,7 +174,8 @@ screenshots.
   the calibration.  New RPCs `bond_config_get`, `bond_config_set`, `reboot`.  Update each BOND
   with `bond_update_0.scr`, see :ref:`prism_bond:BOND Board Config`.  The BOND CLI's `status`,
   `version`, `uid`, `bist_voltage` and config commands work on a BOND that failed its self test.  The Prism Assistant
-  knows the board config, and its Use BOND prompt checks it first (Prism Assistant 0.5.4)
+  knows the board config and the "USB-PD not connected" symptoms (blank display, blinking Teensy
+  LED), and its Use BOND prompt checks both first (Prism Assistant 0.5.4)
 
 Bug fixes,
 
