@@ -20,9 +20,20 @@ your DUT, that plugs into the BOND headers.
 Getting Started
 ***************
 
-#. Program the BOND firmware into a new BOND, with the example script `bond_progfresh_0.scr`,
-   or with the Arduino IDE, see `public/prism/drivers/A4401_BOND/server/README.md`.
-   Only one BOND may be plugged in while programming.
+#. Program the BOND firmware into a new BOND with the example script `bond_progfresh_0.scr`.
+   Only one BOND may be plugged in while programming.  A new Teensy that still runs its factory
+   sketch may not enter the bootloader by itself: when the loader waits, press the Teensy's
+   program button.  After a Teensy memory wipe (program button held 15 s) the Teensy is not on
+   USB until its program button is pressed once, press it before running the script.
+#. The script then asks which parts are fitted on this BOND, as BONDs can be built with
+   different parts: the current sense resistors R50 (VDUT) and R27 (VBAT), 200 or 50 mOhm, and
+   the battery emulator.  Check the board or its BOM.  BOND stores the answers as its board
+   config, keeps it across firmware updates, and uses it in its power up self test.  To change it
+   later, run `bond_config_0.scr`.  See :ref:`prism_bond:BOND Board Config`.
+#. Power up BOND from a USB-PD supply.  The display shows each setup step.  When setup fails,
+   the display shows the step and the failing supply or part, for example `voltage V6V 5781`
+   (the 6 V supply reads 5781 mV), the RED LED is on and the Teensy LED blinks the fail code.
+   The display stays blank only when BOND's 3.3 V supply (V3V3D) is off.
 #. With no Pogo board or DUT connected, run the self test script `bond_selftest_0.scr`.
    It checks the BOND supplies, the header ADCs against the 2.5V reference, the battery
    emulator and the DUT supply.
@@ -37,6 +48,25 @@ version than the BOND driver is refused by the other scripts, so update it first
 is needed and the jig does not need to be closed.  The item `UPD020_verify` passes only when the
 BOND runs the new firmware.  Run it only once per Prism start, as the BOND's USB port can change
 after the update.  The Arduino IDE must be closed while Prism uses BOND.
+
+
+BOND Board Config
+=================
+
+Each BOND stores the parts fitted on it, its board config, and its power up self test uses it.
+
+* `bond_progfresh_0.scr` asks for it when a BOND is programmed, `bond_config_0.scr` asks again
+  for a BOND that is already programmed.  Both reboot BOND and check that its self test passes.
+* A BOND without a board config, for example one programmed before the board config existed,
+  gets the default at its next boot: 200 mOhm current sense resistors and the battery emulator
+  fitted.  Those BONDs run as before.
+* A wrong board config fails the self test, the display shows `SELFTEST:check config` or
+  `BATTEM:check config`.  Run `bond_config_0.scr`.
+* Without the battery emulator, BOND does not test it, and the VBAT functions return the error
+  `battery emulator not fitted`.  Don't plan VBAT tests for such a BOND.
+* The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
+  the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
+  `bond_config_0.scr` record the calibrated values.
 
 
 Designing the Pogo Board

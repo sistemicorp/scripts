@@ -162,6 +162,19 @@ screenshots.
   `<STAGE>nnn_<description>` (for example `TST010_meas`, `PROG020_program`, `BOND030_adc_check`),
   with `<STAGE>000_SETUP` and `<STAGE>990_TEARDOWN`, and limits and other values are fields on the
   item (`"min": 0`), not in `args`.  `args` still works
+* BOND board config (BOND firmware 0.2.1): BONDs can be built with different parts fitted, the
+  current sense resistors R50/R27 (200 or 50 mOhm) and the battery emulator.  Each BOND stores
+  its parts in the Teensy EEPROM, and its power up self test uses them.  `bond_progfresh_0.scr`
+  asks the operator for them when a BOND is programmed, the new `bond_config_0.scr` asks again
+  for a programmed BOND, and the CLI has `bond_config_get` / `bond_config_set`.  A BOND without a
+  board config gets the default at its next boot (200 mOhm, battery emulator fitted), so BONDs
+  in the field run as before.  Without the battery emulator its self test is skipped and the
+  VBAT functions return `battery emulator not fitted`.  The self test now calibrates the VDUT and
+  VBAT current measurement on its 200 Ohm load, and its current limit is 10% (was 1 mA) before
+  the calibration.  New RPCs `bond_config_get`, `bond_config_set`, `reboot`.  Update each BOND
+  with `bond_update_0.scr`, see :ref:`prism_bond:BOND Board Config`.  The BOND CLI's `status`,
+  `version`, `uid`, `bist_voltage` and config commands work on a BOND that failed its self test.  The Prism Assistant
+  knows the board config, and its Use BOND prompt checks it first (Prism Assistant 0.5.4)
 
 Bug fixes,
 
@@ -172,6 +185,12 @@ Bug fixes,
   firmware version, as its driver refused that BOND.  It now uses `hwdrv_A4401_BOND_update`, which
   accepts any firmware version and needs no Pogo board or closed jig.  After the update the BOND is
   found again by its USB port, and must pass the full driver init with the new version.
+* [BUGFIX] BOND firmware 0.2.1: the display stayed blank when BOND setup failed on its supplies,
+  because setup waited for VSYS to be exactly 6.00 V before it started the display.  Setup now
+  waits only for VSYS to be on (USB-PD negotiated), starts the display, then checks each supply.
+  A failing supply and its reading are shown on the display, for example `voltage V6V 5781`, and
+  `setup fail code` moved to its own line.  V6V passes from 5.60 to 6.15 V, as some BONDs set
+  VSYS lower than 6 V.
 * [BUGFIX] Station Manager user sync (`SYNCUSERS`) failed on Prism, and sent every user instead of
   only `SERVERSYNC` users
 * [BUGFIX] Stations with `auto_sync_scripts` off were treated as on by Lente
