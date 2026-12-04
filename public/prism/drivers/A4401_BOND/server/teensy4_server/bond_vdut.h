@@ -17,7 +17,7 @@ void vdut_connect(bool assert);
 
 // RPC API
 String vdut_set(uint16_t mv);
-String vdut_read(void);
+String vdut_read(uint16_t avg);
 String vdut_con(bool assert);
 String vdut_en(bool assert);
 String vdut_get_fault(void);

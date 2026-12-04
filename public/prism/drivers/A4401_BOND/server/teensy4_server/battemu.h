@@ -21,5 +21,5 @@ void battemu_reset(void);  // from bond_reset(), re-enables VBAT_EN once calibra
 // RPC API
 String bond_batt_emu_cal(void);
 String vbat_set(uint16_t mv);
-String vbat_read(void);
+String vbat_read(uint16_t avg);
 String debug_batt_emu(void);

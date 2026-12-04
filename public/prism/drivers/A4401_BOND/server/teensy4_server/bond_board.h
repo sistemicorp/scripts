@@ -20,6 +20,8 @@ extern TMP1075::TMP1075 tmp1075;
 extern CYPD3176::CYPD3176 cypd3176;
 
 uint16_t ina226_read_mv(INA226_WE &ina);
+int ina226_read_avg(INA226_WE &ina, uint16_t avg, float *v, float *ima);
+#define INA226_AVG_ERROR "avg must be 1, 4, 16, 64, 128, 256 or 512"
 
 // RPC API
 String pd_status(void);

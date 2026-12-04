@@ -600,3 +600,21 @@ def test_prog040_config_cancel_or_timeout_writes_nothing(answers):
     item = run_prog040(answers)
     assert item.teensy.calls == []
     assert item.ended == [ResultAPI.RECORD_RESULT_FAIL]
+
+
+def test_read_avg_default_is_one_sample():
+    """[Happy] vbat_read()/vdut_read() send avg=1, as before averaging was added"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.vbat_read()["success"]
+    assert bond.vdut_read()["success"]
+    assert rpc.calls[-2:] == [("vbat_read", (1,)), ("vdut_read", (1,))]
+
+
+def test_read_avg_is_passed_to_bond():
+    """[Happy] averaging for a PWM load"""
+    rpc = FakeRPC()
+    bond = make_bond(rpc=rpc)
+    assert bond.vbat_read(avg=64)["success"]
+    assert bond.vdut_read(512)["success"]
+    assert rpc.calls[-2:] == [("vbat_read", (64,)), ("vdut_read", (512,))]

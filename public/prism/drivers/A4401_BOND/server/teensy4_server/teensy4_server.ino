@@ -341,8 +341,8 @@ void loop(void) {
     bond_max_hdr_gpi, "bond_max_hdr_gpi: read GPI state on header port",
     bond_batt_emu_cal, "bond_batt_emu_cal: calibrate battery emulator",
 
-    vdut_read, "vdut_read: Read VDUT current and voltage",
-    vbat_read, "vbat_read: Read VBAT current and voltage",
+    vdut_read, "vdut_read: Read VDUT current and voltage, averaged over avg samples",
+    vbat_read, "vbat_read: Read VBAT current and voltage, averaged over avg samples",
     vbat_set, "vbat_set: Set VBAT voltage mV",
     vdut_set, "vdut_set: Set VDUT voltage mV",
     vdut_get_fault, "vdut_get_fault: Get faults reported by TPS55289",

@@ -21,6 +21,33 @@ uint16_t ina226_read_mv(INA226_WE &ina) {
   return (uint16_t)(v * 1000.0f);
 }
 
+/* ina226_read_avg
+ * - triggered measurement averaged over avg samples: bus voltage (V) and current (mA)
+ * - each sample is a shunt and a bus conversion, 1.1 ms each, so the read takes avg * 2.2 ms,
+ *   512 is ~1.1 s.  1024 is not allowed, the INA226_WE library waits at most 2 s for a result
+ * - the INA226 is back at 1 sample afterwards, ina226_read_mv() (settle loops) stays fast
+ * - return 0, or -1 for an avg not allowed, nothing is measured then
+ */
+int ina226_read_avg(INA226_WE &ina, uint16_t avg, float *v, float *ima) {
+  INA226_AVERAGES ave;
+  switch (avg) {
+    case 1:   ave = INA226_AVERAGE_1;   break;
+    case 4:   ave = INA226_AVERAGE_4;   break;
+    case 16:  ave = INA226_AVERAGE_16;  break;
+    case 64:  ave = INA226_AVERAGE_64;  break;
+    case 128: ave = INA226_AVERAGE_128; break;
+    case 256: ave = INA226_AVERAGE_256; break;
+    case 512: ave = INA226_AVERAGE_512; break;
+    default: return -1;
+  }
+  ina.setAverage(ave);
+  ina.startSingleMeasurement();
+  *v = ina.getBusVoltage_V();
+  *ima = ina.getCurrent_mA();
+  if (ave != INA226_AVERAGE_1) ina.setAverage(INA226_AVERAGE_1);
+  return 0;
+}
+
 /* pd_status
  *  - CYPD3176 USB-PD status registers, read only
  *  - vbus_mv: USB-PD VBUS, 100 mV resolution
