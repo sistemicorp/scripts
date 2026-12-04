@@ -636,6 +636,19 @@ class A4401_BOND:
         """
         return self._call('temperature')
 
+    def pd_status(self):
+        """ Read the USB-PD controller (CYPD3176) status
+        - vbus_mv: USB-PD supply voltage, 100 mV resolution
+        - ibus_ma: USB-PD supply current, 50 mA resolution
+        - pdo, rdo: the contract with the USB-PD supply, raw
+
+        :return: {'success': True, 'method': 'pd_status',
+                  'result': {'device_mode': 129, 'type_c_status': 133, 'pd_status': 1024,
+                             'pdo': ..., 'rdo': ..., 'event_status': ...,
+                             'vbus_mv': 20000, 'ibus_ma': 250}}
+        """
+        return self._call('pd_status')
+
     def vdut_read(self):
         """ Read INA226 for VDUT
 

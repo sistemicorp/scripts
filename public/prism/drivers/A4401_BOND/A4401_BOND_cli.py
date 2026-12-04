@@ -316,6 +316,7 @@ def parse_args():
     subp.add_parser('sequence', description="Runs commands in sequence")
 
     subp.add_parser('temperature', description="Get temperature")
+    subp.add_parser('pd_status', description="USB-PD (CYPD3176) status, VBUS voltage and current")
 
     # add new commands here...
 
@@ -566,6 +567,14 @@ def temperature(args):
     return response["success"]
 
 
+def pd_status(args):
+    logging.info("pd_status: {}".format(args))
+
+    response = teensy.pd_status()
+    logging.info("{}".format(response))
+    return response["success"]
+
+
 def vdut_con(args):
     logging.info("vdut_con: {}".format(args))
 
@@ -666,7 +675,7 @@ def sequence(args):
 
 
 # commands that only connect to BOND, no firmware version check or init
-NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage',
+NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage', 'pd_status',
                     'bond_config_get', 'bond_config_set', 'reboot']
 
 
@@ -733,6 +742,7 @@ if __name__ == '__main__':
         'reboot': reboot,
         'sequence': sequence,
         'temperature': temperature,
+        'pd_status': pd_status,
         'list': list_methods,
     }
     if args._cmd in commands:

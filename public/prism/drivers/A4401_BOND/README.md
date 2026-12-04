@@ -21,7 +21,7 @@ and faster.  The downside is that for each API you add, you need to add it to th
       Use `-n` to skip sending the header definition to BOND (the file is still read for pin lookups).
     - The CLI exits with 0 on success and 1 on failure.
     - BOND calibrates the battery emulator at power up. `bond_batt_emu_cal` repeats it.
-    - `status`, `version`, `uid`, `bist_voltage`, `bond_config_get`, `bond_config_set` and `reboot`
+    - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set` and `reboot`
       only connect (no firmware version check, no init), so they also work on a BOND that failed
       its power up self test.
 
