@@ -500,11 +500,16 @@ class FakeCliConfigBond(FakeCliBond):
         FakeCliConfigBond.calls.append("status")
         return {"success": True}
 
+    def pd_status(self):
+        FakeCliConfigBond.calls.append("pd_status")
+        return {"success": True}
+
 
 @pytest.mark.parametrize("argv, expected", [
     (["bond_config_set", "--vbat-shunt-mohm", "200", "--vdut-shunt-mohm", "50",
       "--battemu-fitted", "0"], ["connect", ("bond_config_set", 200, 50, False), "reboot"]),
     (["status"], ["connect", "status"]),
+    (["pd_status"], ["connect", "pd_status"]),
 ])
 def test_cli_config_commands_skip_init(monkeypatch, argv, expected):
     """[Unhappy] the CLI could not reach a BOND that failed its self test, as init() refuses it"""

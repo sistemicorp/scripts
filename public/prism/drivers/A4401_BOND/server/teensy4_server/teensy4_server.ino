@@ -227,7 +227,10 @@ static bool _setup(void) {
   snprintf(buf, LINE_MAX_LENGTH, "cypd3176 id 0x%x", cypd3176_id);
   oled_print(OLED_LINE_DEBUG, buf, cypd3176_id != CYPD3176_DEVICE_ID);
   if (cypd3176_id != CYPD3176_DEVICE_ID) return _setup_fail(SETUP_FAIL_CYPD3176, "SETUP:CYPD3176");
-  // FIXME: cypd3176.getBusVoltageMV() is not working, when it is, gate setup() until VIN is 15V
+  CYPD3176::status_t pd;
+  bool pd_ok = cypd3176.getStatus(pd);
+  snprintf(buf, LINE_MAX_LENGTH, "PD %lu mV %lu mA", pd.vbus_mv, pd.ibus_ma);
+  oled_print(OLED_LINE_DEBUG, buf, !pd_ok);  // information only, setup goes on
 
   bond_reset();
 
@@ -325,6 +328,7 @@ void loop(void) {
     status, "status: status flags",
     temperature, "temperature: Get temperature degC",
     bist_voltage, "bist_voltage: Reads internal voltage",
+    pd_status, "pd_status: USB-PD (CYPD3176) status, VBUS voltage and current",
     bond_config_get, "bond_config_get: Get the board config (population options)",
     bond_config_set, "bond_config_set: Set the board config, takes effect at the next boot",
 

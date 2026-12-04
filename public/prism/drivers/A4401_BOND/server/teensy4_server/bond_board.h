@@ -20,3 +20,6 @@ extern TMP1075::TMP1075 tmp1075;
 extern CYPD3176::CYPD3176 cypd3176;
 
 uint16_t ina226_read_mv(INA226_WE &ina);
+
+// RPC API
+String pd_status(void);
