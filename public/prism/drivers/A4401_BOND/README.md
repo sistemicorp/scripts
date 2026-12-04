@@ -21,6 +21,9 @@ and faster.  The downside is that for each API you add, you need to add it to th
       Use `-n` to skip sending the header definition to BOND (the file is still read for pin lookups).
     - The CLI exits with 0 on success and 1 on failure.
     - BOND calibrates the battery emulator at power up. `bond_batt_emu_cal` repeats it.
+    - `status`, `version`, `uid`, `bist_voltage`, `bond_config_get`, `bond_config_set` and `reboot`
+      only connect (no firmware version check, no init), so they also work on a BOND that failed
+      its power up self test.
 
 BOND CLI Examples,
 
@@ -59,7 +62,51 @@ arguments.
         -v, --verbose         Increase verbosity
 
 
-2) BOND Header Pin Configuration
+2) BOND Board Config (population options)
+
+   BONDs can be built with different parts fitted.  Each BOND stores the parts it has as its
+   board config, in the Teensy EEPROM, and its power up self test uses it.
+
+   | Field             | Part                              | Values       | Default |
+   |-------------------|-----------------------------------|--------------|---------|
+   | `vdut_shunt_mohm` | R50, INA226 VDUT shunt            | 200 or 50    | 200     |
+   | `vbat_shunt_mohm` | R27, INA226 VBAT shunt            | 200 or 50    | 200     |
+   | `battemu_fitted`  | battery emulator (VBAT) fitted    | true / false | true    |
+
+   - A new BOND is asked for its board config when it is programmed: `bond_progfresh_0.scr`
+     (item `PROG040_config`) asks the operator which parts are fitted, writes the config and
+     reboots BOND.  `bond_config_0.scr` asks again for a BOND that is already programmed.
+   - The EEPROM is kept across firmware updates.  A full Teensy memory wipe (program button held
+     15 s) erases it.
+   - An empty EEPROM (a new Teensy, or a BOND programmed before the board config existed) gets
+     the defaults written at boot.  The defaults are the parts of those BONDs, so they run as
+     before.
+   - A wrong board config fails the power up self test: the display shows `SELFTEST:check config`
+     (or `BATTEM:check config`), with the failing step on the line below, for example
+     `vdut2 1.99 2.50 10.0` (V, measured mA, expected mA, here a 50 mOhm shunt set as 200).
+   - Without the battery emulator, BOND skips its calibration and the VBAT self test, and the
+     VBAT RPCs (`vbat_set`, `vbat_read`, `bond_batt_emu_cal`, `iox_vbat_en`, `iox_vbat_con`)
+     return the error `battery emulator not fitted`.
+   - Shunt calibration: the self test loads VDUT and VBAT with a 200 Ohm resistor (R84, R30), and
+     uses the measured current at the highest step to correct the INA226 current reading from then
+     on.  The board layout adds to a 50 mOhm shunt (2.5 mOhm is 5%).  `bond_config_get` returns
+     the calibrated shunts as `vdut_shunt_cal_mohm` and `vbat_shunt_cal_mohm`.  The loaded
+     current must be within 10% (at least 1 mA) of the expected current before the calibration.
+   - The firmware is `server/teensy4_server/bond_config.*`.  A new option: add a field at the end
+     of `bond_config_t`, bump `BOND_CONFIG_LAYOUT`, and give it a default that is the old
+     behaviour.
+
+   CLI, the config takes effect at the next boot, `bond_config_set` reboots BOND (its USB port can
+   change),
+
+       $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_get
+           ... 'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50, 'battemu_fitted': True,
+                          'vbat_shunt_cal_mohm': 53.2, 'vdut_shunt_cal_mohm': 50.4}}
+       $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_set --vbat-shunt-mohm 50 \
+             --vdut-shunt-mohm 50 --battemu-fitted 1
+
+
+3) BOND Header Pin Configuration
 
    - Review BOND schematic, specifically the `Header #` pages.
    - Each header is connected up to a MAX11311 whose ports can be configured as an ADC, DAC, GPO or GPI.
@@ -83,7 +130,7 @@ arguments.
    - The header file is specified in the script, in the `drivers` section.
 
 
-3) Walk thru of an API call
+4) Walk thru of an API call
 
    - At the top level is the script test item (`public/prism/scripts/example/BOND_v0/bond_selftest_0.scr`),
 

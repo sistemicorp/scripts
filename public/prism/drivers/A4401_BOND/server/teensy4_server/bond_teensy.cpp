@@ -19,17 +19,19 @@ extern uint32_t external_psram_size;
 static uint16_t setup_fail_code = 0;
 
 const bist_voltage_t bist_voltages[] = {
-  // Note this voltage appears when USB-PD is present at 15V
-  // setup() will wait on this voltage before continuing, assuming
-  // that the voltage has not yet been applied
-  {.pin = BIST_VOLTAGE_V6V_PIN,    .mv = 6000, .name = "V6V"},
-  {.pin = BIST_VOLTAGE_V3V3A_PIN,  .mv = 3300, .name = "V3V3A"},
-  {.pin = BIST_VOLTAGE_V3V3D_PIN,  .mv = 3300, .name = "V3V3D"},
-  {.pin = BIST_VOLTAGE_V5V_PIN,    .mv = 5000, .name = "V5V"},
+  // VSYS, appears when USB-PD is on, setup() waits for it before continuing
+  // U16 LMR50410 (VFB 1.0V) R67/R14 sets it, it is not 6V on every revision,
+  //   a4402 (rev 2): R67 100k,  1.0 * (1 + 100 / 20)  = 6.000V
+  //   a4403 (rev 3): R67 95.3k, 1.0 * (1 + 95.3 / 20) = 5.765V, TLV75901 VIN max is 6.0V
+  // one range, 5600-6150 mV, passes both revisions (+/-2% for 1% parts)
+  {.pin = BIST_VOLTAGE_V6V_PIN,    .mv = 5875, .tol_mv = 275, .name = "V6V"},
+  {.pin = BIST_VOLTAGE_V3V3A_PIN,  .mv = 3300, .tol_mv = 0,   .name = "V3V3A"},
+  {.pin = BIST_VOLTAGE_V3V3D_PIN,  .mv = 3300, .tol_mv = 0,   .name = "V3V3D"},
+  {.pin = BIST_VOLTAGE_V5V_PIN,    .mv = 5000, .tol_mv = 0,   .name = "V5V"},
   // A_VNEG2V5 is a divider from V3V3D (R132 5.1k) to VNEG2V5A (R89 10k), Teensy4 sheet,
   //   A = 3.3 + (VNEG - 3.3) * 5.1 / 15.1, read with the same * 3 math as the other rails.
   //   -2.5V reads 4023, the boards read ~4079 (-2.44V), in tolerance.
-  {.pin = BIST_VOLTAGE_NEG2V5_PIN, .mv = 4079, .name = "V2V5NEG"},
+  {.pin = BIST_VOLTAGE_NEG2V5_PIN, .mv = 4079, .tol_mv = 0,   .name = "V2V5NEG"},
 };
 const unsigned int bist_voltages_num = sizeof(bist_voltages) / sizeof(bist_voltage_t);
 
@@ -129,6 +131,22 @@ String reboot_to_bootloader(void) {
   _reboot_Teensyduino_();
 }
 
+static bool _reboot_pending = false;
+
+/* reboot
+ *  - restart BOND (runs setup() again, for example to use a new bond_config)
+ *  - the response is sent first, loop() restarts the Teensy, USB re-enumerates
+ */
+String reboot(void) {
+  JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
+  _reboot_pending = true;
+  return rpc_response(doc);  // always the last line of RPC API
+}
+
+bool teensy_reboot_pending(void) {
+  return _reboot_pending;
+}
+
 /* set_led
  *  - Teensy module LED on or off
  */
@@ -206,8 +224,8 @@ String bist_voltage(String name) {
 
   unsigned int mv = bist_adc_to_mv(teensy_read_adc(bv->pin, BIST_ADC_SAMPLES, BIST_ADC_RATE_MS));
   doc["result"]["mv"] = mv;
-  doc["result"]["tol_mv"] = BIST_VOLTAGE_TOLERANCE_MV;
-  doc["result"]["pass"] = (mv <= (unsigned int)bv->mv + BIST_VOLTAGE_TOLERANCE_MV) &&
-                          (mv + BIST_VOLTAGE_TOLERANCE_MV >= bv->mv);
+  unsigned int tol = bv->tol_mv ? bv->tol_mv : BIST_VOLTAGE_TOLERANCE_MV;
+  doc["result"]["tol_mv"] = tol;
+  doc["result"]["pass"] = (mv <= (unsigned int)bv->mv + tol) && (mv + tol >= bv->mv);
   return rpc_response(doc);  // always the last line of RPC API
 }

@@ -13,6 +13,7 @@ import types
 import pytest
 from serial import SerialException
 
+from public.prism.api import ResultAPI
 from public.prism.drivers.A4401_BOND import A4401_BOND as bond_module
 from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND as hwdrv_module
 from public.prism.drivers.A4401_BOND.A4401_BOND import A4401_BOND
@@ -271,13 +272,16 @@ class FakeCliBond:
     def version(self):
         return {"success": True}
 
+    def temperature(self):
+        return {"success": True}
+
     def close(self):
         FakeCliBond.closed = True
 
 
 @pytest.mark.parametrize("argv, code", [
     (["-p", "x", "bond_max_hdr_adc", "--header", "1", "--pin", "6"], 1),
-    (["-p", "x", "-n", "version"], 0),
+    (["-p", "x", "-n", "temperature"], 0),
 ])
 def test_cli_exit_code(monkeypatch, argv, code):
     """[Unhappy] the CLI always exited 0"""
@@ -450,3 +454,135 @@ def test_update_finds_port_on_same_usb_device(monkeypatch):
     assert item._find_matching_ttyACM_from_usb_path(before) == "/dev/ttyACM1"
     monkeypatch.setattr(upd_module, "teensy_ports", lambda: after[:1])
     assert item._find_matching_ttyACM_from_usb_path(before) is None
+
+
+# ---- board config (population options) ------------------------------------------------------
+
+@pytest.mark.parametrize("args", [
+    (0, 50, True), (50, 1001, True), (50, 50, 1), ("50", 50, True), (True, 50, True),
+])
+def test_bond_config_set_rejects(args):
+    """[Unhappy] an invalid board config is refused before it reaches BOND"""
+    bond = make_bond()
+    response = bond.bond_config_set(*args)
+    assert not response["success"]
+    assert "bond_config_set" not in bond.rpc.names()
+
+
+def test_bond_config_set_sends_values():
+    """[Happy] a valid board config is sent in the firmware argument order"""
+    bond = make_bond()
+    assert bond.bond_config_set(200, 50, False)["success"]
+    assert ("bond_config_set", (200, 50, False)) in bond.rpc.calls
+
+
+class FakeCliConfigBond(FakeCliBond):
+    """Stands in for A4401_BOND in the CLI, records the config calls."""
+    calls = []
+
+    def init(self, configure_headers=True):
+        FakeCliConfigBond.calls.append("init")
+        return True
+
+    def connect(self):
+        FakeCliConfigBond.calls.append("connect")
+        return True
+
+    def bond_config_set(self, vbat, vdut, battemu):
+        FakeCliConfigBond.calls.append(("bond_config_set", vbat, vdut, battemu))
+        return {"success": True}
+
+    def reboot(self):
+        FakeCliConfigBond.calls.append("reboot")
+        return {"success": True}
+
+    def status(self):
+        FakeCliConfigBond.calls.append("status")
+        return {"success": True}
+
+
+@pytest.mark.parametrize("argv, expected", [
+    (["bond_config_set", "--vbat-shunt-mohm", "200", "--vdut-shunt-mohm", "50",
+      "--battemu-fitted", "0"], ["connect", ("bond_config_set", 200, 50, False), "reboot"]),
+    (["status"], ["connect", "status"]),
+])
+def test_cli_config_commands_skip_init(monkeypatch, argv, expected):
+    """[Unhappy] the CLI could not reach a BOND that failed its self test, as init() refuses it"""
+    FakeCliConfigBond.calls = []
+    fake = types.ModuleType("A4401_BOND")
+    fake.A4401_BOND = FakeCliConfigBond
+    monkeypatch.setitem(sys.modules, "A4401_BOND", fake)
+    monkeypatch.setattr(sys, "argv", ["A4401_BOND_cli.py", "-p", "x"] + argv)
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(CLI, run_name="__main__")
+    assert e.value.code == 0
+    assert FakeCliConfigBond.calls == expected
+
+
+class FakeRecord:
+    def measurement(self, name, value, unit):
+        return True, "PASS", f"{name} {value}"
+
+
+class FakeConfigTeensy:
+    def __init__(self, current):
+        self.current = current
+        self.calls = []
+
+    def bond_config_get(self):
+        return {"success": True, "method": "bond_config_get", "result": dict(self.current)}
+
+    def bond_config_set(self, vbat, vdut, battemu):
+        self.calls.append(("bond_config_set", vbat, vdut, battemu))
+        return {"success": True, "method": "bond_config_set", "result": {}}
+
+    def reboot(self):
+        self.calls.append("reboot")
+        return {"success": True, "method": "reboot", "result": {}}
+
+    def close(self):
+        self.calls.append("close")
+
+
+def run_prog040(answers, current=None):
+    """Run PROG040_config with the operator pressing the buttons in answers (None: timeout)"""
+    from public.prism.scripts.example.BOND_v0 import bond_P00xx as prog_module
+    item = prog_module.bond_P00xx.__new__(prog_module.bond_P00xx)
+    item.logger = logging.getLogger("test.prog040")
+    item.teensy = FakeConfigTeensy(current or {"vbat_shunt_mohm": 200, "vdut_shunt_mohm": 200,
+                                               "battemu_fitted": True})
+    item.bullets, item.prompts, item.ended = [], [], []
+    answers = list(answers)
+
+    def input_button(buttons, timeout=10):
+        item.prompts.append(buttons)
+        answer = answers.pop(0)
+        if answer is None:
+            return {"success": False, "button": None, "err": "Timeout"}
+        return {"success": True, "button": answer, "err": None}
+
+    ctx = types.SimpleNamespace(item=types.SimpleNamespace(prompt_timeout=1), record=FakeRecord())
+    item.item_start = lambda: ctx
+    item.item_end = lambda result=None: item.ended.append(result)
+    item.log_bullet = item.bullets.append
+    item.expect = lambda response: response
+    item.input_button = input_button
+    item.PROG040_config()
+    return item
+
+
+def test_prog040_config_writes_answers_and_reboots():
+    """[Happy] the operator's answers are written as the board config, then BOND reboots"""
+    item = run_prog040([1, 1, 1, 0])  # 50, 50, Not fitted, Write
+    assert item.teensy.calls == [("bond_config_set", 50, 50, False), "reboot", "close"]
+    assert item.prompts[0] == ["200 mOhm (current)", "50 mOhm"]
+    assert item.prompts[2] == ["Fitted (current)", "Not fitted"]
+    assert item.ended == [["PASS", "PASS", "PASS"]]
+
+
+@pytest.mark.parametrize("answers", [[0, 0, 0, 1], [0, None], [None]])
+def test_prog040_config_cancel_or_timeout_writes_nothing(answers):
+    """[Unhappy] a cancel or a prompt timeout must not write a board config"""
+    item = run_prog040(answers)
+    assert item.teensy.calls == []
+    assert item.ended == [ResultAPI.RECORD_RESULT_FAIL]

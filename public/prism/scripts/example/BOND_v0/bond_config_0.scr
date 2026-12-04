@@ -1,0 +1,38 @@
+// !! CAN ONLY RUN THIS ONCE IN PRISM !!
+//
+// Example: set the board config of the attached BOND, the parts fitted on this BOND
+// 1) The BOND is programmed with BOND server firmware, any version with a board config.
+//    hwdrv_A4401_BOND_update connects without the full init, so a BOND that fails its
+//    self test because of a wrong board config can be fixed.
+// 2) PROG040_config asks which parts are fitted (R50, R27, battery emulator), check the board
+//    or its BOM.  BOND reboots with the new config, PROG050_verify checks its self test passes.
+// 3) Can only run once in prism because after the reboot, USB re-enumeration
+//    may cause the Teensy to change ports, and mess up the hwdrv init.
+// 4) The jig does not need to be closed, no Pogo board is needed.
+//
+// !! CAN ONLY RUN THIS ONCE IN PRISM !!
+{
+  "info": {
+    "product": "BOND",
+    "bom": "a4401",
+    "lot": "NA",
+    "location": "here"
+  },
+  "config": {
+    "fail_fast": true,
+    "drivers": ["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update"]
+  },
+  "tests": [
+    {
+      "module": "public.prism.scripts.example.BOND_v0.bond_P00xx",
+      "options": {
+      },
+      "items": [
+        {"id": "UPD000_SETUP",     "enable": true, "timeout": 30 },
+        {"id": "PROG040_config",   "enable": true, "prompt_timeout": 120, "timeout": 600 },
+        {"id": "PROG050_verify",   "enable": true, "delay": 24, "timeout": 40 },
+        {"id": "PROG990_TEARDOWN", "enable": true}
+      ]
+    }
+  ]
+}

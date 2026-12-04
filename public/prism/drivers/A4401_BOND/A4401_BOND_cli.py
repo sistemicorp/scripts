@@ -117,6 +117,30 @@ def parse_args():
                               help='name (V6V, V5V, V3V3A, V3V3D, V2V5NEG)',
                               default=None, required=True)
 
+    subp.add_parser('bond_config_get')
+    bond_config_set = subp.add_parser(
+        'bond_config_set', help='write the board config (population options), then reboot BOND')
+    bond_config_set.add_argument('--vbat-shunt-mohm',
+                                 dest="_vbat_shunt_mohm",
+                                 action='store',
+                                 type=int,
+                                 help='fitted R27, INA226 VBAT shunt, mOhm (200 or 50)',
+                                 default=None, required=True)
+    bond_config_set.add_argument('--vdut-shunt-mohm',
+                                 dest="_vdut_shunt_mohm",
+                                 action='store',
+                                 type=int,
+                                 help='fitted R50, INA226 VDUT shunt, mOhm (200 or 50)',
+                                 default=None, required=True)
+    bond_config_set.add_argument('--battemu-fitted',
+                                 dest="_battemu_fitted",
+                                 action='store',
+                                 type=int,
+                                 choices=[0, 1],
+                                 help='1 if the battery emulator (VBAT) parts are fitted, else 0',
+                                 default=None, required=True)
+    subp.add_parser('reboot', help='restart BOND, it runs its power up self test again')
+
     subp.add_parser('vbat_read')
     vbat_set = subp.add_parser('vbat_set')
     vbat_set.add_argument('--mv',
@@ -494,6 +518,38 @@ def debug_batt_emu(args):
     return response["success"]
 
 
+def bond_config_get(args):
+    logging.info("bond_config_get: {}".format(args))
+
+    response = teensy.bond_config_get()
+    logging.info("{}".format(response))
+    return response["success"]
+
+
+def bond_config_set(args):
+    logging.info("bond_config_set: {}".format(args))
+
+    response = teensy.bond_config_set(args._vbat_shunt_mohm, args._vdut_shunt_mohm,
+                                      bool(args._battemu_fitted))
+    logging.info("{}".format(response))
+    if not response["success"]:
+        return False
+
+    response = teensy.reboot()
+    logging.info("{}".format(response))
+    logging.info("BOND reboots with the new config, its USB port can change")
+    return response["success"]
+
+
+def reboot(args):
+    logging.info("reboot: {}".format(args))
+
+    response = teensy.reboot()
+    logging.info("{}".format(response))
+    logging.info("BOND reboots, its USB port can change")
+    return response["success"]
+
+
 def status(args):
     logging.info("status: {}".format(args))
 
@@ -609,6 +665,11 @@ def sequence(args):
     return response["success"]
 
 
+# commands that only connect to BOND, no firmware version check or init
+NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage',
+                    'bond_config_get', 'bond_config_set', 'reboot']
+
+
 if __name__ == '__main__':
     args = parse_args()
     exit_code = 0
@@ -624,7 +685,11 @@ if __name__ == '__main__':
                               "pogo_hdr_definition._json")
     teensy = A4401_BOND(args.port, loggerIn=logging, header_def_filename=header_def)
 
-    success = teensy.init(configure_headers=not args._skip_init)
+    # these commands only connect, they work on a BOND that failed its power up self test
+    if args._cmd in NO_INIT_COMMANDS:
+        success = teensy.connect()
+    else:
+        success = teensy.init(configure_headers=not args._skip_init)
     if not success:
         logging.error("Failed to create teensy instance")
         teensy.close()
@@ -663,6 +728,9 @@ if __name__ == '__main__':
         'bond_batt_emu_cal': bond_batt_emu_cal,
         'debug_batt_emu': debug_batt_emu,
         'status': status,
+        'bond_config_get': bond_config_get,
+        'bond_config_set': bond_config_set,
+        'reboot': reboot,
         'sequence': sequence,
         'temperature': temperature,
         'list': list_methods,
