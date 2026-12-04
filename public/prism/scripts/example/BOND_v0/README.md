@@ -58,6 +58,9 @@ Unit tests for the driver, CLI and HW drivers are in `tests/test_a4401_bond.py`,
   `public/prism/drivers/A4401_BOND/README.md`.  A BOND programmed with the Arduino IDE (see
   `public/prism/drivers/A4401_BOND/server/README.md`) has the default board config, run
   `bond_config_0.scr` if its parts are different.
+* BOND needs its USB-PD supply as well as the Teensy USB.  A blank display with the Teensy
+  LED blinking quickly means BOND is waiting for USB-PD.  After about 40 s it gives up and does
+  not retry: connect USB-PD, then unplug and plug in the Teensy USB.
 * A BOND whose self test fails with `SELFTEST:check config` or `BATTEM:check config` on its
   display, or whose parts were changed: run `bond_config_0.scr`.
 * A BOND that is already programmed: update it with `bond_update_0.scr`.  The Arduino IDE must be

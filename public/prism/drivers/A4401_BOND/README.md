@@ -62,6 +62,12 @@ arguments.
         -v, --verbose         Increase verbosity
 
 
+   No USB-PD: with only the Teensy USB connected, BOND waits for USB-PD (VSYS), the Teensy LED
+   blinks quickly and the display is blank, as the display I2C pull-ups (R1/R2) are on V3V3D,
+   which VSYS makes.  After about 40 s (`VSYS_WAIT_TRIES`) setup fails with `setup_fail_code` 64
+   (supply) and does not retry: connect USB-PD and restart BOND (Teensy USB, or `reboot`).
+
+
 2) BOND Board Config (population options)
 
    BONDs can be built with different parts fitted.  Each BOND stores the parts it has as its
