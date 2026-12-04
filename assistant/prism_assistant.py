@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.4"
+SERVER_VERSION = "0.5.5"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -167,6 +167,12 @@ Rules to follow when helping:
   Without the battery emulator, never plan or write VBAT tests (vbat_set, vbat_read, ...), they
   return "battery emulator not fitted".  Ask the customer which parts their BONDs have, don't
   assume.  See docs/source/prism_bond.rst BOND Board Config.
+- BOND supplies on/off: set the voltage, then connect it to the DUT, and disconnect to turn it
+  off: VDUT is vdut_set() then vdut_con(True/False), VBAT is vbat_set() then
+  iox_vbat_con(True/False).  Never use vdut_en() or iox_vbat_en() in test code, they are low
+  level, the supplies are enabled at BOND power up.  iox_vbat_en(False) turns the battery
+  emulator off, then vbat_set() fails ("VBAT not enabled", or "set vbat beyond tolerance
+  limit" on BOND firmware before 0.2.4, which keeps it off until a BOND power cycle).
 - Older test code checks each driver response with an `if not response["success"]:` block
   that only logs, ends the item INTERNAL_ERROR and returns.  It still works.  When writing
   new code use self.expect(); when reviewing or changing older code, propose moving it to
@@ -264,6 +270,8 @@ Review my Prism test script {script} and its Python test code.
    can cause it (keep, with the reason in the docstring) or not (move to self.expect()).
    Check the item that first opens the DUT link records "the DUT answered" with a fail msg.
    Check shared locks are held with `with`, not acquire/release.
+   Check BOND supplies are turned on and off with vdut_con() and iox_vbat_con(); list each
+   vdut_en() or iox_vbat_en() call in the test code, to remove.
    Check each pass/fail check is a UNIT_BOOLEAN that is True when it passes (not str(value)
    with force_fail), every measurement is logged with self.log_bullet(), there are no
    placeholder measurements for tests that aren't done, and the docstrings and comments match

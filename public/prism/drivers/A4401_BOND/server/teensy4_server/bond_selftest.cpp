@@ -26,10 +26,12 @@
  * - DUT safe state, called on setup() and by the reset RPC (start and end of each test)
  * - VDUT and VBAT disconnected, self test load off, header DACs 0V, header GPOs idle
  * - VDUT and VBAT voltages are not changed, they are disconnected from the DUT
+ * - the battery emulator is enabled again if iox_vbat_en(False) turned it off
  */
 void bond_reset(void) {
   vdut_connect(false);
   iox_set(IOX_PORT_VBAT_CON, false);
+  battemu_reset();
   iox_set(IOX_PORT_SELFTEST, false);
   max_hdr_reset_outputs();
 }

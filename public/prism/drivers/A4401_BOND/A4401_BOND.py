@@ -549,6 +549,7 @@ class A4401_BOND:
     def reset(self):
         """ reset BOND to the DUT safe state (not a Teensy reset)
         - VDUT and VBAT disconnected, self test off, header DACs 0V, header GPOs idle
+        - the battery emulator is enabled again if iox_vbat_en(False) turned it off
         :return: {'success': True, 'method': 'reset', 'result': {}}
         """
         return self._call('reset')
@@ -693,6 +694,8 @@ class A4401_BOND:
     def vbat_set(self, mv: int):
         """ Set VBAT (Battery emulator), 1500-5000 mV in 50 mV steps
         - BOND has a 50ms internal settling time, and checks the measured voltage
+        - then use iox_vbat_con() to turn VBAT on/off at the DUT
+        - fails with 'VBAT not enabled' after iox_vbat_en(False), see iox_vbat_en()
 
         :return: {'success': True, 'method': 'vbat_set',
                   'result': {'mv': <int>, 'measured_mv': <int>}}
@@ -783,7 +786,11 @@ class A4401_BOND:
         return self._call('iox_selftest', state)
 
     def iox_vbat_en(self, state: bool):
-        """ Enable VBAT (battery emulator)
+        """ Battery emulator (LTM8052) Enable/Disable, low level
+        - Use iox_vbat_con() to turn VBAT on/off at the DUT.  The battery emulator is enabled
+          at BOND power up and by reset(), there is no need to call this.
+        - Disabled, the battery emulator has no output, vbat_set() fails with
+          'VBAT not enabled'.  Enable restores the last vbat_set() voltage.
 
         :return: {'success': True, 'method': 'iox_vbat_en',
                   'result': {'assert': False, 'level': False}}
@@ -791,7 +798,8 @@ class A4401_BOND:
         return self._call('iox_vbat_en', state)
 
     def iox_vbat_con(self, state: bool):
-        """ Connect VBAT to DUT
+        """ Connect VBAT to DUT (relay), this is how to turn VBAT on/off at the DUT
+        - set the voltage with vbat_set() first
         - there is no delay on BOND for voltages to settle
 
         :return: {'success': True, 'method': 'iox_vbat_con',
