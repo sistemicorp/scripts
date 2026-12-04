@@ -520,8 +520,15 @@ def test_cli_config_commands_skip_init(monkeypatch, argv, expected):
 
 
 class FakeRecord:
+    """Records measurements, a boolean False is a FAIL as in Prism"""
+
+    def __init__(self):
+        self.measurements = []
+
     def measurement(self, name, value, unit):
-        return True, "PASS", f"{name} {value}"
+        self.measurements.append((name, value, unit))
+        result = "FAIL" if unit == ResultAPI.UNIT_BOOLEAN and value is False else "PASS"
+        return result == "PASS", result, f"{name} {value}"
 
 
 class FakeConfigTeensy:
@@ -567,6 +574,7 @@ def run_prog040(answers, current=None):
     item.log_bullet = item.bullets.append
     item.expect = lambda response: response
     item.input_button = input_button
+    item.record = ctx.record
     item.PROG040_config()
     return item
 
@@ -577,7 +585,8 @@ def test_prog040_config_writes_answers_and_reboots():
     assert item.teensy.calls == [("bond_config_set", 50, 50, False), "reboot", "close"]
     assert item.prompts[0] == ["200 mOhm (current)", "50 mOhm"]
     assert item.prompts[2] == ["Fitted (current)", "Not fitted"]
-    assert item.ended == [["PASS", "PASS", "PASS"]]
+    assert item.ended == [["PASS", "PASS", "PASS"]]  # [Unhappy] "not fitted" was a FAIL
+    assert ("battemu", "not fitted", ResultAPI.UNIT_STRING) in item.record.measurements
 
 
 @pytest.mark.parametrize("answers", [[0, 0, 0, 1], [0, None], [None]])
