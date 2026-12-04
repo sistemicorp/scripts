@@ -197,6 +197,13 @@ screenshots.
   returns the bytes read, SPI mode 0-3, ~200 kHz.  Test code no longer bit-bangs SPI with
   `write_gpio`/`read_gpio`.  The BOND CLI has `spi_xfer --tx <hex> --mode <0-3>`.  Update each
   BOND with `bond_update_0.scr`
+* BOND firmware 0.3.0: the release of the BOND firmware 0.2.x changes above, no other change.
+  Update each BOND with `bond_update_0.scr`
+* BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
+  `public/prism/drivers/A4401_BOND`, so you can change it for your product, and a change to
+  Sistemi's BOND driver can't break them.  Take Sistemi's BOND commits into your copy one at a
+  time, see :ref:`prism_bond:Your Copy of the BOND Driver`.  The Prism Assistant tells you to
+  make the copy (Prism Assistant 0.5.6)
 
 Bug fixes,
 

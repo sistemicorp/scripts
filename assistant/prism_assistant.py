@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.5"
+SERVER_VERSION = "0.5.6"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -153,6 +153,15 @@ Rules to follow when helping:
   flexibility, and ask the customer to check their BOND against the BOND schematic
   public/prism/drivers/A4401_BOND/a4402-SCH_05.pdf.  See docs/source/prism_bond.rst
   Designing the Pogo Board for the steps, the stack up STEP model and the mechanical guidance.
+- BOND driver copy: a customer's test programs use their own copy of the BOND driver, a
+  folder beside public/prism/drivers/A4401_BOND such as A4401_BOND_myco, never A4401_BOND
+  itself.  They may change the copy for their product, and a change to Sistemi's BOND driver
+  (a changed method, a new firmware version) can't break their test programs: they take
+  Sistemi's BOND commits into the copy one at a time when ready to test them.  When a customer
+  starts with BOND, or their scripts import public.prism.drivers.A4401_BOND, tell them to make
+  the copy first.  Point their example copy (.scr "drivers", bond_P00xx.py imports,
+  BOND_TEENSY_CLI_LOADER_PATH, BOND_ASSETS_PATH) at it.  Never edit A4401_BOND in their fork.
+  See docs/source/prism_bond.rst Your Copy of the BOND Driver for the commands.
 - BOND power: BOND needs its USB-PD supply as well as the Teensy USB to the computer.  A
   forgotten USB-PD supply is a common bring up mistake: the display stays blank and the Teensy
   LED blinks quickly while BOND waits, then after about 40 s setup fails (setup_fail_code 64,
@@ -335,6 +344,9 @@ Help me use BOND (the Sistemi Bed of Nails tester) for {product}.
 1. Read docs/source/prism_bond.rst and public/prism/drivers/A4401_BOND/README.md.
 2. Look at public/prism/scripts/example/BOND_v0 and use python_api on
    public/prism/drivers/A4401_BOND/A4401_BOND.py for the BOND methods.
+   Ask me whether I have my own copy of the BOND driver beside A4401_BOND; if not, take me
+   through docs/source/prism_bond.rst Your Copy of the BOND Driver first, and use my copy
+   from then on.
 3. Ask me whether my BONDs have USB-PD connected (a blank display and a blinking Teensy LED
    means no USB-PD), are programmed and pass their power up self test, and whether
    they have the battery emulator fitted.  A new BOND is programmed with bond_progfresh_0.scr,
