@@ -203,7 +203,8 @@ VBAT current measurement on its 200 Ohm load, and its current limit is 10% (was 
 the calibration.  New RPCs <cite>bond_config_get</cite>, <cite>bond_config_set</cite>, <cite>reboot</cite>.  Update each BOND
 with <cite>bond_update_0.scr</cite>, see <a class="reference internal" href="prism_bond.html#bond-board-config"><span class="std std-ref">BOND Board Config</span></a>.  The BOND CLI’s <cite>status</cite>,
 <cite>version</cite>, <cite>uid</cite>, <cite>bist_voltage</cite> and config commands work on a BOND that failed its self test.  The Prism Assistant
-knows the board config, and its Use BOND prompt checks it first (Prism Assistant 0.5.4)</p></li>
+knows the board config and the “USB-PD not connected” symptoms (blank display, blinking Teensy
+LED), and its Use BOND prompt checks both first (Prism Assistant 0.5.4)</p></li>
 </ul>
 <p>Bug fixes,</p>
 <ul class="simple">
