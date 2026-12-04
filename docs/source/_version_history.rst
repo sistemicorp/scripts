@@ -181,9 +181,20 @@ screenshots.
   steps) and current (`ibus_ma`, 50 mA steps), and the contract with the supply.  BOND shows the
   USB-PD voltage and current on its display at power up.  Update each BOND with
   `bond_update_0.scr`
+* BOND VDUT up to 20 V (BOND firmware 0.2.3, BOND rev2 and rev3): `vdut_set` accepts
+  1000-20000 mV (was 1000-9000).  The VDUT supply (TPS55289) is a buck-boost from the USB-PD
+  supply (15 V on BOND rev2, 20 V on rev3), so VDUT can be at or above it.
+  `vdut_set` waits for VDUT to ramp to the new voltage (up to ~35 ms for a full 1-20 V step)
+  before it checks the measured voltage.  The self test still checks VDUT at 2-8 V.  Update each
+  BOND with `bond_update_0.scr`
 
 Bug fixes,
 
+* [BUGFIX] BOND firmware 0.2.3: after `vdut_en(False)` then `vdut_en(True)`, VDUT stayed at 5 V
+  and `vdut_set` did not change it until `vdut_reset`.  `vdut_en(True)` now re-initializes the
+  VDUT supply (TPS55289), VDUT is then 5 V until `vdut_set`.  `vdut_set` with VDUT disabled
+  returns `VDUT not enabled` (was `TPS55289 i2c write`).  Use `vdut_con` to turn VDUT on and
+  off at the DUT, the VDUT supply is enabled at BOND power up and stays enabled
 * [BUGFIX] BOND firmware 0.2.2: the CYPD3176 (USB-PD) registers read 0, except its ID.  The
   firmware sent one byte of the 16-bit register address, and wrote a stray byte after each read
 * [BUGFIX] BOND_v0 example: `P1100_ADC_check` and `P1300_ADC` passed whatever the measurement,

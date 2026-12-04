@@ -657,7 +657,7 @@ class A4401_BOND:
         return self._call('vdut_read')
 
     def vdut_set(self, mv: int):
-        """ Set VDUT Voltage in mV, 1000-9000
+        """ Set VDUT Voltage in mV, 1000-20000
         - BOND has a 10ms internal settling time, and checks the measured voltage
 
         :return: {'success': True, 'method': 'vdut_set',
@@ -676,7 +676,7 @@ class A4401_BOND:
 
     def vdut_reset(self):
         """ VDUT TPS55289 reset and re-init
-        - the VDUT voltage must be set again after this
+        - VDUT is the TPS55289 default (5V) after this, use vdut_set() to change it
 
         :return: {'success': True, 'method': 'vdut_reset', 'result': {}}
         """
@@ -700,7 +700,12 @@ class A4401_BOND:
         return self._call('vbat_set', mv)
 
     def vdut_en(self, state: bool):
-        """ VDUT SMPS Enable/Disable
+        """ VDUT SMPS (TPS55289) Enable/Disable, low level
+        - Use vdut_con() to turn VDUT on/off at the DUT.  The TPS55289 is enabled at BOND
+          power up and stays enabled, there is no need to call this.
+        - Disable resets the TPS55289 registers.  Enable (when disabled) re-initializes it,
+          VDUT is then the TPS55289 default (5V), use vdut_set() to change it.
+        - vdut_set() fails with 'VDUT not enabled' while it is disabled.
 
         :return: {'success': True, 'method': 'vdut_en',
                   'result': {'assert': False, 'level': False}}
@@ -708,7 +713,8 @@ class A4401_BOND:
         return self._call('vdut_en', state)
 
     def vdut_con(self, state: bool):
-        """ VDUT SMPS Connect to DUT
+        """ VDUT SMPS Connect to DUT (relay), this is how to turn VDUT on/off at the DUT
+        - set the voltage with vdut_set() first
         - there is no delay on BOND for voltages to settle
 
         :return: {'success': True, 'method': 'vdut_con',
