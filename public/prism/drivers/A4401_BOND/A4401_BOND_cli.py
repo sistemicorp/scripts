@@ -157,7 +157,7 @@ def parse_args():
                           dest="_mv",
                           action='store',
                           type=int,
-                          help='voltage, 1000-9000 mV',
+                          help='voltage, 1000-20000 mV',
                           required=True,
                           default=500)
 
@@ -191,14 +191,18 @@ def parse_args():
                               help='Assert LED BLUE',
                               default=False)
 
-    vdut_en = subp.add_parser('vdut_en', description="Enable/Disable VDUT SMPS (TPS55289)")
+    vdut_en = subp.add_parser(
+        'vdut_en', description="Enable/Disable VDUT SMPS (TPS55289), low level, use vdut_con to "
+                               "turn VDUT on/off at the DUT.  Enable re-initializes it to 5V")
     vdut_en.add_argument('--enable',
                          dest="_enable",
                          action='store_true',
                          help='Assert VDUTSMPS_EN',
                          default=False)
 
-    vdut_con = subp.add_parser('vdut_con', description="Connect/Disconnect VDUT to the DUT")
+    vdut_con = subp.add_parser(
+        'vdut_con', description="Connect/Disconnect VDUT to the DUT (relay), set the voltage "
+                                "with vdut_set first")
     vdut_con.add_argument('--enable',
                           dest="_enable",
                           action='store_true',
@@ -206,7 +210,7 @@ def parse_args():
                           default=False)
 
     subp.add_parser('vdut_get_fault', description="Get VDUT TPS55289 faults")
-    subp.add_parser('vdut_reset', description="Reset VDUT TPS55289")
+    subp.add_parser('vdut_reset', description="Reset VDUT TPS55289, VDUT is then 5V")
 
     vbus_en = subp.add_parser(
         'vbus_en', description="Enable/Disable VBUS, External USB-C (HDR3 port 9)")

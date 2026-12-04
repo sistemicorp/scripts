@@ -43,8 +43,11 @@
 
 #define VDUT_TOL_MV               25
 #define VDUT_SETTLE_MS            10
+// REG_VOUT_SR 0 is 1.25 mV/us, a full step (VDUT_MIN_MV to VDUT_MAX_MV) ramps in ~15 ms
+#define VDUT_SETTLE_MAX_MS        (VDUT_SETTLE_MS + (VDUT_MAX_MV - VDUT_MIN_MV) / 1250 + 10)
 
 static char buf[LINE_MAX_LENGTH];
+static bool _enabled = false;  // TPS55289 enabled and initialized by vdut_init()
 
 static int _i2c_write(const uint8_t *data, uint8_t len) {
   Wire.beginTransmission(I2C_ADDR);
@@ -78,7 +81,9 @@ static void _vdut_hw_reset(void) {
 }
 
 /* vdut_set_mv
- * - don't operate near the buck/boost switching point, ~15V for BOND, max is 9V so ok
+ * - TPS55289 is a buck-boost from VBUS (USB-PD), VDUT below VBUS is buck, near VBUS is
+ *   buck-boost, above VBUS is boost.  VBUS is 15V on BOND rev2, 20V on rev3
+ *   (rev3 measured: buck to 18V, buck-boost at 20V, 19.975V on 19.9V VBUS)
  * - From TPS55289 DS
  *     VOUT = VREF / INTERNAL_FEEDBACK, INTERNAL_FEEDBACK = 0.0564
  *     VREF_SETTING = ((VOUT * INTFB) - VREF_MIN) / VREF_STEP_SIZE = (VOUT * 0.0564 - 0.045) / 0.000564
@@ -103,9 +108,11 @@ void vdut_connect(bool assert) {
 
 /* vdut_init
  * - reset the TPS55289, confirm it answers, lowest slew rate, enable the output
+ * - VDUT is the TPS55289 default (5V) after this, vdut_set() to change it
  */
 int vdut_init(void) {
   uint8_t status = 0;
+  _enabled = false;
   _vdut_hw_reset();
 
   if (_read_reg(REG_STATUS, &status)) {
@@ -122,6 +129,7 @@ int vdut_init(void) {
     oled_print(OLED_LINE_DEBUG, "vdut init write", true);
     return -1;
   }
+  _enabled = true;
   return 0;
 }
 
@@ -130,10 +138,18 @@ String vdut_set(uint16_t mv) {
 
   if (mv > VDUT_MAX_MV) return rpc_error(doc, "invalid arg exceeds maximum");
   if (mv < VDUT_MIN_MV) return rpc_error(doc, "invalid arg below minimum");
+  if (!_enabled) return rpc_error(doc, "VDUT not enabled, vdut_en(True) or vdut_reset()");
   if (vdut_set_mv(mv)) return rpc_error(doc, "TPS55289 i2c write");
 
+  // the output ramps at the slew rate, wait until it is in tolerance, or the max settle time
+  uint32_t start = millis();
   delay(VDUT_SETTLE_MS);
   uint16_t measured_mv = ina226_read_mv(ina226_vdut);
+  while ((measured_mv > mv + VDUT_TOL_MV || measured_mv < mv - VDUT_TOL_MV) &&
+         millis() - start < VDUT_SETTLE_MAX_MS) {
+    delay(1);
+    measured_mv = ina226_read_mv(ina226_vdut);
+  }
   doc["result"]["mv"] = mv;
   doc["result"]["measured_mv"] = measured_mv;
 
@@ -170,11 +186,19 @@ String vdut_con(bool assert) {
 }
 
 /* vdut_en
- *  - set VDUTSMPS_EN pin, active (asserted) HIGH, enables TPS55289
+ *  - VDUTSMPS_EN pin, active (asserted) HIGH, enables TPS55289
+ *  - low level, the TPS55289 stays enabled from boot, use vdut_con() to turn VDUT on/off at the DUT
+ *  - disable resets the TPS55289 registers, so enable (when disabled) re-runs vdut_init(),
+ *    VDUT is then the TPS55289 default (5V), vdut_set() to change it
  */
 String vdut_en(bool assert) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
-  digitalWrite(VDUT_SMPS_EN_PIN, assert ? HIGH : LOW);
+  if (!assert) {
+    digitalWrite(VDUT_SMPS_EN_PIN, LOW);
+    _enabled = false;
+  } else if (!_enabled) {
+    if (vdut_init()) return rpc_error(doc, "vdut_init failed");
+  }
   doc["result"]["assert"] = assert;
   doc["result"]["level"] = assert;
   return rpc_response(doc);  // always the last line of RPC API
@@ -187,7 +211,10 @@ String vdut_get_fault(void) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
 
   uint8_t status = 0;
-  if (_read_reg(REG_STATUS, &status)) return rpc_error(doc, "TPS55289 i2c read");
+  if (_read_reg(REG_STATUS, &status)) {
+    if (!digitalRead(VDUT_SMPS_EN_PIN)) return rpc_error(doc, "VDUT not enabled, vdut_en(True) or vdut_reset()");
+    return rpc_error(doc, "TPS55289 i2c read");
+  }
 
   doc["result"]["short_protection"] = (status & REG_STATUS_SCP) != 0;
   doc["result"]["over_current_protection"] = (status & REG_STATUS_OCP) != 0;
@@ -201,6 +228,9 @@ String vdut_get_fault(void) {
   return rpc_response(doc);  // always the last line of RPC API
 }
 
+/* vdut_reset
+ *  - reset the TPS55289 and re-init, VDUT is then the TPS55289 default (5V)
+ */
 String vdut_reset(void) {
   JsonDocument &doc = rpc_begin(__func__);  // always first line of RPC API
   if (vdut_init()) return rpc_error(doc, "vdut_init failed");

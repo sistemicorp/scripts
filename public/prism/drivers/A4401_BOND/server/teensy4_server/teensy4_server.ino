@@ -348,7 +348,7 @@ void loop(void) {
     vdut_get_fault, "vdut_get_fault: Get faults reported by TPS55289",
     vdut_reset, "vdut_reset: reset TPS55289",
     vdut_con, "vdut_con: Connect VDUT to target",
-    vdut_en, "vdut_en: Enable VDUT TPS55289",
+    vdut_en, "vdut_en: Enable VDUT TPS55289 (low level, use vdut_con)",
     vbus_en, "vbus_en: Enable VBUS on the External USB-C (HDR3 port 9)",
     bond_ldo_set, "bond_ldo_set: Set Header 1 LDO voltage mV",
 

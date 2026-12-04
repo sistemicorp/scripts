@@ -204,7 +204,7 @@ In `public/prism/drivers/A4401_BOND`,
   argument range and an example return,
 
       def vdut_set(self, mv: int):
-          """ Set VDUT Voltage in mV, 1000-9000
+          """ Set VDUT Voltage in mV, 1000-20000
 
           :return: {'success': True, 'method': 'vdut_set',
                     'result': {'mv': 3000, 'measured_mv': 3001}}
