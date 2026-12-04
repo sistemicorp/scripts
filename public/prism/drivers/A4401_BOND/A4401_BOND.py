@@ -58,6 +58,7 @@ class A4401_BOND:
     GPIO_MODE_LIST = [GPIO_MODE_INPUT, GPIO_MODE_OUTPUT, GPIO_MODE_INPUT_PULLUP]
 
     JIG_CLOSE_GPIO = 6  # BUTTON1 GPIO number for Jig Closed detect, set to None if not using
+    SPI_XFER_MAX_BYTES = 64  # most bytes in one spi_xfer() call, firmware limit
     JIG_CLOSED_STATE = 1  # BUTTON1 reads 1 when the jig is closed
 
     GPIO_NUMBER_MIN = 0
@@ -620,6 +621,25 @@ class A4401_BOND:
         :return: {'success': True, 'method': 'write_gpio', 'result': {'state': True|False}}
         """
         return self._call('write_gpio', pin_number, state)
+
+    def spi_xfer(self, tx: bytes, mode: int = 0, lsb_first: bool = False):
+        """ SPI transfer on chip select 2 (SPI_CS2_HDR4), to a part on the mezzanine board,
+        J14-9 MOSI, J14-11 SCLK, J14-13 MISO, J14-15 CS2, 3.3V logic, ~200 kHz SCLK.
+        CS2 is low for the whole transfer.  MOSI/SCLK/MISO are shared with BOND's MAX11311s,
+        so the part must release MISO while CS2 is high.
+
+        :param tx: bytes to send, 1-64, for example bytes([0x21, 0x00])
+        :param mode: SPI mode 0-3, (CPOL, CPHA), for example the AD9833 is mode 2
+        :param lsb_first: False sends each byte MSB first
+        :return: {'success': True, 'method': 'spi_xfer', 'result': {'rx': '<hex>'}}
+                 rx is the bytes read on MISO as hex, bytes.fromhex(rx) gives the bytes
+        """
+        tx = bytes(tx)
+        if not 1 <= len(tx) <= self.SPI_XFER_MAX_BYTES:
+            return self._error('spi_xfer', f"tx must be 1-{self.SPI_XFER_MAX_BYTES} bytes")
+        if mode not in (0, 1, 2, 3):
+            return self._error('spi_xfer', "mode must be 0-3")
+        return self._call('spi_xfer', tx.hex().encode(), mode, lsb_first)
 
     def bist_voltage(self, name):
         """ Read BIST voltage
