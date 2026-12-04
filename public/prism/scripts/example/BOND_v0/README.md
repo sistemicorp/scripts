@@ -3,6 +3,11 @@
 BOND (Bed of Nails Design) is Sistemi's open source Board Level Tester (BLT), built around a
 Teensy 4.1.  This folder is the example Prism test program for BOND.  Copy it to start your own product.
 
+Copy the BOND driver too, to a folder beside `public/prism/drivers/A4401_BOND`, and point your
+copy of this folder at it, so you can change it for your product and take Sistemi's BOND
+changes when you are ready.  See Your Copy of the BOND Driver on the BOND page of the Prism
+docs (`docs/source/prism_bond.rst`).
+
 ## Repositories
 
 * [sistemicorp/a44-BOND](https://github.com/sistemicorp/a44-BOND): the BOND hardware, an Altium
