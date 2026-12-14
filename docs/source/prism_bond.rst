@@ -177,6 +177,9 @@ Schematic
   (ADC, DAC, GPO or GPI, set in the `Header Definition File`_).
 * Circuits that BOND controls, such as switched loads, dividers or relays, go on the Pogo board
   too, see :ref:`_coverage:Pogo Board Circuits`.
+* The ADC input impedance is about 100k.  A DUT node measured by an ADC needs a source impedance
+  of less than 10k, otherwise add a voltage buffer on the Pogo board, see
+  :ref:`_coverage:ADC Source Impedance`.
 
 BOND has some flexibility: some header pins depend on how the BOND is populated, for example
 header 3 pin 2 to the BNC connector, or the divider on header 1 pin 8.  Check your BOND against
