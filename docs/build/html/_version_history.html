@@ -233,6 +233,10 @@ Update each BOND with <cite>bond_update_0.scr</cite></p></li>
 Sistemi’s BOND driver can’t break them.  Take Sistemi’s BOND commits into your copy one at a
 time, see <a class="reference internal" href="prism_bond.html#your-copy-of-the-bond-driver"><span class="std std-ref">Your Copy of the BOND Driver</span></a>.  The Prism Assistant tells you to
 make the copy (Prism Assistant 0.5.6)</p></li>
+<li><p>BOND header ADCs have an input impedance of about 100k: a DUT node they measure needs a source
+impedance of less than 10k, otherwise a voltage buffer on the Pogo board, see
+<a class="reference internal" href="_coverage.html#adc-source-impedance"><span class="std std-ref">ADC Source Impedance</span></a>.  The Prism Assistant checks this when it plans test
+coverage and Pogo boards (Prism Assistant 0.5.7)</p></li>
 </ul>
 <p>Bug fixes,</p>
 <ul class="simple">

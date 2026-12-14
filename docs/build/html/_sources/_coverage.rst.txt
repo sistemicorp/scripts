@@ -91,8 +91,9 @@ BOND Resources
 These are what a test can use, list them before you start the analysis.
 
 * About 30 general purpose header pins, each a MAX11311 port set as an ADC input, a DAC output, a
-  GPO or a GPI (0-10V), see `Pin Budget`_.  Check the MAX11311 datasheet for the ADC input
-  impedance and DAC output current, they matter for high impedance nets and loads.
+  GPO or a GPI (0-10V), see `Pin Budget`_.  The ADC input impedance is only about 100k, so a
+  high impedance net needs a buffer, see `ADC Source Impedance`_.  Check the MAX11311 datasheet
+  for the DAC output current when it drives a load.
 * DUT supply (VDUT), 1-12V, with current measurement.
 * Battery emulator (VBAT), 1.5-5V, sources and sinks current, with current measurement.
 * An adjustable LDO, 600-3900 mV, on header 1 pin 1.
@@ -170,6 +171,50 @@ While the board is being designed, ask for test points in the areas near the hea
 can.
 
 
+ADC Source Impedance
+====================
+
+A header pin set as an ADC loads the DUT node it measures: the MAX11311 input is about 100k to
+GND (70k to 130k on the 0-10V range that BOND uses).  The node's source impedance and the ADC
+input make a divider, so the ADC reads low by Rs / (Rs + 100k),
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 30 40
+
+   * - Source impedance (Rs)
+     - Reads low by, typical
+     - Over the 70k to 130k range
+   * - 100
+     - 0.1%
+     - 0.1% to 0.1%
+   * - 1k
+     - 1.0%
+     - 0.8% to 1.4%
+   * - 10k
+     - 9.1%
+     - 7.1% to 12.5%
+   * - 100k
+     - 50%
+     - 43% to 59%
+
+* Work out the source impedance of each node an ADC measures.  For a resistor divider it is the
+  two resistors in parallel, for example 100k over 100k is 50k.  A regulator or op amp output is
+  low impedance.
+* The source impedance must be less than 10k.  If it is not, add a voltage buffer on the Pogo
+  board, between the spring pin and the ADC header pin.
+* Less than 10k is not always low enough: compare the error in the table with the test's limits,
+  and buffer the node when it uses too much of them.  Do not correct for it in the test code or
+  by moving the limits, the ADC input impedance is different on every BOND.
+* For the buffer use a unity gain op amp with a low input bias current, an input and output range
+  that covers the node's voltage, and its own supply on the Pogo board.  Place it near the spring
+  pin.
+* The load can also change how the DUT works, for example on a feedback divider, a reset RC or a
+  high value pull-up.  The buffer prevents this too.
+* The ADC is in parallel with the part being measured in the resistance, known load and RC
+  `Techniques`_, so the same rule applies to them.
+
+
 Pogo Board Circuits
 ===================
 
@@ -183,8 +228,10 @@ BOND control it through the header pins.  For example,
 * relays or analog switches, to connect an instrument to a test point only when needed, or to
   share one header pin between test points
 * dividers, for nets above the 0-10V ADC range, for example a 15V input through a 3:1 divider.
-  Use resistors low enough that the ADC input impedance does not change the ratio, and keep the
-  ratio with the pin in the Pin Map.
+  Use resistors low enough that the ADC input impedance does not change the ratio, see
+  `ADC Source Impedance`_, and keep the ratio with the pin in the Pin Map.
+* a voltage buffer, for a net with a source impedance of 10k or more that an ADC measures, see
+  `ADC Source Impedance`_
 * a level shift for a negative rail, a resistor from the test point to a positive supply and
   another to the negative rail, so the ADC reads a positive voltage.  The reading depends on the
   positive supply too, so measure it as well, or set the limits for its tolerance.
