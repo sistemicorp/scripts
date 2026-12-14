@@ -100,6 +100,15 @@ def test_pogo_board_template_in_instructions_and_prompts():
         assert "Designing the Pogo Board" in run(go).messages[0].content.text
 
 
+def test_adc_source_impedance_in_instructions_and_prompts():
+    assert "must be less than 10k" in prism_assistant.INSTRUCTIONS
+    assert "ADC Source Impedance" in prism_assistant.INSTRUCTIONS
+    for name in ("use_bond", "analyze_coverage"):
+        async def go(c, name=name):
+            return await c.get_prompt(name, {})
+        assert "voltage buffer" in run(go).messages[0].content.text
+
+
 def test_script_prompts_read_script_design():
     async def go(c):
         return (await c.get_prompt("write_test_script", {"product": "P1", "stage": "T01"}),

@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.6"
+SERVER_VERSION = "0.5.7"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -145,6 +145,13 @@ Rules to follow when helping:
   outside the limits; when it doesn't, mark it partly or not covered and say why.
   Never plan more test points than BOND has header pins for, and assign each to the nearest
   header.  Functions BOND doesn't have go on the Pogo board, controlled through header pins.
+- ADC source impedance: a BOND header ADC (MAX11311) has an input impedance of only about 100k
+  (70k to 130k), which loads the DUT node it measures, so it reads low by Rs / (Rs + 100k),
+  about 9% at 10k and 1% at 1k.  Work out the source impedance of every DUT node an ADC
+  measures (for a divider, its resistors in parallel).  It must be less than 10k, otherwise put
+  a voltage buffer on the Pogo board between the test point and the header pin.  Below 10k,
+  check the error against the test's limits, a tight limit needs a buffer too.  Never correct
+  for it in the test code or the limits.  See docs/source/_coverage.rst ADC Source Impedance.
 - Pogo board design: start from Sistemi's template https://github.com/sistemicorp/a5800-BONDPogo
   (Altium), which is not in this repo.  The customer clones it, renames it, and pushes it to a
   new private repo (a fork of it can't be private).  Never move the template's BOND headers,
@@ -354,7 +361,10 @@ Help me use BOND (the Sistemi Bed of Nails tester) for {product}.
    "check config" on its display needs bond_config_0.scr.  Tell me how to run them with
    `python prism_dev.py --script <path>`.
 4. Ask me (numbered) which DUT signals connect to which BOND headers and pins, and what each
-   signal needs (ADC, DAC, GPO, GPI, DUT supply, battery emulator if fitted).
+   signal needs (ADC, DAC, GPO, GPI, DUT supply, battery emulator if fitted).  For each ADC
+   signal work out the source impedance of the DUT node, from the schematic or by asking me: 10k
+   or more needs a voltage buffer on the Pogo board, see docs/source/_coverage.rst ADC Source
+   Impedance.
 5. If the Pogo board is not designed yet, take me through docs/source/prism_bond.rst
    Designing the Pogo Board: the a5800-BONDPogo template, the schematic, the layout, the stack
    up STEP model and the mechanical checks.
@@ -457,6 +467,8 @@ production test can detect on each part, and how to improve it.
    schematic, and initial limits.  Fill in the Tests column of each part.
    For a function BOND doesn't have, propose a Pogo board circuit that BOND controls through
    the header pins.
+   Give the source impedance of each node an ADC measures, and propose a voltage buffer on the
+   Pogo board when it is 10k or more, see ADC Source Impedance.
 5. List the Gaps: the parts not fully covered, why, and a mitigation.
 6. List the test points to add, ranked by the faults each would detect.  If the layout is
    fixed, say which of them would justify a board respin.
