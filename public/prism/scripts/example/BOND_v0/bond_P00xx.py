@@ -664,7 +664,8 @@ class bond_P00xx(TestItem):
         measurement_results.append(_result)
 
         _ima_expected = float(round(ctx.item.voltage_mv / SELFTEST_LOAD_OHMS, 1))
-        _ma_measured = round(response['result']['ima'], 2)
+        # float(): JSON sends a whole number like 0.0 as 0, an int that the float limits reject
+        _ma_measured = float(round(response['result']['ima'], 2))
         success, _result, _bullet = ctx.record.measurement(f"{ctx.item.voltage_mv}_mA",
                                                            _ma_measured,
                                                            unit=ResultAPI.UNIT_MILLIAMPS,
@@ -725,7 +726,8 @@ class bond_P00xx(TestItem):
         measurement_results.append(_result)
 
         _ima_expected = float(round(ctx.item.voltage_mv / SELFTEST_LOAD_OHMS, 1))
-        _ma_measured = round(response['result']['ima'], 2)
+        # float(): JSON sends a whole number like 0.0 as 0, an int that the float limits reject
+        _ma_measured = float(round(response['result']['ima'], 2))
         success, _result, _bullet = ctx.record.measurement(f"{ctx.item.voltage_mv}_mA",
                                                            _ma_measured,
                                                            unit=ResultAPI.UNIT_MILLIAMPS,
@@ -784,11 +786,9 @@ class bond_P00xx(TestItem):
         """
         ctx = self.item_start()  # always first line of test
 
-        # self test load off, in case P1120/P1140 stopped part way
-        self.expect(self.teensy.iox_selftest(False))
-
-        # disconnect all power to the DUT
-        self.expect(self.teensy.iox_vbat_con(False))
-        self.expect(self.teensy.vdut_con(False))
+        # back to the DUT safe state, also after an item stopped part way: VDUT and VBAT
+        # disconnected, self test load off, header DACs 0V and header GPOs idle
+        if self.teensy is not None:
+            self.expect(self.teensy.reset())
 
         self.item_end()  # always last line of test

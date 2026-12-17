@@ -258,6 +258,10 @@ Bug fixes,
 * [BUGFIX] `brother_ql`: a print the printer did not do (no media, cover open, no
   confirmation) passed.  `brother_ql_print.py` now exits with 2 when the printer reports an
   error and 3 when it does not confirm the print
+* [BUGFIX] Examples: the `teensy4_v0` update could pick a port that is not the Teensy, it now
+  finds the Teensy by its USB device path.  The `BOND_v0` self test recorded a whole number mA
+  reading as `INTERNAL_ERROR`, and its teardown now resets BOND to the DUT safe state.  The
+  `prod_v0` BLE item timeout was shorter than its 20 s poll
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start

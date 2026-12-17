@@ -1,0 +1,128 @@
+"""Tests for the example scripts in public/prism/scripts/example (BOND_v0, teensy4_v0, prod_v0).
+
+Run from the scripts repo root: python -m pytest tests
+No hardware is used, the BOND/Teensy driver objects and udev are replaced with fakes.
+"""
+import logging
+import types
+
+import jstyleson
+import pytest
+
+from public.prism.api import ResultAPI
+from public.prism.ResultBaseKeysV1 import ResultBaseKeysV1
+from public.prism.scripts.example.BOND_v0 import bond_P00xx as bond_example
+from public.prism.scripts.example.teensy4_v0 import teensy4_P00xx as teensy4_example
+
+
+def make_record():
+    r = ResultBaseKeysV1(0, script_filename="test.scr")
+    r._item = {"name": "bond_P00xx.BOND000", "measurements": [], "fail_msg": {}}
+    return r
+
+
+def make_item(cls, teensy=None, **item_args):
+    """Test item without Prism: item_start() returns a ctx with a real result record"""
+    item = cls.__new__(cls)
+    item.logger = logging.getLogger("test.example")
+    item.teensy = teensy
+    item.bullets, item.ended = [], []
+    ctx = types.SimpleNamespace(item=types.SimpleNamespace(**item_args), record=make_record())
+    item.item_start = lambda: ctx
+    item.item_end = lambda result=None: item.ended.append(result)
+    item.log_bullet = item.bullets.append
+    item.expect = lambda response: response
+    item.sleep = lambda seconds: True
+    return item
+
+
+# ---- teensy4_v0: find the Teensy again after the update ---------------------------------------
+
+def test_teensy4_update_finds_port_on_same_usb_device(monkeypatch):
+    """[Unhappy] the old matcher compared paths char by char: a neighbour port could win, and
+    a tty device path shorter than the cached one (ttyACM10 -> ttyACM9) raised IndexError"""
+    before = "/devices/pci0/usb1/1-2/1-2.4/1-2.4:1.0/tty/ttyACM10"
+    after = [("/dev/ttyACM3", "/devices/pci0/usb1/1-2/1-2.3/1-2.3:1.0/tty/ttyACM3"),
+             ("/dev/ttyACM9", "/devices/pci0/usb1/1-2/1-2.4/1-2.4:1.0/tty/ttyACM9"),
+             ("/dev/ttyACM4", "/devices/x")]
+    monkeypatch.setattr(teensy4_example, "teensy_ports", lambda: after)
+    cls = teensy4_example.teensy4_P00xx
+    item = cls.__new__(cls)  # no cached path: the ref_path argument must be used
+    item.logger = logging.getLogger("test.teensy4")
+    assert item._find_matching_ttyACM_from_usb_path(before) == "/dev/ttyACM9"
+
+
+def test_teensy4_update_no_match_is_none(monkeypatch):
+    """[Unhappy] only other ports on the same hub: no port, not the longest common prefix"""
+    before = "/devices/pci0/usb1/1-2/1-2.4/1-2.4:1.0/tty/ttyACM0"
+    after = [("/dev/ttyACM1", "/devices/pci0/usb1/1-2/1-2.1/1-2.1:1.0/tty/ttyACM1"),
+             ("/dev/ttyACM2", "/devices/pci0/usb1/1-2/1-2.4/1-2.4.1/1-2.4.1:1.0/tty/ttyACM2")]
+    monkeypatch.setattr(teensy4_example, "teensy_ports", lambda: after)
+    cls = teensy4_example.teensy4_P00xx
+    item = cls.__new__(cls)
+    item.logger = logging.getLogger("test.teensy4")
+    assert item._find_matching_ttyACM_from_usb_path(before) is None
+    monkeypatch.setattr(teensy4_example, "teensy_ports", lambda: [])
+    assert item._find_matching_ttyACM_from_usb_path(before) is None
+
+
+# ---- BOND_v0 self test: VBAT/VDUT with the self test load -------------------------------------
+
+class FakeSelftestBond:
+    """BOND driver stand-in, the read returns the JSON numbers given"""
+
+    def __init__(self, v, ima):
+        self.read = {"v": v, "ima": ima}
+        self.calls = []
+
+    def __getattr__(self, method):
+        def call(*args):
+            self.calls.append((method,) + args)
+            result = dict(self.read) if method in ("vbat_read", "vdut_read") else {}
+            return {"success": True, "method": method, "result": result}
+        return call
+
+
+@pytest.mark.parametrize("method", ["BOND050_vbat_check", "BOND060_vdut_check"])
+@pytest.mark.parametrize("v, ima, expected", [
+    (3.0, 15, ResultAPI.RECORD_RESULT_PASS),  # [Edge] whole number in range
+    (3.0, 15.2, ResultAPI.RECORD_RESULT_PASS),
+    (3.0, 0, ResultAPI.RECORD_RESULT_FAIL),   # [Unhappy] was INTERNAL_ERROR
+    (3, 15, ResultAPI.RECORD_RESULT_PASS),    # [Edge] whole number volts
+])
+def test_bond_selftest_whole_number_reading(method, v, ima, expected):
+    """[Unhappy] JSON sends a whole-number reading as an int, which the float limits rejected
+    as INTERNAL_ERROR, a 0 mA reading (no load current) must be a FAIL"""
+    teensy = FakeSelftestBond(v, ima)
+    item = make_item(bond_example.bond_P00xx, teensy, voltage_mv=3000)
+    getattr(item, method)()
+    assert item.ended == [[ResultAPI.RECORD_RESULT_PASS, expected]]
+
+
+# ---- BOND_v0 teardown ------------------------------------------------------------------------
+
+def test_bond_teardown_resets_bond():
+    """[Happy] the teardown returns BOND to the DUT safe state with reset(), which also
+    sets the header DACs and GPOs idle, not only the power switches"""
+    teensy = FakeSelftestBond(0.0, 0.0)
+    item = make_item(bond_example.bond_P00xx, teensy)
+    item.BOND990_TEARDOWN()
+    assert teensy.calls == [("reset",)]
+    assert item.ended == [None]
+
+
+def test_bond_teardown_without_bond():
+    """[Unhappy] BOND000_SETUP did not find a BOND: the teardown still ends the item"""
+    item = make_item(bond_example.bond_P00xx, None)
+    item.BOND990_TEARDOWN()
+    assert item.ended == [None]
+
+
+# ---- prod_v0 BLE example ---------------------------------------------------------------------
+
+def test_prod_ble_item_timeout_covers_the_poll():
+    """[Unhappy] TST010_ble polls for up to 20 s, the default item timeout is shorter"""
+    with open("public/prism/scripts/example/prod_v0/prod_ble.scr") as f:
+        script = jstyleson.load(f)
+    items = {i["id"]: i for t in script["tests"] for i in t["items"]}
+    assert items["TST010_ble"].get("timeout", ResultAPI.TESTITEM_TIMEOUT) > 20
