@@ -27,6 +27,11 @@ class ResultBaseClass(object):
     MAX_KEYS = 5  # !! must match fields in DB backend - can't change arbitrarily
     # !! only increase in future versions
 
+    # item results that do not fail the record, any other result does
+    RESULTS_NOT_FAILED = [ResultAPI.RECORD_RESULT_PASS,
+                          ResultAPI.RECORD_RESULT_SKIP,
+                          ResultAPI.RECORD_RESULT_DISABLED]
+
     def __init__(self, chan_num, operator="UNKNOWN", script_filename=None):
         self.logger = logging.getLogger("{}.{}".format(__class__.__name__, chan_num))
 
@@ -77,8 +82,12 @@ class ResultBaseClass(object):
         return self._record["meta"]["result"]
 
     def record_meta_get_duration(self):
-        end = datetime.datetime.strptime(self._record["meta"]["end"], "%Y-%m-%dT%H:%M:%S.%f")
-        start = datetime.datetime.strptime(self._record["meta"]["start"], "%Y-%m-%dT%H:%M:%S.%f")
+        """ :return: seconds from meta start to end, None if the record has not ended """
+        if not self._record["meta"].get("start") or not self._record["meta"].get("end"):
+            return None
+        # isoformat() leaves out the fraction when the microseconds are 0
+        end = datetime.datetime.fromisoformat(self._record["meta"]["end"])
+        start = datetime.datetime.fromisoformat(self._record["meta"]["start"])
         return (end - start).total_seconds()
 
     def record_test_set_result(self, _result):
@@ -88,13 +97,14 @@ class ResultBaseClass(object):
         """
         self._item["result"] = _result
 
-        if self.record_meta_get_result() == ResultAPI.RECORD_RESULT_UNKNOWN:
+        # the meta result keeps the first failing state (FAIL, TIMEOUT, INTERNAL_ERROR, ...),
+        # a later item can't clear it, and a SKIP or DISABLED item does not replace a PASS
+        _meta = self.record_meta_get_result()
+        if _meta in [ResultAPI.RECORD_RESULT_UNKNOWN,
+                     ResultAPI.RECORD_RESULT_SKIP,
+                     ResultAPI.RECORD_RESULT_DISABLED]:
             self.record_meta_set_result(_result)
-        elif self.record_meta_get_result() == ResultAPI.RECORD_RESULT_PASS:
-            self.record_meta_set_result(_result)
-        elif self.record_meta_get_result() == ResultAPI.RECORD_RESULT_FAIL:
-            pass
-        else:
+        elif _meta == ResultAPI.RECORD_RESULT_PASS and _result not in self.RESULTS_NOT_FAILED:
             self.record_meta_set_result(_result)
 
     def record_test_get_result(self):
@@ -135,13 +145,11 @@ class ResultBaseClass(object):
     def record_record_meta_fini(self, state=None):
         if state is None:
             _state = ResultAPI.RECORD_RESULT_PASS
+            if not self._record["items"]:
+                self.logger.error("no test items were recorded")
+                _state = ResultAPI.RECORD_RESULT_FAIL
             for test in self._record["items"]:
-                # TODO: it might be easier to say if NOT in [PASS, SKIP]
-                if test["result"] in [ResultAPI.RECORD_RESULT_FAIL,
-                                      ResultAPI.RECORD_RESULT_TIMEOUT,
-                                      ResultAPI.RECORD_RESULT_UNKNOWN,
-                                      ResultAPI.RECORD_RESULT_INTERNAL_ERROR,
-                                      ResultAPI.RECORD_RESULT_INCOMPLETE]:
+                if test["result"] not in self.RESULTS_NOT_FAILED:
                     _state = ResultAPI.RECORD_RESULT_FAIL
         else:
             _state = state
@@ -169,9 +177,9 @@ class ResultBaseClass(object):
         self._record["html_summary"] = summary
 
     def record_publish(self, type="result"):
-        ruid = str(uuid.uuid4())
+        # the RUID made with the record, a test item may have used it, e.g. on a label
+        ruid = self._record["meta"]["ruid"]
         _file = type + "_" + ruid + ".json"
-        self._record["meta"]["ruid"] = ruid
 
         # NOTE: this new 'd' becomes the record saved in the result json file!
         d = {"result": self._record,

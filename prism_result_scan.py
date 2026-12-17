@@ -50,6 +50,9 @@ Usage examples:
 
 
 def scan_result_file(f):
+    """ List the measurement keys of a result file, and report duplicates
+    :return: 0 on success, 1 on a read error or duplicate keys
+    """
     success, result = read_json_file_to_dict(f)
     if not success:
         print(f"ERROR: Failed to read result file: {f}")
@@ -84,9 +87,12 @@ def scan_result_file(f):
         else:
             print(f"{key}")
 
-    if not duplicates:
-        print()
-        print("Success!! There are no duplicate keys")
+    if duplicates:
+        return 1
+
+    print()
+    print("Success!! There are no duplicate keys")
+    return 0
 
 
 def main():
@@ -96,7 +102,7 @@ def main():
     :return: 0 on success, non-zero on error
     """
     args = parse_args()
-    scan_result_file(args.result)
+    return scan_result_file(args.result)
 
 
 if __name__ == "__main__":

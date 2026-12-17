@@ -39,3 +39,29 @@ def test_get_drivers_none_is_shared_only():
 def test_get_drivers_unknown_type():
     # [Unhappy] no driver of that type installed
     assert make_state().get_drivers(0, type="NOPE") == []
+
+
+def test_add_drivers_slot_zero_sorts_by_slot():
+    # [Edge] slot 0 is a slot: drivers are sorted by slot, not by id
+    ss = SharedState()
+    # the first driver has slot 0, the id order is the reverse of the slot order
+    ss.add_drivers(CHAN_TYPE, [{"id": "b", "slot": 0}, {"id": "a", "slot": 1}])
+    assert [d["obj"]["id"] for d in ss.get_drivers(0)] == ["b"]
+    assert [d["obj"]["id"] for d in ss.get_drivers(1)] == ["a"]
+
+
+def test_add_drivers_some_without_slot_sorts_by_id():
+    # [Unhappy] a slot on only some drivers falls back to the id order, the first driver
+    # has a slot so it is not enough to look at the first one
+    ss = SharedState()
+    assert ss.add_drivers(CHAN_TYPE, [{"id": "b", "slot": 1}, {"id": "a"}])
+    assert [d["obj"]["id"] for d in ss.get_drivers(0)] == ["a"]
+    assert [d["obj"]["id"] for d in ss.get_drivers(1)] == ["b"]
+
+
+def test_context_get_unknown_channel():
+    # [Unhappy] a channel without a context is None, not a KeyError
+    ss = make_state()
+    assert ss.context_get(3) is None
+    ss.context_store(3, {"x": 1})
+    assert ss.context_get(3) == {"x": 1}

@@ -261,7 +261,7 @@ class tst00xx(TestItem):
 
     def TST050_key_add(self):
         """ How use of keys: keys are things like serial numbers.
-        - every call to self.add_key(k,v) adds the "k:v" to the next available
+        - every call to ctx.record.add_key(k,v) adds the "k:v" to the next available
           key# in the record, you can force the slot though.  It depends how you will
           manage the keys in the final database; either by convention force every slot
           to represent a specific thing (preferred), or search all keys for the 'k' you want.

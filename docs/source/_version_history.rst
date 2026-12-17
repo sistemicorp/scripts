@@ -222,6 +222,12 @@ screenshots.
   (`setup_fail_code` 4096).  New RPC / driver method `bond_config_jig_set` (also in the BOND
   CLI), and the board config has a new `jig_check` field, see
   :ref:`prism_bond:BOND Board Config`
+* `prism_dev.py` exits with 1 when the result is not PASS (or `--result-scan` finds duplicate
+  keys), so it can be used in CI, and `prism_result_scan.py` exits with 1 on duplicate keys.
+  The module teardown, the result file, and each driver's `jig_reset` and `close` now also run
+  when test code raises or the run is stopped with Ctrl-C
+* `ctx.record.measurement()`: an int value with a float `min`/`max` is checked as a float,
+  instead of failing with `INTERNAL_ERROR`
 * `ble_listener`: `is_uid_present()` takes `since=` and `address=`, as a UUID is usually the
   same for every unit and the listener is shared by all channels, so another unit nearby could
   match.  The `prod_v0` BLE example uses `since=` (`ble_listener` 0.3.0)
@@ -236,6 +242,15 @@ Bug fixes,
   a later RPC.  A repeated header or pin number in a BOND header definition file now fails the
   install, the earlier entry was dropped.  The BOND and Teensy4 CLIs exit with an error when no
   command is given
+* [BUGFIX] `prism_dev.py`: with `fail_fast`, a SKIP item ended the run as PASS, and an
+  `INTERNAL_ERROR` or `TIMEOUT` item did not stop later modules.  The enabled items that did not
+  run are now recorded as INC, and an item that returns without `item_end()`, or calls
+  `item_end([])`, as `INTERNAL_ERROR`.  The result keeps `INTERNAL_ERROR`, `TIMEOUT` and INC,
+  a record with no items fails, the RUID is no longer changed when the result is written, and
+  `self.add_key()` in an item works
+* [BUGFIX] `prism_subs.py` replaced parts of longer names, did not escape the values, and
+  accepted a `num` value that is not a number.  The `pre-commit` hook failed with no message
+  when there is no release tag
 * [BUGFIX] Channel order by USB path sorted port 10 before port 2, see Migration Guide
 * [BUGFIX] `stlinkv3mods` dropped the leading zeros of the probe serial number, and passed it
   where STM32CubeProgrammer does not use it to select the probe.  It is now in the connect
@@ -319,6 +334,8 @@ Migration Guide
   `scanners`) compare port numbers as numbers.  A station with a device on USB port 10 or
   higher, or on bus `usb10` or higher, can get new channel numbers, check the jig labels.
   Devices on different host controllers keep their order.
+* `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
+  keys, a CI job that ran them now fails on a failing test.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise
   all station requests are refused.  See :ref:`settings.json <deploy-settings-file>`.
 * `manifest_pw` is no longer used and can be removed from `settings.json`.
