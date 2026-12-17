@@ -5,6 +5,7 @@ Sistemi Corporation, copyright, all rights reserved, 2023
 Martin Guthrie
 
 """
+import datetime
 import logging
 from core.test_item import TestItem
 from public.prism.api import ResultAPI
@@ -63,10 +64,13 @@ class tstBLExx(TestItem):
     def TST010_ble(self):
         """ Measurement example, simplest example
 
-        {"id": "TST010_ble",            "enable": true, "min": -90, "max": 0},
+        {"id": "TST010_ble",            "enable": true, "min": -90, "max": 0, "timeout": 30},
 
         """
         ctx = self.item_start()   # always first line of test
+        # only advertisements received during this item count, an older one may be from
+        # a unit tested before (the listener is shared by all channels, see is_uid_present())
+        started = datetime.datetime.now()
 
         uid_to_find = "abbaff00-e56a-484c-b832-8b17cf6cbfe8"
 
@@ -75,7 +79,7 @@ class tstBLExx(TestItem):
             polling -= 1  # limit polling
             self.logger.debug(f"polling for {uid_to_find}, attempts left {polling}...")
 
-            success, ad = self.hw_ble.is_uid_present(uid_to_find)
+            success, ad = self.hw_ble.is_uid_present(uid_to_find, since=started)
             if not success:
                 self.logger.error("ble driver error")
                 self.log_bullet("INTERNAL ERROR")

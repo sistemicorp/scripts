@@ -38,6 +38,10 @@ DRIVER_TYPE = "Brother_QL"
 BROTHER_QL_MODELS = ["QL-700"]
 RENAMED_ARGS = {"only_one": "shared"}
 
+# Exit codes of brother_ql/brother_ql_print.py when the label was not printed
+PRINT_EXIT_ERROR = 2            # the printer reported an error, like no media or cover open
+PRINT_EXIT_NOT_CONFIRMED = 3    # "Printing completed" was not received from the printer
+
 # Information:
 # USB devices are found with pyudev, see https://pyudev.readthedocs.io
 # - device.properties are the udev properties, USB Property Keys:
@@ -259,7 +263,10 @@ class BrotherQL(object):
         self._log_filtered_stderr("print stderr", p_err)
 
         if printing.returncode:
-            self.logger.error("printing.returncode: {}".format(printing.returncode))
+            reason = {PRINT_EXIT_ERROR: ", the printer reported an error",
+                      PRINT_EXIT_NOT_CONFIRMED: ", the printer did not confirm the print"}
+            self.logger.error("printing.returncode: {}{}".format(
+                printing.returncode, reason.get(printing.returncode, "")))
             return False
 
         self.logger.info("printed successfully")

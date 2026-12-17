@@ -11,6 +11,7 @@ import pyudev
 from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
 
+from public.prism.drivers.common.usb_sort import usb_path_sort_key
 from public.prism.drivers.stlinkv3mods.STLINK import STLINKprog, DRIVER_TYPE, cli_version
 # switch path when debugging, see main code at bottom
 # from STLINK import STLINKprog, DRIVER_TYPE, cli_version
@@ -123,7 +124,9 @@ class HWDriver(object):
                     # for a in device.attributes.available_attributes:
                     #    self.logger.info(f"{a} - {str(device.attributes.get(a))}")
 
-                    sn = device.attributes.get("serial").decode("utf-8").lstrip("0")
+                    # keep leading zeros, STM32_Programmer_CLI needs the serial as the
+                    # probe reports it (unlike a J-Link serial, it is not a decimal number)
+                    sn = device.attributes.get("serial").decode("utf-8").strip()
                     self.logger.info(
                         f"Found device: {str(device.attributes.get('product'))}, sn {sn}, "
                         f"{device.device_path}")
@@ -147,7 +150,7 @@ class HWDriver(object):
                     self.stlinks.append(_stlink)
 
         # sort based on USB path, slot 0, 1, 2, etc
-        self.stlinks = sorted(self.stlinks, key=lambda d: d['usb_path'])
+        self.stlinks = sorted(self.stlinks, key=lambda d: usb_path_sort_key(d['usb_path']))
         # fix the slot IDs as the slot order is set by the USB path
         for idx, t in enumerate(self.stlinks):
             t["id"] = idx

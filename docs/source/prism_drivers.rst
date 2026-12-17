@@ -113,7 +113,8 @@ that channel's own drivers.  `get_drivers(None, type=...)` returns only the shar
 A driver can support both, with a script argument.  For example, the `brother_ql` and
 `agilent_dso_usb_1` drivers with `{"shared": true}` expect one instrument shared by all
 channels, and finding more than one is an error.  Without it, there is one instrument per
-channel, in USB hub port order::
+channel, in USB hub port order.  Port numbers in the USB path compare as numbers, port 2 comes
+before port 10::
 
     "drivers": ["public.prism.drivers.fake.hwdrv_fake",
                 ["public.prism.drivers.brother_ql.hwdrv_brother_ql", {"shared": true}]]
@@ -363,6 +364,8 @@ Brother QL label printer (QL-700) on USB, to print a label such as a serial numb
   per channel, in USB hub port order.
 * `{"test_label": true}` - print a test label when the script loads, the script fails
   validation if it cannot print.
+* A print fails when the printer reports an error (no media, cover open) or does not confirm
+  that it printed.
 
 
 ble_listener
@@ -376,6 +379,10 @@ channels.
 * Prism uses the host BlueZ through the D-Bus mount in `prism.sh`.
 * Loading a script fails if the Bluetooth adapter is off or missing.  Test the host with
   `python3 blelistener_cli.py scan -t 30` from the driver folder.
+* A product's units usually advertise the same UUID, and the listener is shared by all
+  channels, so `is_uid_present()` can match another unit nearby.  `since=` only matches a device
+  seen at or after a time, such as the start of the item, and `address=` only the device with
+  that address, see `prod_v0/tstBLExx.py`.
 
 
 scanners
@@ -435,6 +442,8 @@ a Nordic nRF DK.
   `nrfjprog`.
 * The nRF Command Line Tools are installed on each station, see the note above and
   `public/prism/drivers/nrfprog/README.md`.
+* `nrfjprog` is stopped after `timeout_s` (default 60 s), and the call returns an error
+  (return code 124).  Pass a `timeout_s` shorter than the test item timeout.
 
 
 stlinkv3mods
@@ -447,6 +456,8 @@ STLINK-V3MODS.
 * One channel per probe, in USB path order.  A probe that fails the version check is skipped.
 * STM32CubeProgrammer is installed on each station, see the note above and
   `public/prism/drivers/stlinkv3mods/README.md`.
+* The probe serial number is added to the connect option (`-c port=SWD sn=<serial>`), and the
+  command is stopped after `timeout_s` (default 60 s), with return code 124.
 
 
 prism_play

@@ -208,9 +208,21 @@ screenshots.
   impedance of less than 10k, otherwise a voltage buffer on the Pogo board, see
   :ref:`_coverage:ADC Source Impedance`.  The Prism Assistant checks this when it plans test
   coverage and Pogo boards (Prism Assistant 0.5.7)
+* `ble_listener`: `is_uid_present()` takes `since=` and `address=`, as a UUID is usually the
+  same for every unit and the listener is shared by all channels, so another unit nearby could
+  match.  The `prod_v0` BLE example uses `since=` (`ble_listener` 0.3.0)
+* `nrfprog` and `stlinkv3mods` stop the programmer tool after a timeout (`timeout_s`, default
+  60 s), it could hang the channel
 
 Bug fixes,
 
+* [BUGFIX] Channel order by USB path sorted port 10 before port 2, see Migration Guide
+* [BUGFIX] `stlinkv3mods` dropped the leading zeros of the probe serial number, and passed it
+  where STM32CubeProgrammer does not use it to select the probe.  It is now in the connect
+  option (`-c port=SWD sn=<serial>`)
+* [BUGFIX] `brother_ql`: a print the printer did not do (no media, cover open, no
+  confirmation) passed.  `brother_ql_print.py` now exits with 2 when the printer reports an
+  error and 3 when it does not confirm the print
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start
@@ -277,6 +289,10 @@ Bug fixes,
 Migration Guide
 ---------------
 
+* Channels ordered by USB path (`teensy4`, `A4401_BOND`, `nrfprog`, `stlinkv3mods`, `segger`,
+  `scanners`) compare port numbers as numbers.  A station with a device on USB port 10 or
+  higher, or on bus `usb10` or higher, can get new channel numbers, check the jig labels.
+  Devices on different host controllers keep their order.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise
   all station requests are refused.  See :ref:`settings.json <deploy-settings-file>`.
 * `manifest_pw` is no longer used and can be removed from `settings.json`.

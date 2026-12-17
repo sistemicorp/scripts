@@ -5,6 +5,7 @@ No BLE hardware is used, BleakScanner is replaced with a fake.
 """
 import asyncio
 import datetime
+import types
 
 import pytest
 from bleak.exc import BleakError
@@ -15,6 +16,8 @@ from public.prism.drivers.ble_listener.BLEListener import BLEListener
 
 UID_A = "abbaff00-e56a-484c-b832-8b17cf6cbfe8"
 UID_B = "0000180f-0000-1000-8000-00805f9b34fb"
+ADDR_1 = "C0:FF:EE:00:00:01"
+ADDR_2 = "C0:FF:EE:00:00:02"
 SCAN_DELAY_S = 0.05
 START_TIMEOUT_S = 2.0
 
@@ -23,6 +26,10 @@ def make_ad(service_uuids, rssi=-50):
     return AdvertisementData(local_name=None, manufacturer_data={}, service_data={},
                              service_uuids=service_uuids, tx_power=None, rssi=rssi,
                              platform_data=())
+
+
+def device(address):
+    return types.SimpleNamespace(address=address)
 
 
 def running_listener():
@@ -74,12 +81,13 @@ def test_device_found_ignores_ad_without_service_uuids():
 
 def test_device_found_keeps_latest_rssi_and_first_seen():
     ble = running_listener()
-    ble._device_found(None, make_ad([UID_A], rssi=-80))
-    first_seen = ble._uids[UID_A]["first_seen"]
-    ble._device_found(None, make_ad([UID_A], rssi=-40))
+    ble._device_found(device(ADDR_1), make_ad([UID_A], rssi=-80))
+    first_seen = ble._uids[UID_A][ADDR_1]["first_seen"]
+    ble._device_found(device(ADDR_1), make_ad([UID_A], rssi=-40))
     success, ad = ble.is_uid_present(UID_A, remove=False)
     assert success and ad["rssi"] == -40
     assert ad["first_seen"] == first_seen
+    assert ad["address"] == ADDR_1
 
 
 def test_is_uid_present_remove_pops_immediately():
@@ -113,9 +121,70 @@ def test_is_uid_present_not_running_is_error():
 def test_uid_not_seen_within_expire_time_is_removed():
     # [Edge] expiry is from last seen
     ble = running_listener()
-    ble._device_found(None, make_ad([UID_A]))
-    ble._uids[UID_A]["timestamp"] -= ble._expire_time + datetime.timedelta(seconds=1)
+    ble._device_found(device(ADDR_1), make_ad([UID_A]))
+    ble._uids[UID_A][ADDR_1]["timestamp"] -= ble._expire_time + datetime.timedelta(seconds=1)
     assert ble.is_uid_present(UID_A) == (True, None)
+    assert ble.uids() == []
+
+
+def age(ble, uid, address, seconds):
+    """ make a device last seen seconds ago """
+    ble._uids[uid][address]["timestamp"] -= datetime.timedelta(seconds=seconds)
+
+
+def test_each_device_is_kept_by_address():
+    """[Unhappy] two units with the same UUID shared one entry, the last ad won"""
+    ble = running_listener()
+    ble._device_found(device(ADDR_1), make_ad([UID_A], rssi=-80))
+    ble._device_found(device(ADDR_2), make_ad([UID_A], rssi=-40))
+    assert ble.is_uid_present(UID_A, remove=False, address=ADDR_1)[1]["rssi"] == -80
+    assert ble.is_uid_present(UID_A, remove=False, address=ADDR_2)[1]["rssi"] == -40
+
+
+def test_address_filter_ignores_other_units():
+    """[Unhappy] another unit with the same UUID passed the test"""
+    ble = running_listener()
+    ble._device_found(device(ADDR_2), make_ad([UID_A]))
+    assert ble.is_uid_present(UID_A, address=ADDR_1) == (True, None)
+    # case is ignored, and only the matching device is removed
+    ble._device_found(device(ADDR_1), make_ad([UID_A]))
+    assert ble.is_uid_present(UID_A, address=ADDR_1.lower())[1]["address"] == ADDR_1
+    assert ble.is_uid_present(UID_A, address=ADDR_1) == (True, None)
+    assert ble.is_uid_present(UID_A, address=ADDR_2)[1]["address"] == ADDR_2
+
+
+def test_since_ignores_older_advertisements():
+    """[Unhappy] an ad from a unit tested before (seen before the item started) passed"""
+    ble = running_listener()
+    ble._device_found(device(ADDR_1), make_ad([UID_A]))
+    age(ble, UID_A, ADDR_1, 30)
+    since = datetime.datetime.now() - datetime.timedelta(seconds=10)
+    assert ble.is_uid_present(UID_A, since=since) == (True, None)
+    # a new ad from the unit counts
+    ble._device_found(device(ADDR_1), make_ad([UID_A]))
+    assert ble.is_uid_present(UID_A, since=since)[1]["address"] == ADDR_1
+
+
+def test_most_recent_match_is_returned_and_all_matches_removed():
+    """[Edge] without filters, remove=True clears the UID, so the next DUT is scanned again"""
+    ble = running_listener()
+    ble._device_found(device(ADDR_1), make_ad([UID_A], rssi=-80))
+    ble._device_found(device(ADDR_2), make_ad([UID_A], rssi=-40))
+    age(ble, UID_A, ADDR_2, 5)
+    assert ble.is_uid_present(UID_A)[1]["address"] == ADDR_1
+    assert ble.is_uid_present(UID_A) == (True, None)
+    assert ble.uids() == []
+
+
+def test_since_remove_keeps_older_devices():
+    """[Edge] remove=True removes only the devices that matched"""
+    ble = running_listener()
+    ble._device_found(device(ADDR_1), make_ad([UID_A]))
+    ble._device_found(device(ADDR_2), make_ad([UID_A]))
+    age(ble, UID_A, ADDR_1, 30)
+    since = datetime.datetime.now() - datetime.timedelta(seconds=10)
+    assert ble.is_uid_present(UID_A, since=since)[1]["address"] == ADDR_2
+    assert ble.is_uid_present(UID_A, remove=False)[1]["address"] == ADDR_1
 
 
 def test_start_scanner_success_and_close(fake_scanner):
