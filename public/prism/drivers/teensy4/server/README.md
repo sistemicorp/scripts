@@ -89,7 +89,7 @@ After programming, the teensy will show up as a serial, like so,
 
 
     martin@martin-virtual-machine:~/git/scripts$ source venv/bin/activate  # only if using venv
-    (venv) martin@martin-virtual-machine:~/git/scripts$ python3 public/prism/drivers/teensy4/Teensy4_cli.py -p /dev/ttyACM0 --version
+    (venv) martin@martin-virtual-machine:~/git/scripts$ python3 public/prism/drivers/teensy4/Teensy4_cli.py -p /dev/ttyACM0 version
           Teensy4.py       INFO   79 attempting to install Teensy on port /dev/ttyACM0
           Teensy4.py       INFO   97 Installed Teensy on port /dev/ttyACM0
           Teensy4_cli.py   INFO   90 Version 0.1.0

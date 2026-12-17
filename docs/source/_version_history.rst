@@ -208,6 +208,20 @@ screenshots.
   impedance of less than 10k, otherwise a voltage buffer on the Pogo board, see
   :ref:`_coverage:ADC Source Impedance`.  The Prism Assistant checks this when it plans test
   coverage and Pogo boards (Prism Assistant 0.5.7)
+* BOND firmware 0.3.1, VDUT protection: VDUT (rated 1 A) is current limited to about 1.5 A (the
+  supply's default was 5 A).  An over voltage, a short that is still there after the supply
+  restarts (about 80 ms), or an over current that lasts 50 ms, disconnects VDUT from the DUT and
+  latches, see Migration Guide: `vdut_get_fault` has a new `latched` key, and its faults are
+  those seen since its last call.  While latched, `vdut_con(True)` returns an error, until
+  `vdut_reset` or `reset` (start and end of every test).  The VDUT supply fault pin
+  (`VDUTSMPS_INT`) is read on D12 as well as D40, as it moved on newer boards (issue #26).
+  Update each BOND with `bond_update_0.scr`, see :ref:`prism_bond:Test Code`
+* BOND firmware 0.3.1, power up jig check: optional, off by default.  When on, a jig that is
+  closed at power up shows `SETUP:OPEN JIG` and BOND waits up to 30 s for it to open before its
+  self test, which connects VDUT and VBAT.  Still closed, setup fails with fail code 12
+  (`setup_fail_code` 4096).  New RPC / driver method `bond_config_jig_set` (also in the BOND
+  CLI), and the board config has a new `jig_check` field, see
+  :ref:`prism_bond:BOND Board Config`
 * `ble_listener`: `is_uid_present()` takes `since=` and `address=`, as a UUID is usually the
   same for every unit and the listener is shared by all channels, so another unit nearby could
   match.  The `prod_v0` BLE example uses `since=` (`ble_listener` 0.3.0)
@@ -216,6 +230,12 @@ screenshots.
 
 Bug fixes,
 
+* [BUGFIX] BOND and Teensy4 drivers: an RPC to a board that stays on USB but stops answering
+  waited forever.  It now fails after 20 s (BOND) or 10 s (Teensy4, `read_adc` adds its
+  sampling time), and the driver closes the port so a late answer is not read as the answer to
+  a later RPC.  A repeated header or pin number in a BOND header definition file now fails the
+  install, the earlier entry was dropped.  The BOND and Teensy4 CLIs exit with an error when no
+  command is given
 * [BUGFIX] Channel order by USB path sorted port 10 before port 2, see Migration Guide
 * [BUGFIX] `stlinkv3mods` dropped the leading zeros of the probe serial number, and passed it
   where STM32CubeProgrammer does not use it to select the probe.  It is now in the connect
@@ -289,6 +309,12 @@ Bug fixes,
 Migration Guide
 ---------------
 
+* BOND firmware 0.3.1 limits VDUT to about 1.5 A (it was 5 A), and disconnects VDUT when an over
+  current lasts 50 ms or a short is still there after the supply restarts.  A DUT that draws more
+  than 1 A from VDUT (the VDUT rating), for example at power up or in radio bursts, can now see
+  VDUT sag at the limit or be disconnected, with `vdut_con(True)` failing until `reset`.  Check
+  such a DUT on a BOND with 0.3.1 before updating the BONDs of a line, and power it some other way
+  if it needs more than 1.5 A
 * Channels ordered by USB path (`teensy4`, `A4401_BOND`, `nrfprog`, `stlinkv3mods`, `segger`,
   `scanners`) compare port numbers as numbers.  A station with a device on USB port 10 or
   higher, or on bus `usb10` or higher, can get new channel numbers, check the jig labels.

@@ -410,6 +410,8 @@ its pins.
 * `hwdrv_teensy4_prog` programs the firmware into a new Teensy4, with one Teensy4 connected,
   `teensy4_ProgFresh_0.scr`.  `teensy4_Update_0.scr` updates the firmware.
 * The firmware version is checked, a Teensy4 running another version is not used.
+* An RPC that gets no answer within 10 s returns `success` `False`, and the driver closes its
+  port, later calls fail with `not connected`.
 * Building the firmware, see `public/prism/drivers/teensy4/server/README.md`
 
 

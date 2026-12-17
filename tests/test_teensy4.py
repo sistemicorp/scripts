@@ -7,12 +7,15 @@ import json
 import logging
 import os
 import runpy
+import struct
 import sys
 import threading
 import types
 
 import pytest
-from serial import SerialException
+import serial
+from serial import SerialException, SerialTimeoutException
+from simple_rpc import io as simple_rpc_io
 
 from public.prism.drivers.teensy4 import Teensy4 as teensy_module
 from public.prism.drivers.teensy4 import hwdrv_teensy4 as hwdrv_module
@@ -252,3 +255,128 @@ def test_hwdrv_init_failure_closes_port(fake_udev):
     num, _, drivers = hwdrv_module.HWDriver().discover_channels("args ignored")
     assert num == -1 and drivers == []
     assert FakeHwdrvTeensy.closed == ["/dev/ttyACM9"]
+
+
+def test_cli_without_command_fails(monkeypatch):
+    """[Unhappy] no command logged Success and exited 0"""
+    fake = types.ModuleType("Teensy4")
+    fake.Teensy4 = None  # the CLI must stop before it opens the Teensy
+    monkeypatch.setitem(sys.modules, "Teensy4", fake)
+    monkeypatch.setattr(sys, "argv", ["Teensy4_cli.py", "--port", "x"])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(CLI, run_name="__main__")
+    assert e.value.code == 2
+
+
+class FakeConnection:
+    """Stands in for the simple_rpc serial port, records the read timeouts set"""
+
+    def __init__(self):
+        self.timeouts = []
+        self.closed = False
+
+    @property
+    def timeout(self):
+        return self.timeouts[-1] if self.timeouts else None
+
+    @timeout.setter
+    def timeout(self, value):
+        self.timeouts.append(value)
+
+    def close(self):
+        self.closed = True
+
+
+class ClosingRPC(FakeRPC):
+    """Records that the port was closed, close_raises is raised by close()"""
+
+    def __init__(self, close_raises=None, **kwargs):
+        super().__init__(**kwargs)
+        self._connection = FakeConnection()
+        self.close_raises = close_raises
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+        if self.close_raises:
+            raise self.close_raises
+
+
+@pytest.mark.parametrize("close_raises", [None, OSError("port gone")])
+def test_rpc_timeout_closes_port(close_raises):
+    """[Unhappy] a Teensy that stopped answering blocked the RPC forever, and a late answer
+    must not be read as the answer to a later RPC"""
+    rpc = ClosingRPC(close_raises=close_raises,
+                     raises={"read_gpio": SerialTimeoutException("no answer")})
+    t = make_teensy(rpc)
+    r = t.read_gpio(5)
+    assert r["success"] is False and "no answer" in r["result"]["error"]
+    assert rpc._connection.timeouts == [Teensy4.RPC_TIMEOUT_S]
+    assert rpc.closed and t.rpc is None
+    r = t.version()
+    assert r["success"] is False and r["result"]["error"] == "not connected"
+    assert [c[0] for c in rpc.calls] == ["read_gpio"]  # version() never reached the port
+
+
+def test_struct_error_is_a_failed_response():
+    """[Unhappy] a short or bad value raised struct.error into the test script"""
+    t = make_teensy(FakeRPC(raises={"read_adc": struct.error("unpack requires")}))
+    assert t.read_adc(14)["success"] is False
+
+
+def test_read_adc_timeout_covers_sampling():
+    """[Edge] a long read_adc must not time out"""
+    rpc = FakeRPC()
+    rpc._connection = FakeConnection()
+    t = make_teensy(rpc)
+    assert t.read_adc(14, 1000, 50)["success"]
+    assert t.version()["success"]
+    assert rpc._connection.timeouts == [Teensy4.RPC_TIMEOUT_S + 50.0, Teensy4.RPC_TIMEOUT_S]
+
+
+def test_short_read_raises_timeout():
+    """[Unhappy] with a timeout, simple_rpc looped forever on a string answer that never ends"""
+    connection = serial.serial_for_url("loop://", timeout=0.05)
+    teensy_module._raise_on_short_read(connection)
+    connection.write(b"ok\0")
+    assert simple_rpc_io.read_byte_string(connection) == b"ok"
+    connection.write(b"no end")
+    with pytest.raises(SerialTimeoutException):
+        simple_rpc_io.read_byte_string(connection)
+    connection.close()
+
+
+class FakeInterface:
+    """Stands in for simple_rpc Interface, opening fails on port 'bad'"""
+    opened = []
+
+    def __init__(self, port, autoconnect=True):
+        assert not autoconnect
+        self.port = port
+        self._connection = FakeConnection()
+        self._connection.read = lambda size=1: b""
+        self.open_timeout = None
+        FakeInterface.opened.append(self)
+
+    def open(self):
+        self.open_timeout = self._connection.timeout
+        if self.port == "bad":
+            raise IOError("could not open device")
+
+
+def test_open_rpc_sets_read_timeout(monkeypatch):
+    monkeypatch.setattr(teensy_module, "Interface", FakeInterface)
+    rpc = teensy_module._open_rpc("good", 1.5)
+    assert rpc.open_timeout == 1.5
+    with pytest.raises(SerialTimeoutException):
+        rpc._connection.read(1)
+
+
+def test_init_open_failure_closes_port(monkeypatch):
+    """[Unhappy]"""
+    FakeInterface.opened = []
+    monkeypatch.setattr(teensy_module, "Interface", FakeInterface)
+    t = Teensy4("bad", loggerIn=logging.getLogger("test.teensy4"))
+    assert not t.init()
+    assert t.rpc is None
+    assert FakeInterface.opened[0]._connection.closed

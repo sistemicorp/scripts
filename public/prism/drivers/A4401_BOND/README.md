@@ -21,7 +21,8 @@ and faster.  The downside is that for each API you add, you need to add it to th
       Use `-n` to skip sending the header definition to BOND (the file is still read for pin lookups).
     - The CLI exits with 0 on success and 1 on failure.
     - BOND calibrates the battery emulator at power up. `bond_batt_emu_cal` repeats it.
-    - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set` and `reboot`
+    - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set`,
+      `bond_config_jig_set` and `reboot`
       only connect (no firmware version check, no init), so they also work on a BOND that failed
       its power up self test.
 
@@ -67,6 +68,12 @@ arguments.
    which VSYS makes.  After about 40 s (`VSYS_WAIT_TRIES`) setup fails with `setup_fail_code` 64
    (supply) and does not retry: connect USB-PD and restart BOND (Teensy USB, or `reboot`).
 
+   `setup_fail_code` has a bit per failed setup step, `SETUP_FAIL_*` in `teensy4_server.ino`,
+   and the Teensy LED blinks the bit number: 2 (4) INA226 VBAT, 3 (8) INA226 VDUT, 4 (16)
+   MAX11311 IO expander, 6 (64) supply, 7 (128) VDUT, 8 (256) battery emulator, 9 (512) header
+   MAX11311, 10 (1024) self test, 11 (2048) CYPD3176, 12 (4096) jig closed at power up (only
+   with the jig check on, see below).
+
 
 2) BOND Board Config (population options)
 
@@ -78,6 +85,7 @@ arguments.
    | `vdut_shunt_mohm` | R50, INA226 VDUT shunt            | 200 or 50    | 200     |
    | `vbat_shunt_mohm` | R27, INA226 VBAT shunt            | 200 or 50    | 200     |
    | `battemu_fitted`  | battery emulator (VBAT) fitted    | true / false | true    |
+   | `jig_check`       | power up jig check (BUTTON1)      | 0, 1 or 2    | 0 (off) |
 
    - A new BOND is asked for its board config when it is programmed: `bond_progfresh_0.scr`
      (item `PROG040_config`) asks the operator which parts are fitted, writes the config and
@@ -98,6 +106,11 @@ arguments.
      on.  The board layout adds to a 50 mOhm shunt (2.5 mOhm is 5%).  `bond_config_get` returns
      the calibrated shunts as `vdut_shunt_cal_mohm` and `vbat_shunt_cal_mohm`.  The loaded
      current must be within 10% (at least 1 mA) of the expected current before the calibration.
+   - Power up jig check (`jig_check`): the self test connects VDUT and VBAT, which a Pogo board
+     may wire to the DUT.  With 1 (BUTTON1 high is jig closed) or 2 (BUTTON1 low is jig closed), a
+     jig that is closed at power up shows `SETUP:OPEN JIG` and setup waits up to 30 s for it to
+     open.  Still closed, setup fails with `setup_fail_code` 4096: open the jig and restart BOND.
+     Set it with `bond_config_jig_set`, `bond_config_set` keeps it.
    - The firmware is `server/teensy4_server/bond_config.*`.  A new option: add a field at the end
      of `bond_config_t`, bump `BOND_CONFIG_LAYOUT`, and give it a default that is the old
      behaviour.
@@ -107,9 +120,10 @@ arguments.
 
        $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_get
            ... 'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50, 'battemu_fitted': True,
-                          'vbat_shunt_cal_mohm': 53.2, 'vdut_shunt_cal_mohm': 50.4}}
+                          'jig_check': 0, 'vbat_shunt_cal_mohm': 53.2, 'vdut_shunt_cal_mohm': 50.4}}
        $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_set --vbat-shunt-mohm 50 \
              --vdut-shunt-mohm 50 --battemu-fitted 1
+       $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_jig_set --jig-check 1
 
 
 3) BOND Header Pin Configuration

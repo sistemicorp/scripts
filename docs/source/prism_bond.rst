@@ -75,6 +75,19 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
 * The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
   the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
   `bond_config_0.scr` record the calibrated values.
+* Power up jig check, off by default: the self test connects VDUT and VBAT, which a Pogo board
+  may wire to the DUT.  With the check on, a jig that is closed at power up shows
+  `SETUP:OPEN JIG` and BOND waits up to 30 s for it to open before the self test.  If it is
+  still closed, setup fails with fail code 12 (`setup_fail_code` 4096): open the jig and restart
+  BOND.  Turn it on with `bond_config_jig_set`, 1 when the jig switch (BUTTON1) reads high with
+  the jig closed, 2 when it reads low, 0 is off.  It takes effect at the next boot,
+
+  ::
+
+      python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_jig_set --jig-check 1
+
+  Open the jig before BOND powers up or reboots, the driver gives up on a BOND that does not
+  answer within 20 s.
 
 
 Your Copy of the BOND Driver
@@ -278,7 +291,9 @@ traceability, see :doc:`Traceability <_traceability>`,
 
 Each BOND method returns a dict, `{'success': True, 'method': ..., 'result': {...}}`.  Pass it
 to `self.expect()`, which ends the item as `INTERNAL_ERROR` when `success` is `False`, see
-:ref:`Test Equipment Errors <prism_programs:Test Equipment Errors>`,
+:ref:`Test Equipment Errors <prism_programs:Test Equipment Errors>`.  A BOND that does not answer
+within 20 s returns `success` `False`, and the driver closes its port, so the later calls fail
+with `not connected`,
 
 ::
 
@@ -293,7 +308,14 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
 * DUT supply (VDUT, 1-20V): `vdut_set` sets the voltage, `vdut_con` connects it to the DUT
   (relay), `vdut_read`, `vdut_get_fault`.  Turn VDUT on and off with `vdut_con`.  `vdut_en`
   is low level and not needed, the VDUT supply is enabled at BOND power up.  `vdut_en(False)`
-  resets the supply, `vdut_en(True)` then starts it again at 5V
+  resets the supply, `vdut_en(True)` then starts it again at 5V.  VDUT is rated 1 A, and is
+  current limited to about 1.5 A (the supply's default is 5 A).  An over voltage, a short that is
+  still there after the supply restarts (about 80 ms), or an over current that lasts 50 ms,
+  disconnects VDUT from the DUT and latches the fault: `vdut_get_fault` returns `latched` True,
+  and `vdut_con(True)` returns an error until `vdut_reset`, or `reset`, which runs at the start
+  and end of every test.  A short or over current that is over by then, such as the DUT
+  capacitance charging when VDUT connects, is reported but not latched.  The `vdut_get_fault`
+  faults are those seen since its last call, not only the faults present now
 * battery emulator (VBAT, 1.5-5V): `vbat_set` sets the voltage, `iox_vbat_con` connects it to
   the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
   low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.
