@@ -60,7 +60,7 @@ def parse_args():
     parser.add_argument("-v", '--verbose', dest='verbose', default=0,
                         action='count', help='Increase verbosity')
 
-    subp = parser.add_subparsers(dest="_cmd", help='commands')
+    subp = parser.add_subparsers(dest="_cmd", help='commands', required=True)
 
     led_toggle_parser = subp.add_parser('led')
     led_toggle_parser.add_argument('--on', dest="_on", action='store_true',
@@ -157,6 +157,17 @@ def parse_args():
                                  choices=[0, 1],
                                  help='1 if the battery emulator (VBAT) parts are fitted, else 0',
                                  default=None, required=True)
+    bond_config_jig_set = subp.add_parser(
+        'bond_config_jig_set',
+        help='write the power up jig check (wait for the jig to open), then reboot BOND')
+    bond_config_jig_set.add_argument('--jig-check',
+                                     dest="_jig_check",
+                                     action='store',
+                                     type=int,
+                                     choices=[0, 1, 2],
+                                     help='0 off (default), 1 BUTTON1 HIGH is jig closed, '
+                                          '2 BUTTON1 LOW is jig closed',
+                                     default=None, required=True)
     subp.add_parser('reboot', help='restart BOND, it runs its power up self test again')
 
     vbat_read = subp.add_parser('vbat_read')
@@ -592,6 +603,20 @@ def bond_config_set(args):
     return response["success"]
 
 
+def bond_config_jig_set(args):
+    logging.info("bond_config_jig_set: {}".format(args))
+
+    response = teensy.bond_config_jig_set(args._jig_check)
+    logging.info("{}".format(response))
+    if not response["success"]:
+        return False
+
+    response = teensy.reboot()
+    logging.info("{}".format(response))
+    logging.info("BOND reboots with the new config, its USB port can change")
+    return response["success"]
+
+
 def reboot(args):
     logging.info("reboot: {}".format(args))
 
@@ -726,7 +751,7 @@ def sequence(args):
 
 # commands that only connect to BOND, no firmware version check or init
 NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage', 'pd_status',
-                    'bond_config_get', 'bond_config_set', 'reboot']
+                    'bond_config_get', 'bond_config_set', 'bond_config_jig_set', 'reboot']
 
 
 if __name__ == '__main__':
@@ -790,6 +815,7 @@ if __name__ == '__main__':
         'status': status,
         'bond_config_get': bond_config_get,
         'bond_config_set': bond_config_set,
+        'bond_config_jig_set': bond_config_jig_set,
         'reboot': reboot,
         'sequence': sequence,
         'temperature': temperature,

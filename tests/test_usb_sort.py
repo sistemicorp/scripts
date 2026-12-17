@@ -1,0 +1,217 @@
+"""Tests for public/prism/drivers/common/usb_sort.py, and the channel order of the drivers
+that number their channels by USB path.
+
+Run from the scripts repo root: python -m pytest tests
+No hardware is used, the pyudev scan is replaced with a fake list.
+"""
+import subprocess
+import types
+
+import pyudev
+import pytest
+
+from public.prism.drivers.common.usb_sort import usb_path_sort_key
+from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND as bond_hwdrv
+from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND_update as bond_update_hwdrv
+from public.prism.drivers.nrfprog import hwdrv_nrfjprog as nrfjprog_hwdrv
+from public.prism.drivers.scanners import hwdrv_scanners as scanners_hwdrv
+from public.prism.drivers.segger import hwdrv_segger as segger_hwdrv
+from public.prism.drivers.stlinkv3mods import hwdrv_stlinkv3mods as stlink_hwdrv
+from public.prism.drivers.stlinkv3mods.STLINK import STLINKprog
+from public.prism.drivers.teensy4 import hwdrv_teensy4 as teensy4_hwdrv
+
+ROOT = "/devices/pci0000:00/0000:00:14.0/usb1"
+# a string sort puts these in the wrong order: '1-10' < '1-2' and '1-3.10' < '1-3.2'
+PORT_2 = ROOT + "/1-2"
+PORT_10 = ROOT + "/1-10"
+
+
+def by_key(paths):
+    return sorted(paths, key=usb_path_sort_key)
+
+
+def test_root_port_10_after_port_2():
+    """[Edge] many host controllers number their root ports up to 10 and more"""
+    assert by_key([PORT_10, PORT_2]) == [PORT_2, PORT_10]
+
+
+def test_hub_port_10_after_port_2():
+    """[Edge] a hub with more than 9 ports"""
+    hub_10 = ROOT + "/1-3/1-3.10/1-3.10:1.0/tty/ttyACM0"
+    hub_2 = ROOT + "/1-3/1-3.2/1-3.2:1.0/tty/ttyACM1"
+    assert by_key([hub_10, hub_2]) == [hub_2, hub_10]
+
+
+def test_bus_10_after_bus_2():
+    usb10 = "/devices/pci0000:00/0000:00:14.0/usb10/10-1"
+    usb2 = "/devices/pci0000:00/0000:00:14.0/usb2/2-1"
+    assert by_key([usb10, usb2]) == [usb2, usb10]
+
+
+def test_same_order_as_string_sort_for_single_digits():
+    paths = [ROOT + "/1-{}/1-{}.{}".format(a, a, b) for a in range(1, 10) for b in range(1, 10)]
+    assert by_key(reversed(paths)) == sorted(paths)
+
+
+@pytest.mark.parametrize("first, second", [
+    # Intel, chipset xHCI and an add-in xHCI behind a root port
+    ("/devices/pci0000:00/0000:00:14.0/usb3/3-1",
+     "/devices/pci0000:00/0000:00:1c.4/0000:05:00.0/usb1/1-1"),
+    ("/devices/pci0000:00/0000:00:14.0/usb1/1-1", "/devices/pci0000:00/0000:00:1d.0/usb2/2-1"),
+    # AMD, controllers on different PCI buses
+    ("/devices/pci0000:00/0000:00:01.2/0000:02:00.0/usb1/1-1",
+     "/devices/pci0000:00/0000:00:08.1/0000:0b:00.3/usb3/3-1"),
+    ("/devices/pci0000:00/0000:00:08.1/0000:09:00.3/usb3/3-1",
+     "/devices/pci0000:00/0000:00:08.1/0000:0a:00.3/usb5/5-1"),
+])
+def test_host_controllers_keep_string_order(first, second):
+    """[Edge] the PCI address is hex, it compares as text like a plain string sort, so
+    devices on different host controllers keep their order"""
+    assert sorted([second, first]) == [first, second]
+    assert by_key([second, first]) == [first, second]
+    # under each controller, port 10 still sorts after port 2
+    a10, a2, b10, b2 = first + ".10", first + ".2", second + ".10", second + ".2"
+    assert by_key([b10, a10, b2, a2]) == [a2, a10, b2, b10]
+
+
+def test_none_and_empty_sort_first():
+    """[Edge] None and '' sort first, a path without a USB bus compares as text"""
+    a = "/devices/pci0000:00/0000:00:1a.0/usb3/3-1"
+    b = "/devices/virtual/tty/ttyS0"
+    assert by_key([b, None, a, ""])[:2] in ([None, ""], ["", None])
+    assert by_key([b, a]) == sorted([b, a])
+
+
+# ---- drivers ----------------------------------------------------------------------------------
+
+class FakeDevice:
+    def __init__(self, path, node=None, attributes=None, properties=None, parent=None):
+        self.device_path = path
+        self.device_node = node
+        self.attributes = attributes or {}
+        self.properties = properties or {}
+        self.parent = parent
+
+    def find_parent(self, subsystem, device_type=None):
+        return self.parent
+
+
+@pytest.fixture
+def udev(monkeypatch):
+    """ every driver reads the fake device list, :return: the list """
+    devices = []
+    context = types.SimpleNamespace(list_devices=lambda *a, **k: devices)
+    monkeypatch.setattr(pyudev, "Context", lambda: context)
+    for module in (bond_hwdrv, bond_update_hwdrv, nrfjprog_hwdrv, scanners_hwdrv,
+                   segger_hwdrv, stlink_hwdrv, teensy4_hwdrv):
+        monkeypatch.setattr(module, "pub_notice", lambda *a, **k: None)
+    return devices
+
+
+class FakeJig:
+    """ stands in for the Teensy4 and A4401_BOND drivers """
+    JIG_CLOSE_GPIO = None
+
+    def __init__(self, port, loggerIn=None, header_def_filename=None):
+        self.port = port
+
+    def init(self, *a, **k):
+        return True
+
+    def connect(self):
+        return True
+
+    def version(self):
+        return {"success": True, "result": {"version": "0.0.0"}}
+
+    def unique_id(self):
+        return {"success": True, "result": {"unique_id": "uid-" + self.port}}
+
+    def close(self):
+        pass
+
+    def jig_closed_detect(self):
+        return False
+
+    def show_pass_fail(self, p=False, f=False, o=False):
+        pass
+
+    def jig_reset(self):
+        pass
+
+
+def add_teensys(devices):
+    """ port 10 is found first, it must still be channel 1 """
+    parent = types.SimpleNamespace(attributes={"manufacturer": b"Teensyduino"})
+    devices += [FakeDevice(PORT_10 + "/1-10:1.0/tty/ttyACM0", "/dev/ttyACM0", parent=parent),
+                FakeDevice(PORT_2 + "/1-2:1.0/tty/ttyACM1", "/dev/ttyACM1", parent=parent)]
+
+
+def ports(drivers):
+    return [(d["id"], d["port"]) for d in drivers]
+
+
+def test_teensy4_channel_order(udev, monkeypatch):
+    monkeypatch.setattr(teensy4_hwdrv, "Teensy4", FakeJig)
+    add_teensys(udev)
+    num, _, drivers = teensy4_hwdrv.HWDriver().discover_channels()
+    assert num == 2
+    assert ports(drivers) == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM0")]
+
+
+def test_bond_channel_order(udev, monkeypatch):
+    monkeypatch.setattr(bond_hwdrv, "A4401_BOND", FakeJig)
+    add_teensys(udev)
+    num, _, drivers = bond_hwdrv.HWDriver().discover_channels("hdr._json")
+    assert num == 2
+    assert ports(drivers) == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM0")]
+
+
+def test_bond_update_channel_order_matches_bond(udev, monkeypatch):
+    """ the update driver must number the BONDs like hwdrv_A4401_BOND """
+    monkeypatch.setattr(bond_update_hwdrv, "A4401_BOND", FakeJig)
+    add_teensys(udev)
+    num, _, drivers = bond_update_hwdrv.HWDriver().discover_channels()
+    assert num == 2
+    assert ports(drivers) == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM0")]
+
+
+def test_nrfjprog_channel_order(udev, monkeypatch):
+    monkeypatch.setattr(nrfjprog_hwdrv, "cli_version", lambda: (True, "nrfjprog 10"))
+    udev += [FakeDevice(PORT_10, attributes={"manufacturer": b"SEGGER", "serial": b"000683000010"}),
+             FakeDevice(PORT_2, attributes={"manufacturer": b"SEGGER", "serial": b"000683000002"})]
+    num, _, drivers = nrfjprog_hwdrv.HWDriver().discover_channels()
+    assert num == 2
+    assert [(d["id"], d["unique_id"]) for d in drivers] == [(0, "683000002"), (1, "683000010")]
+
+
+def test_segger_channel_order(udev):
+    udev += [FakeDevice(PORT_10, properties={"ID_SERIAL": "SEGGER_J-Link_000683000010"}),
+             FakeDevice(PORT_2, properties={"ID_SERIAL": "SEGGER_J-Link_000683000002"})]
+    d = segger_hwdrv.HWDriver()
+    d.discover_channels()
+    assert [(s["id"], s["usb_path"]) for s in d.seggers] == [(0, PORT_2), (1, PORT_10)]
+
+
+def stlink_attributes(serial):
+    return {"manufacturer": b"STMicroelectronics", "product": b"STLINK-V3", "serial": serial}
+
+
+def test_stlink_channel_order_and_serial(udev, monkeypatch):
+    """ [Unhappy] leading zeros were stripped from the probe serial, which is hex """
+    monkeypatch.setattr(stlink_hwdrv, "cli_version", lambda: (True, "2.22.0"))
+    monkeypatch.setattr(STLINKprog, "version",
+                        lambda self: subprocess.CompletedProcess([], 0, "", ""))
+    udev += [FakeDevice(PORT_10, attributes=stlink_attributes(b"003600383234511733353533")),
+             FakeDevice(PORT_2, attributes=stlink_attributes(b"0029001F3234510B33353533\n"))]
+    num, _, drivers = stlink_hwdrv.HWDriver().discover_channels()
+    assert num == 2
+    assert [(d["id"], d["unique_id"]) for d in drivers] == [
+        (0, "0029001F3234510B33353533"), (1, "003600383234511733353533")]
+    assert drivers[1]["hwdrv"].serial_num == "003600383234511733353533"
+
+
+def test_scanners_order(udev):
+    udev += [FakeDevice(PORT_10, attributes={"manufacturer": b"Datalogic"}),
+             FakeDevice(PORT_2, attributes={"manufacturer": b"Datalogic"})]
+    assert scanners_hwdrv.HWDriver().find_scanners() == [PORT_2, PORT_10]

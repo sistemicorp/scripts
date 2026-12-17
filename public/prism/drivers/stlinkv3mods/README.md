@@ -59,8 +59,8 @@ To debug running `STM32_Programmer_CLI` you can do the following,
       (.venv) martin@martin-ThinkPad-L13-Gen-2a:~/git/scripts$ python public/prism/drivers/stlinkv3mods/hwdrv_stlinkv3mods.py
       INFO:hwdrv_stlinkv3mods.py:Start
       INFO:hwdrv_stlinkv3mods.py:STM32CubeProgrammer version: 2.22.0
-      INFO:hwdrv_stlinkv3mods.py:Found device: b'STLINK-V3', sn 3600383234511733353533, /devices/pci0000:00/0000:00:08.1/0000:07:00.4/usb3/3-2/3-2.4
-      INFO:root:./public/tools/STM32CubeProgrammer/bin/STM32_Programmer_CLI sn=3600383234511733353533 --version
+      INFO:hwdrv_stlinkv3mods.py:Found device: b'STLINK-V3', sn 003600383234511733353533, /devices/pci0000:00/0000:00:08.1/0000:07:00.4/usb3/3-2/3-2.4
+      INFO:root:./public/tools/STM32CubeProgrammer/bin/STM32_Programmer_CLI sn=003600383234511733353533 --version
       ...
       INFO:hwdrv_stlinkv3mods.py:Done: 1 channels
       INFO:root:Number channels: 1

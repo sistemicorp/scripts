@@ -11,8 +11,9 @@ import json
 import jstyleson
 import threading
 import re
+import struct
 from simple_rpc import Interface
-from serial import SerialException
+from serial import SerialException, SerialTimeoutException
 
 try:
     # run locally
@@ -24,6 +25,59 @@ except ImportError:
 DRIVER_TYPE = "A4401_BOND"
 DRIVER_TYPE_PROG = "A4401_BOND_PROG"
 DRIVER_TYPE_UPDATE = "A4401_BOND_UPDATE"
+
+
+def _raise_on_short_read(connection):
+    """ Make a read on the simpleRPC serial port raise SerialTimeoutException when it times out
+    - with a timeout, pyserial returns fewer bytes than asked for. simple_rpc then raises
+      struct.error, or for a string answer keeps reading empty bytes forever
+
+    :param connection: the serial port of a simple_rpc Interface
+    """
+    serial_read = connection.read
+
+    def read(size=1):
+        data = serial_read(size)
+        if len(data) < size:
+            raise SerialTimeoutException(f"no answer within {connection.timeout} s")
+        return data
+
+    connection.read = read
+
+
+def _no_duplicate_keys(pairs):
+    """ json object_pairs_hook, a repeated key (header or pin number) is an error
+    - json keeps only the last value of a repeated key, the earlier entry would be dropped
+    """
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate key '{key}'")
+        obj[key] = value
+
+    return obj
+
+
+def _open_rpc(port, timeout_s):
+    """ Open a simpleRPC Interface whose reads time out
+    - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
+      for a board that stays on USB but stops answering
+
+    :param port: serial port
+    :param timeout_s: read timeout in seconds
+    :return: simple_rpc Interface
+    """
+    rpc = Interface(port, autoconnect=False)
+    rpc._connection.timeout = timeout_s
+    _raise_on_short_read(rpc._connection)
+    try:
+        rpc.open()
+
+    except Exception:
+        rpc._connection.close()
+        raise
+
+    return rpc
 
 
 class A4401_BOND:
@@ -88,6 +142,11 @@ class A4401_BOND:
     SHUNT_MOHM_MIN = 1
     SHUNT_MOHM_MAX = 1000
     SHUNT_MOHM_CHOICES = [200, 50]  # fitted R27/R50 values, the first is the default
+    # power up jig check, see bond_config_jig_set()
+    JIG_CHECK_OFF = 0          # no check, the default
+    JIG_CHECK_CLOSED_HIGH = 1  # BUTTON1 reads HIGH when the jig is closed
+    JIG_CHECK_CLOSED_LOW = 2   # BUTTON1 reads LOW when the jig is closed
+    JIG_CHECK_CHOICES = [JIG_CHECK_OFF, JIG_CHECK_CLOSED_HIGH, JIG_CHECK_CLOSED_LOW]
 
     LDO_MV_MIN = 600
     LDO_MV_MAX = 3900
@@ -95,6 +154,10 @@ class A4401_BOND:
     VBAT_MV_MIN = 1500
     VBAT_MV_MAX = 5000
     VBAT_MV_STEP = 50
+
+    # RPC read timeout, the slowest RPC is the battery emulator calibration, a few seconds.
+    # read_adc() adds its sampling time.
+    RPC_TIMEOUT_S = 20.0
 
     # For Teensy FW version checking the SAME (c code) header file that created the Teensy4
     # firmware is used to check if that firmware is now running (deployed) on Teensy4.
@@ -202,7 +265,7 @@ class A4401_BOND:
             return True
 
         try:
-            self.rpc = Interface(self.port)
+            self.rpc = _open_rpc(self.port, self.RPC_TIMEOUT_S)
 
         except Exception as e:
             self.logger.error(e)
@@ -232,12 +295,13 @@ class A4401_BOND:
     # - function names should all begin with "_"
     # - functions are all private to this class
 
-    def _call(self, method, *args, squelch=False):
+    def _call(self, method, *args, squelch=False, timeout_s=None):
         """ Call an RPC method on BOND
 
         :param method: RPC method name
         :param args: RPC arguments
         :param squelch: True does not log the call or a successful answer
+        :param timeout_s: read timeout in seconds, None is RPC_TIMEOUT_S
         :return: {'success': <True/False>, 'method': <method>, 'result': {...}}
         """
         with self._lock:
@@ -248,9 +312,25 @@ class A4401_BOND:
                 return self._error(method, "not connected")
 
             try:
+                timeout_s = timeout_s or self.RPC_TIMEOUT_S
+                connection = getattr(self.rpc, "_connection", None)  # the simple_rpc serial port
+                if connection is not None and connection.timeout != timeout_s:
+                    connection.timeout = timeout_s
+
                 answer = self.rpc.call_method(method, *args)
 
-            except (SerialException, OSError, ValueError, TypeError) as e:
+            except SerialTimeoutException as e:
+                # a late answer could be read as the answer to a later RPC, close the port,
+                # later calls fail with "not connected" until the connection is opened again
+                self.logger.error(f"{method}: {e}, closing {self.port}")
+                try:
+                    self.rpc.close()
+                except (SerialException, OSError) as close_e:
+                    self.logger.error(close_e)
+                self.rpc = None
+                return self._error(method, str(e))
+
+            except (SerialException, OSError, ValueError, TypeError, struct.error) as e:
                 self.logger.error(f"{method}: {e}")
                 return self._error(method, str(e))
 
@@ -273,7 +353,7 @@ class A4401_BOND:
 
         try:
             with open(header_def_filename) as f:
-                config = jstyleson.loads(f.read())
+                config = jstyleson.loads(f.read(), object_pairs_hook=_no_duplicate_keys)
 
         except Exception as e:
             self.logger.error(e)
@@ -504,6 +584,11 @@ class A4401_BOND:
 
     def status(self):
         """ Status
+        - setup_fail_code: 0 when the power up setup passed, else a bit per failed step, see
+          SETUP_FAIL_* in teensy4_server.ino.  For example 64 (bit 6) the supplies (USB-PD not
+          connected), 4096 (bit 12) the jig was still closed at power up, only with
+          bond_config_jig_set() on
+
         :return: {'success': True, 'method': 'status',
                   'result': {'setup_fail_code': 0, 'stack_kb': <>, 'heap_kb': <>, 'psram_kb': <>}}
         """
@@ -513,22 +598,24 @@ class A4401_BOND:
         """ Board config stored on BOND, the population options of this BOND
         - BOND reads it at boot, an empty config is set to the defaults (200 mOhm shunts,
           battery emulator fitted), which are the parts of every BOND before the config existed
+        - jig_check: the power up jig check, see bond_config_jig_set(), 0 (off) by default
         :return: {'success': True, 'method': 'bond_config_get',
                   'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
-                             'battemu_fitted': True}}
+                             'battemu_fitted': True, 'jig_check': 0}}
         """
         return self._call('bond_config_get')
 
     def bond_config_set(self, vbat_shunt_mohm: int, vdut_shunt_mohm: int, battemu_fitted: bool):
         """ Write the board config to BOND, it takes effect at the next boot, see reboot()
         - a wrong config fails the BOND power up self test (VDUT/VBAT current, battery emulator)
+        - the stored jig_check is kept, see bond_config_jig_set()
 
         :param vbat_shunt_mohm: fitted R27 (INA226 VBAT shunt), mOhm
         :param vdut_shunt_mohm: fitted R50 (INA226 VDUT shunt), mOhm
         :param battemu_fitted: True if the battery emulator (VBAT) parts are fitted
         :return: {'success': True, 'method': 'bond_config_set',
                   'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50,
-                             'battemu_fitted': True}}
+                             'battemu_fitted': True, 'jig_check': 0}}
         """
         for name, mohm in (("vbat_shunt_mohm", vbat_shunt_mohm),
                            ("vdut_shunt_mohm", vdut_shunt_mohm)):
@@ -539,6 +626,27 @@ class A4401_BOND:
             return self._error('bond_config_set',
                                f'Invalid parameter battemu_fitted {battemu_fitted}')
         return self._call('bond_config_set', vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted)
+
+    def bond_config_jig_set(self, jig_check: int):
+        """ Write the power up jig check to BOND, it takes effect at the next boot, see reboot()
+        - the power up self test connects VDUT and VBAT.  With the check on, a jig that is closed
+          at power up shows SETUP:OPEN JIG and BOND waits up to 30 s for it to open before the
+          self test.  Still closed, setup fails with setup_fail_code 4096 (bit 12), open the jig
+          and restart BOND
+        - the jig switch is BUTTON1 (JIG_CLOSE_GPIO), use the level of JIG_CLOSED_STATE
+        - the other board config fields are kept
+
+        :param jig_check: JIG_CHECK_OFF (0, the default), JIG_CHECK_CLOSED_HIGH (1) BUTTON1 reads
+                          HIGH when the jig is closed, JIG_CHECK_CLOSED_LOW (2) BUTTON1 reads LOW
+                          when the jig is closed
+        :return: {'success': True, 'method': 'bond_config_jig_set',
+                  'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
+                             'battemu_fitted': True, 'jig_check': 1}}
+        """
+        if not isinstance(jig_check, int) or isinstance(jig_check, bool) or \
+                jig_check not in self.JIG_CHECK_CHOICES:
+            return self._error('bond_config_jig_set', f'Invalid parameter jig_check {jig_check}')
+        return self._call('bond_config_jig_set', jig_check)
 
     def reboot(self):
         """ Restart BOND, it runs its power up self test again (for example after bond_config_set)
@@ -551,6 +659,7 @@ class A4401_BOND:
         """ reset BOND to the DUT safe state (not a Teensy reset)
         - VDUT and VBAT disconnected, self test off, header DACs 0V, header GPOs idle
         - the battery emulator is enabled again if iox_vbat_en(False) turned it off
+        - a latched VDUT fault is cleared, see vdut_get_fault()
         :return: {'success': True, 'method': 'reset', 'result': {}}
         """
         return self._call('reset')
@@ -591,7 +700,14 @@ class A4401_BOND:
         :param sample_rate_ms: Millisecond delay between samples
         :return: {'success': True, 'method': 'read_adc', 'result': {'reading': <int>}}
         """
-        return self._call('read_adc', pin_number, sample_num, sample_rate_ms)
+        try:
+            timeout_s = self.RPC_TIMEOUT_S + sample_num * sample_rate_ms / 1000
+
+        except TypeError:
+            timeout_s = None  # the RPC rejects the arguments
+
+        return self._call('read_adc', pin_number, sample_num, sample_rate_ms,
+                          timeout_s=timeout_s)
 
     def init_gpio(self, pin_number, mode):
         """ Init GPIO
@@ -693,16 +809,27 @@ class A4401_BOND:
 
     def vdut_get_fault(self):
         """ VDUT TPS55289 faults
+        - VDUT is current limited to ~1.5 A (rated 1 A).  BOND checks the TPS55289 for faults:
+          an over voltage, a short that is still there after the TPS55289 restarts (~80 ms),
+          or an over current that lasts 50 ms, disconnects VDUT from the DUT and latches the
+          fault (latched True).  A short or over current that is over by then, such as the
+          DUT capacitance charging at vdut_con(True), is reported but not latched
+        - the fault keys are the faults seen since the last vdut_get_fault() call, and the
+          latched fault, not only the faults present now
+        - while latched, vdut_con(True) returns an error.  vdut_reset(), vdut_en(False) then
+          vdut_en(True), or reset() (start and end of each test) clears it
 
         :return: {'success': True, 'method': 'vdut_get_fault',
                   'result': {'short_protection': False, 'over_current_protection': False,
-                             'over_voltage_protection': False, 'mode': 'buck'}}
+                             'over_voltage_protection': False, 'latched': False,
+                             'mode': 'buck'}}
         """
         return self._call('vdut_get_fault')
 
     def vdut_reset(self):
         """ VDUT TPS55289 reset and re-init
         - VDUT is the TPS55289 default (5V) after this, use vdut_set() to change it
+        - clears a latched VDUT fault, see vdut_get_fault()
 
         :return: {'success': True, 'method': 'vdut_reset', 'result': {}}
         """
@@ -749,6 +876,7 @@ class A4401_BOND:
         """ VDUT SMPS Connect to DUT (relay), this is how to turn VDUT on/off at the DUT
         - set the voltage with vdut_set() first
         - there is no delay on BOND for voltages to settle
+        - vdut_con(True) returns an error while a VDUT fault is latched, see vdut_get_fault()
 
         :return: {'success': True, 'method': 'vdut_con',
                   'result': {'assert': False, 'level': False}}

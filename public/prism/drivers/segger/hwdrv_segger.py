@@ -10,6 +10,7 @@ import logging
 import pyudev
 from core.sys_log import pub_notice
 
+from public.prism.drivers.common.usb_sort import usb_path_sort_key
 from public.prism.drivers.segger.Segger import DRIVER_TYPE
 
 # Information:
@@ -113,7 +114,7 @@ class HWDriver(object):
                     self.seggers.append(_segger)
 
         # sort based on USB path, slot 0, 1, 2, etc
-        self.seggers = sorted(self.seggers, key=lambda d: d['usb_path'])
+        self.seggers = sorted(self.seggers, key=lambda d: usb_path_sort_key(d['usb_path']))
 
         # fix the slot IDs as the slot order is set by the USB path
         for idx, t in enumerate(self.seggers):

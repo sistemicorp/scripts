@@ -498,9 +498,11 @@ of the testing and the requirements of 'min' and 'max'.  Valid types are int, fl
 .. note::
 
     The types of `value`, `min` and `max` must agree.  A float `value` may use int or float limits
-    (the limits are converted to float).  An int `value` requires int limits, an int `value` with float
-    limits fails with RECORD_RESULT_INTERNAL_ERROR.  Values from ``subs`` of type `num` and from
-    instruments are often floats, convert with `float()` or `int()` as needed.
+    (the limits are converted to float).  An int `value` may use int limits, or float limits, in
+    which case the value is checked as a float (for example a reading of 0.0 that a JSON encoder
+    sent as 0).  A str `value` with limits, or a bool `value` with a float limit, fails with
+    RECORD_RESULT_INTERNAL_ERROR.  Values from ``subs`` of type `num` and from instruments are
+    often floats, convert with `float()` or `int()` as needed.
 
 
 .. note::

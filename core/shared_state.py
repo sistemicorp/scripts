@@ -54,7 +54,7 @@ class SharedState(object):
         self._shared[num]["context"] = info
 
     def context_get(self, num):
-        return self._shared[num].get("context", None)
+        return self._shared.get(num, {}).get("context", None)
 
     def rsrc_lock_get(self, name):
         """ get/add a new resource to lock... if resource is already created, return existing obj
@@ -135,9 +135,8 @@ class SharedState(object):
             self.logger.error("no drivers in list, length zero")
             return False
 
-        has_slot = False
-        if drivers[0].get("slot", False):
-            has_slot = True
+        # slot 0 is a slot, sort by slot only when every driver has one
+        has_slot = all(d.get("slot") is not None for d in drivers)
 
         with self.lock:
             if not shared:

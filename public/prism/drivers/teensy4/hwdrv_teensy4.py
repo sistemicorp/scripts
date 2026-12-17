@@ -11,6 +11,7 @@ import pyudev
 from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
 
+from public.prism.drivers.common.usb_sort import usb_path_sort_key
 from public.prism.drivers.teensy4.Teensy4 import Teensy4, DRIVER_TYPE
 
 
@@ -164,7 +165,7 @@ class HWDriver(object):
             return -1, DRIVER_TYPE, []
 
         # sort based on USB path, slot 0, 1, 2, etc
-        self.teensys = sorted(self.teensys, key=lambda d: d['usb_path'])
+        self.teensys = sorted(self.teensys, key=lambda d: usb_path_sort_key(d['usb_path']))
         # fix the slot IDs as the slot order is set by the USB path
         for idx, t in enumerate(self.teensys):
             t["id"] = idx

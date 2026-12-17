@@ -168,7 +168,8 @@ class ResultBaseKeysV1(ResultBaseClass):
         """ Check and store a measurement
         - performs a check on the value, returning one of ResultAPI.RECORD_RESULT_*
         - all values are stored as strings in the dB, converted here
-        - min/max/value should match types
+        - min/max/value should match types, an int value with a float limit is
+          checked as a float
 
         :param name: must be unique per test item
         :param force_fail: when set, forces measurement to fail
@@ -229,6 +230,12 @@ class ResultBaseKeysV1(ResultBaseClass):
             msg = "fail must be a script fail entry (dict), got {}".format(type(fail))
             self.logger.error(msg)
             return False, ResultAPI.RECORD_RESULT_INTERNAL_ERROR, msg
+
+        # an int value with float limits is checked as a float, e.g. a reading of 0.0 that
+        # a JSON encoder sent as 0
+        if isinstance(value, int) and not isinstance(value, bool) and \
+                (isinstance(min, float) or isinstance(max, float)):
+            value = float(value)
 
         if isinstance(value, float):
             if min is not None:

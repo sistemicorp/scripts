@@ -11,6 +11,7 @@ import logging
 from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
 
+from public.prism.drivers.common.usb_sort import usb_path_sort_key
 # import your hardware driver class, and details
 from public.prism.drivers.scanners.Scanners import Scanner, VERSION, DRIVER_TYPE, PLAY_POLL_SEC
 
@@ -77,7 +78,7 @@ class HWDriver(object):
             if any(m in manufacturer for m in self.SCANNER_MANUFACTURERS):
                 self.logger.info("{}: {}".format(manufacturer, device.device_path))
                 found.append(device.device_path)
-        return sorted(found)
+        return sorted(found, key=usb_path_sort_key)
 
     def discover_channels(self):
         """ Determine the number of channels, and populate hw drivers into shared state

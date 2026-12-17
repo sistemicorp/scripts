@@ -4,7 +4,11 @@ the brother_v0 example, and prism_dev shared driver checks.
 Run from the scripts repo root: python -m pytest tests
 No printer is used, the pyudev scan is replaced with a fake list.
 """
+import json
+import os
+import subprocess
 import sys
+import textwrap
 import types
 
 import pytest
@@ -98,6 +102,117 @@ def test_test_label_print_fails_is_error(monkeypatch, notices):
     num, drivers = discover(monkeypatch, [LP0], {"test_label": True})
     assert num == -1
     assert drivers == []
+
+
+# ---- print step ----------------------------------------------------------------
+
+PRINT_SCRIPT = os.path.join(os.path.dirname(hwdrv_module.__file__), "brother_ql",
+                            "brother_ql_print.py")
+
+FAKE_HELPERS = """
+import json, os
+
+def discover(backend_identifier=None):
+    return []
+
+def send(instructions, printer_identifier=None, backend_identifier=None, blocking=True):
+    with open(os.environ["FAKE_SEND_LOG"], "w") as f:
+        json.dump([instructions.decode(), printer_identifier, backend_identifier], f)
+    return json.loads(os.environ["FAKE_SEND_STATUS"])
+"""
+
+FAKE_BACKENDS = """
+available_backends = ['linux_kernel', 'network']
+
+def backend_factory(backend_name):
+    raise NotImplementedError
+
+def guess_backend(identifier):
+    if identifier.startswith('tcp://'):
+        return 'network'
+    if identifier.startswith('/dev/usb/'):
+        return 'linux_kernel'
+    raise ValueError(identifier)
+"""
+
+
+FAKE_OUTPUT_HELPERS = """
+def log_discovered_devices(available_devices):
+    pass
+
+def textual_description_discovered_devices(available_devices):
+    return ''
+"""
+
+
+def run_print_script(tmp_path, status, printer=LP0):
+    """ run brother_ql_print.py with a fake brother_ql package, send() returns status
+    :return: returncode, stdout, [instructions, printer, backend] passed to send() """
+    pkg = tmp_path / "fake" / "brother_ql"
+    (pkg / "backends").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "backends" / "__init__.py").write_text(textwrap.dedent(FAKE_BACKENDS))
+    (pkg / "backends" / "helpers.py").write_text(textwrap.dedent(FAKE_HELPERS))
+    (pkg / "output_helpers.py").write_text(textwrap.dedent(FAKE_OUTPUT_HELPERS))
+    label = tmp_path / "label.bin"
+    label.write_bytes(b"raster")
+    log = tmp_path / "send.json"
+    env = dict(os.environ, PYTHONPATH=str(tmp_path / "fake"), FAKE_SEND_LOG=str(log),
+               FAKE_SEND_STATUS=json.dumps(status))
+    p = subprocess.run([sys.executable, PRINT_SCRIPT, str(label), printer],
+                       capture_output=True, text=True, env=env, cwd=str(tmp_path), timeout=60)
+    sent = json.loads(log.read_text()) if log.exists() else None
+    return p.returncode, p.stdout, sent
+
+
+def status(outcome, did_print, errors=None):
+    return {"instructions_sent": True, "outcome": outcome, "did_print": did_print,
+            "ready_for_next_job": did_print,
+            "printer_state": None if errors is None else {"errors": errors}}
+
+
+def test_print_script_printed(tmp_path):
+    rc, out, sent = run_print_script(tmp_path, status("printed", True, []))
+    assert rc == 0
+    assert sent == ["raster", LP0, "linux_kernel"]
+    assert "outcome printed, did_print True" in out
+
+
+@pytest.mark.parametrize("st, rc", [
+    # the printer reported an error, like no media or cover open
+    (status("error", False, ["No media when printing"]), hwdrv_module.PRINT_EXIT_ERROR),
+    # "Printing completed" never arrived
+    (status("sent", False), hwdrv_module.PRINT_EXIT_NOT_CONFIRMED),
+])
+def test_print_script_not_printed_fails(tmp_path, st, rc):
+    """ [Unhappy] brother_ql_print.py exited 0, the label was reported as printed """
+    assert run_print_script(tmp_path, st)[0] == rc
+
+
+def test_print_script_network_backend_sent_is_ok(tmp_path):
+    """ [Edge] the network backend can not read the status back, sent is all it reports """
+    rc, _, sent = run_print_script(tmp_path, status("sent", False), printer="tcp://10.0.0.9")
+    assert rc == 0
+    assert sent[2] == "network"
+
+
+def test_print_label_fails_when_print_step_fails(monkeypatch, tmp_path):
+    """ _print_label() runs brother_ql_print.py and returns False on its exit code """
+    monkeypatch.setattr(BrotherQL, "WORKING_PATH", str(tmp_path))
+    cmds = []
+
+    class FakePopen:
+        def __init__(self, cmd, **kwargs):
+            cmds.append(cmd)
+            self.returncode = 0 if len(cmds) == 1 else hwdrv_module.PRINT_EXIT_NOT_CONFIRMED
+
+        def communicate(self, timeout=None):
+            return b"", b""
+
+    monkeypatch.setattr(hwdrv_module.subprocess, "Popen", FakePopen)
+    assert BrotherQL(0, LP0)._print_label("label.png") is False
+    assert os.path.samefile(cmds[1][1], PRINT_SCRIPT)
+    assert cmds[1][2:] == ["{}/label.bin".format(tmp_path), LP0]
 
 
 # ---- brother_v0 example ------------------------------------------------------
