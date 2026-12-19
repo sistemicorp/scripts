@@ -5,9 +5,11 @@ Sistemi Corporation, copyright, all rights reserved, 2022
 Martin Guthrie
 
 """
+import os
 import re
 import logging
 import threading
+import signal
 import subprocess
 
 
@@ -15,6 +17,56 @@ DRIVER_TYPE = "NRFJPROG"
 
 # nRF Command Line Tools are installed per station, see README.md
 NRFJPROG_PATH = './public/tools/nrf-command-line-tools/bin/nrfjprog'
+
+
+# returncode of a command stopped by its timeout, like the timeout(1) shell command
+RC_TIMEOUT = 124
+
+
+def run_cmd(cmd, timeout, **kwargs):
+    """ Run nrfjprog, capturing its text output, stopped after timeout seconds
+    - Prism can not interrupt a test item that is blocked in a driver call, a nrfjprog that
+      hangs (a probe that stops answering) would hold the channel until it exits
+    - the tool runs in its own process group, a timeout (or an exception while waiting, like
+      Ctrl-C) stops the group, so no part of it is left running holding the probe
+    - kept in this driver so the driver folder stands alone
+
+    :param cmd: <list> command and arguments
+    :param timeout: <float> seconds, None waits forever
+    :param kwargs: more subprocess.Popen() arguments, like env
+    :return: subprocess.CompletedProcess, returncode RC_TIMEOUT if the command was stopped
+             by the timeout, and stderr ends with a line saying so
+    """
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True, **kwargs)
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+
+    except subprocess.TimeoutExpired:
+        stdout, stderr = _stop(proc)
+        if stderr and not stderr.endswith("\n"):
+            stderr += "\n"
+        stderr += f"{cmd[0]} did not finish within {timeout} seconds, stopped\n"
+        return subprocess.CompletedProcess(cmd, RC_TIMEOUT, stdout, stderr)
+
+    except BaseException:
+        _stop(proc)
+        raise
+
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+
+
+def _stop(proc):
+    """ Stop the process group of proc, :return: stdout, stderr read so far """
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass  # already exited
+    try:
+        stdout, stderr = proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        stdout, stderr = "", ""
+    return stdout or "", stderr or ""
 
 
 def cli_version():
@@ -51,17 +103,22 @@ class NRFProg:
     """
 
     NRF_TARGET = "nrf52"
+    # nrfjprog is stopped if it runs longer, see run_cmd()
+    TIMEOUT_S = 60.0
 
-    def __init__(self, serial_num, target=NRF_TARGET):
+    def __init__(self, serial_num, target=NRF_TARGET, timeout_s=TIMEOUT_S):
         """ init
 
         :param serial_num: JLink serial number
-        :param loggerIn:
+        :param target: nrfjprog family, like nrf52
+        :param timeout_s: default seconds nrfjprog may run, keep it shorter than the
+                          test item timeout so a hung nrfjprog fails the item
         """
         self.lock = threading.Lock()
         self.logger = logging.getLogger()
         self.serial_num = serial_num
         self.target = target
+        self.timeout_s = timeout_s
 
     def init(self):
         """ init
@@ -93,10 +150,11 @@ class NRFProg:
         self.logger.info(target)
         self.target = target
 
-    def recover(self):
+    def recover(self, timeout_s=None):
         """ recover target
 
-        :return:
+        :param timeout_s: seconds nrfjprog may run, default self.timeout_s
+        :return: subprocess.CompletedProcess, returncode is not 0 on error or timeout
         """
         cmd = [NRFJPROG_PATH]
 
@@ -109,18 +167,19 @@ class NRFProg:
         msg = " ".join(cmd)
         self.logger.info(msg)
 
-        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        result = run_cmd(cmd, timeout_s or self.timeout_s)
         self.logger.info(result)
         return result
 
-    def program(self, file, sector_erase=True, verify=True, reset=True):
+    def program(self, file, sector_erase=True, verify=True, reset=True, timeout_s=None):
         """ program target
 
         :param file:
         :param sector_erase:
         :param verify:
         :param reset:
-        :return: subprocess.run object
+        :param timeout_s: seconds nrfjprog may run, default self.timeout_s
+        :return: subprocess.CompletedProcess, returncode is not 0 on error or timeout
         """
         cmd = [NRFJPROG_PATH]
 
@@ -147,7 +206,7 @@ class NRFProg:
         msg = " ".join(cmd)
         self.logger.info(msg)
 
-        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        result = run_cmd(cmd, timeout_s or self.timeout_s)
         self.logger.info(result.stdout.replace("\n\n", "\n"))
         return result
 

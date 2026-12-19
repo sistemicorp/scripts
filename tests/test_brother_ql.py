@@ -252,8 +252,8 @@ def running(pid, wait_s=2.0):
         try:
             with open("/proc/{}/stat".format(pid)) as f:
                 state = f.read().rsplit(")", 1)[1].split()[0]
-        except FileNotFoundError:
-            return False
+        except (FileNotFoundError, ProcessLookupError):
+            return False  # gone, also while it was read
         if state == "Z":
             return False
         if time.monotonic() > end:
