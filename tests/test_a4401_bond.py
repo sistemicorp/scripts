@@ -820,3 +820,47 @@ def test_connect_clears_closed_reason(monkeypatch):
     monkeypatch.setattr(bond_module, "Interface", FakeInterface)
     assert bond.connect()
     assert bond._closed_reason is None
+
+
+class OldFirmwareRPC(FakeRPC):
+    """A BOND running firmware 0.0.1"""
+
+    def call_method(self, name, *args):
+        if name == "version":
+            self.calls.append((name, args))
+            return json.dumps({"success": True, "method": name, "result": {"version": "0.0.1"}})
+        return super().call_method(name, *args)
+
+
+def test_init_records_firmware_mismatch():
+    """[Unhappy] the firmware version was only in the log"""
+    bond = make_bond(rpc=OldFirmwareRPC())
+    assert not bond.init()
+    assert bond.fw_mismatch == "0.0.1"
+    assert make_bond().fw_mismatch is None
+
+
+def test_hwdrv_notice_names_firmware_mismatch(fake_udev, monkeypatch):
+    """[Unhappy] a BOND with old firmware only gave 'no BOND found', or one BOND fewer"""
+    notices = []
+    monkeypatch.setattr(hwdrv_module, "pub_notice", lambda msg, **k: notices.append(msg))
+    monkeypatch.setattr(FakeHwdrvBond, "fw_mismatch", None, raising=False)
+    monkeypatch.setattr(FakeHwdrvBond, "my_version", FW_VERSION, raising=False)
+    original_init = FakeHwdrvBond.init
+
+    def init(self):
+        if self.port == "/dev/ttyACM8":
+            self.fw_mismatch = "0.0.1"
+            return False
+        return original_init(self)
+
+    monkeypatch.setattr(FakeHwdrvBond, "init", init)
+    fake_udev += [FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"),
+                  FakeUdevDevice("/dev/ttyACM8", "/usb3/3-2.8"),
+                  FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9")]
+    num, _, _ = hwdrv_module.HWDriver().discover_channels("hdr._json")
+    assert num == 1
+    fw = [n for n in notices if "firmware" in n]
+    assert len(fw) == 1  # not for ACM9, which failed for another reason
+    assert "/dev/ttyACM8" in fw[0] and "0.0.1" in fw[0] and FW_VERSION in fw[0]
+    assert "bond_update_0.scr" in fw[0]

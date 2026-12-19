@@ -316,6 +316,9 @@ Bug fixes,
 * [BUGFIX] A BOND header definition file with a header or pin number listed twice silently
   dropped the earlier entry, it is now an error
 * [BUGFIX] `A4401_BOND_cli.py` and `Teensy4_cli.py` without a command reported success
+* [BUGFIX] A BOND or Teensy4 running another firmware version than its driver was only reported
+  as `no BOND found` (or one channel fewer).  An error notice now names the port, the firmware
+  version and the version the driver needs
 
 
 Migration Guide
