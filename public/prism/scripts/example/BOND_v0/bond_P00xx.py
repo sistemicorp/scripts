@@ -784,11 +784,9 @@ class bond_P00xx(TestItem):
         """
         ctx = self.item_start()  # always first line of test
 
-        # self test load off, in case P1120/P1140 stopped part way
-        self.expect(self.teensy.iox_selftest(False))
-
-        # disconnect all power to the DUT
-        self.expect(self.teensy.iox_vbat_con(False))
-        self.expect(self.teensy.vdut_con(False))
+        # back to the DUT safe state, also after an item stopped part way: VDUT and VBAT
+        # disconnected, self test load off, header DACs 0V and header GPOs idle
+        if self.teensy is not None:
+            self.expect(self.teensy.reset())
 
         self.item_end()  # always last line of test

@@ -310,6 +310,11 @@ Bug fixes,
   when shared did not report finding more than one printer
 * [BUGFIX] `prism_dev.py` accepted a shared driver (0 channels) with no driver items, which Prism
   rejects
+* [BUGFIX] `teensy4_Update_0.scr` looked for the updated Teensy4 by the longest matching
+  device path, which could pick a neighbouring USB port, or fail when the `ttyACM` number changed
+  (for example `ttyACM10` to `ttyACM9`).  It now finds the Teensy4 on the same USB port.
+* [BUGFIX] The BOND example teardown (`BOND990_TEARDOWN`) only switched off VDUT, VBAT and the
+  self test load, it now calls `reset()`, which also sets the header DACs to 0V and the GPOs idle
 * [BUGFIX] `prism_dev.py` cut test item bullets at 50 characters, Prism at 60, so a long
   measurement bullet lost its PASS/FAIL in `prism_dev.py` only
 * [BUGFIX] `A4401_BOND` and `teensy4` calls waited forever for a board that stayed on USB but
