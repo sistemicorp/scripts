@@ -14,6 +14,7 @@ import pyudev
 
 from public.prism.drivers.common.list_serial import serial_ports
 from public.prism.drivers.teensy4.Teensy4 import Teensy4
+from public.prism.drivers.teensy4.hwdrv_teensy4 import teensy_ports
 
 DRIVER_TYPE = "TEENSY4_PROG"
 DRIVER_TYPE_UPDATE = "TEENSY4"  # matches Teensy4 driver type
@@ -311,42 +312,29 @@ class teensy4_P00xx(TestItem):
 
         self.item_end()  # always last line of test
 
-    def _find_matching_ttyACM_from_usb_path(self, ref_path):
-        """ Find longest matching USB path
-        - the USB path might look different on different systems...
-        - TODO: find out how to break the path down to the port mapping on the hub.
-                it would be better to match port hubs.  Today, just looking for longest match
-                which will include the port.
-
-        Example USB Device path:
-        'usb_path': '/devices/pci0000:00/0000:00:08.1/0000:03:00.3/usb1/1-2/1-2.1/1-2.1.4/'
-                    '1-2.1.4.1/1-2.1.4.1:1.0/tty/ttyACM3'
-
-        :param ref_path: path to find the longest match
-        :return: string port (example ttyACM0)
+    @staticmethod
+    def _usb_device_path(tty_device_path):
+        """ USB device path of a ttyACM device path
+        - '/devices/.../usb1/1-2/1-2.1/1-2.1:1.0/tty/ttyACM3' -> '/devices/.../usb1/1-2/1-2.1'
+        - the USB device path is set by the hub port, so it is the same after the
+          Teensy re-enumerates, even when the ttyACM number changes
         """
-        # find the matching tty port from the usb_path
-        port = None
-        match_len = 0
-        context = pyudev.Context()
-        for device in context.list_devices(subsystem='tty'):
-            _node = str(device.device_node)
-            if "ttyACM" in _node:
-                device_path = device.device_path
-                self.logger.info(f"{_node}, {device_path}")
-                # compare strings to find longest matching
-                _idx = 0
-                while _idx < len(self._teensy_usb_path):
-                    if device_path[_idx] == self._teensy_usb_path[_idx]:
-                        if _idx > match_len:
-                            port = _node
-                            match_len = _idx
+        return os.path.dirname(tty_device_path.split('/tty/')[0])
 
-                    _idx += 1
+    def _find_matching_ttyACM_from_usb_path(self, ref_path):
+        """ Find the Teensy port on the same USB device path as ref_path
+        - only Teensy ports are considered, see teensy_ports()
 
-                self.logger.info(f"{port} {match_len}")
+        :param ref_path: tty device path of the Teensy before the update
+        :return: port (example /dev/ttyACM0), or None
+        """
+        ref_usb = self._usb_device_path(ref_path)
+        for port, device_path in teensy_ports():
+            self.logger.info(f"{port}, {device_path}")
+            if self._usb_device_path(device_path) == ref_usb:
+                return port
 
-        return port
+        return None
 
     def UPD020_verify(self):
         """ Verify Teensy
