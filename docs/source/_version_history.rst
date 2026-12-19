@@ -235,6 +235,11 @@ Bug fixes,
 * [BUGFIX] The `pre-commit` hook failed with no message when there is no release tag, it now
   says so.  `prism_dev.py`: drivers with a `slot` field were not sorted by slot when the first
   driver was slot 0
+* [BUGFIX] `brother_ql`: a label the printer did not print (cover open, no media, no
+  confirmation) was reported as printed.  `brother_ql_print.py` now exits with 2 when the
+  printer reports an error and 3 when it does not confirm the print, and the print fails.  A
+  print helper that timed out (cover open) was left running, holding the printer, and printed
+  its label later, it is now stopped
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start
