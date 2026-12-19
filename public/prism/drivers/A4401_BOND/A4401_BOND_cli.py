@@ -165,8 +165,9 @@ def parse_args():
                                      action='store',
                                      type=int,
                                      choices=[0, 1, 2],
-                                     help='0 off (default), 1 BUTTON1 HIGH is jig closed, '
-                                          '2 BUTTON1 LOW is jig closed',
+                                     help='0 off (default), 1 the jig switch (BUTTON1, '
+                                          'read_gpio 6) reads 1 when the jig is closed, '
+                                          '2 it reads 0 when the jig is closed',
                                      default=None, required=True)
     subp.add_parser('reboot', help='restart BOND, it runs its power up self test again')
 

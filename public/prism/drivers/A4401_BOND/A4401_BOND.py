@@ -144,8 +144,8 @@ class A4401_BOND:
     SHUNT_MOHM_CHOICES = [200, 50]  # fitted R27/R50 values, the first is the default
     # power up jig check, see bond_config_jig_set()
     JIG_CHECK_OFF = 0          # no check, the default
-    JIG_CHECK_CLOSED_HIGH = 1  # BUTTON1 reads HIGH when the jig is closed
-    JIG_CHECK_CLOSED_LOW = 2   # BUTTON1 reads LOW when the jig is closed
+    JIG_CHECK_CLOSED_HIGH = 1  # BUTTON1 reads 1 when the jig is closed (JIG_CLOSED_STATE 1)
+    JIG_CHECK_CLOSED_LOW = 2   # BUTTON1 reads 0 when the jig is closed
     JIG_CHECK_CHOICES = [JIG_CHECK_OFF, JIG_CHECK_CLOSED_HIGH, JIG_CHECK_CLOSED_LOW]
 
     LDO_MV_MIN = 600
@@ -643,12 +643,14 @@ class A4401_BOND:
           at power up shows SETUP:OPEN JIG and BOND waits up to 30 s for it to open before the
           self test.  Still closed, setup fails with setup_fail_code 4096 (bit 12), open the jig
           and restart BOND
-        - the jig switch is BUTTON1 (JIG_CLOSE_GPIO), use the level of JIG_CLOSED_STATE
+        - the jig switch is BUTTON1 (JIG_CLOSE_GPIO): use the value read_gpio(JIG_CLOSE_GPIO)
+          returns with the jig closed, the same as JIG_CLOSED_STATE.  The wrong one treats an open
+          jig as closed: SETUP:OPEN JIG with the jig open, and setup goes on when it is closed
         - the other board config fields are kept
 
         :param jig_check: JIG_CHECK_OFF (0, the default), JIG_CHECK_CLOSED_HIGH (1) BUTTON1 reads
-                          HIGH when the jig is closed, JIG_CHECK_CLOSED_LOW (2) BUTTON1 reads LOW
-                          when the jig is closed
+                          1 when the jig is closed (the jig switch on BOND), JIG_CHECK_CLOSED_LOW
+                          (2) BUTTON1 reads 0 when the jig is closed
         :return: {'success': True, 'method': 'bond_config_jig_set',
                   'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
                              'battemu_fitted': True, 'jig_check': 1}}
