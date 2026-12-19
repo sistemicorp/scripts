@@ -208,9 +208,15 @@ screenshots.
   impedance of less than 10k, otherwise a voltage buffer on the Pogo board, see
   :ref:`_coverage:ADC Source Impedance`.  The Prism Assistant checks this when it plans test
   coverage and Pogo boards (Prism Assistant 0.5.7)
+* `ctx.record.measurement()`: an int value with a float `min`/`max` is checked as a float,
+  instead of failing with `INTERNAL_ERROR`
 
 Bug fixes,
 
+* [BUGFIX] `prism_dev.py` result record: a SKIP or DISABLED item replaced a PASS result while
+  the script ran, and a later item replaced a `TIMEOUT` or `INTERNAL_ERROR`.  The result now
+  keeps the first failing state, a record with no items fails, and the RUID is no longer
+  changed when the result is written, so a label printed during the test matches the record
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start
