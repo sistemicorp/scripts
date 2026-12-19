@@ -1,4 +1,4 @@
-prev_commit=58a0d2366f48e685215e5228e096b914355b3e5a
-date=2026-12-19 10:50:33 -0500
-branch=pr73-subs
-version=0.9-149
+prev_commit=42677aa8507e06a41ea8d81c082798bda973880c
+date=2026-12-19 10:53:11 -0500
+branch=pr73-hook-sharedstate
+version=0.9-151
