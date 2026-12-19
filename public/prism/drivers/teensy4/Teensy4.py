@@ -9,8 +9,9 @@ import os
 import json
 import threading
 import re
+import struct
 from simple_rpc import Interface
-from serial import SerialException
+from serial import SerialException, SerialTimeoutException
 
 try:
     # run locally
@@ -21,6 +22,46 @@ except ImportError:
 
 
 DRIVER_TYPE = "TEENSY4"
+
+
+def _raise_on_short_read(connection):
+    """ Make a read on the simpleRPC serial port raise SerialTimeoutException when it times out
+    - with a timeout, pyserial returns fewer bytes than asked for. simple_rpc then raises
+      struct.error, or for a string answer keeps reading empty bytes forever
+
+    :param connection: the serial port of a simple_rpc Interface
+    """
+    serial_read = connection.read
+
+    def read(size=1):
+        data = serial_read(size)
+        if len(data) < size:
+            raise SerialTimeoutException(f"no answer within {connection.timeout} s")
+        return data
+
+    connection.read = read
+
+
+def _open_rpc(port, timeout_s):
+    """ Open a simpleRPC Interface whose reads time out
+    - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
+      for a board that stays on USB but stops answering
+
+    :param port: serial port
+    :param timeout_s: read timeout in seconds
+    :return: simple_rpc Interface
+    """
+    rpc = Interface(port, autoconnect=False)
+    rpc._connection.timeout = timeout_s
+    _raise_on_short_read(rpc._connection)
+    try:
+        rpc.open()
+
+    except Exception:
+        rpc._connection.close()
+        raise
+
+    return rpc
 
 
 class Teensy4:
@@ -55,6 +96,9 @@ class Teensy4:
     GPIO_NUMBER_MIN = 0
     GPIO_NUMBER_MAX = 41
 
+    # RPC read timeout, every RPC answers within milliseconds, read_adc() adds its sampling time
+    RPC_TIMEOUT_S = 10.0
+
     # LED test indicators GPIO numbers and whether they are active_high, GPIO None is not used
     TEST_INDICATORS = {
         "pass": {'gpio': 20, 'active_high': True},
@@ -76,6 +120,7 @@ class Teensy4:
         self._lock = threading.Lock()
         self.port = port
         self.rpc = None
+        self._closed_reason = None  # why _call() closed the port, see _call()
         self._jig_closed_last = None
 
         self.my_version = self._get_version()
@@ -92,7 +137,8 @@ class Teensy4:
 
         if self.rpc is None:
             try:
-                self.rpc = Interface(self.port)
+                self.rpc = _open_rpc(self.port, self.RPC_TIMEOUT_S)
+                self._closed_reason = None
 
             except Exception as e:
                 self.logger.error(e)
@@ -140,12 +186,13 @@ class Teensy4:
     # - function names should all begin with "_"
     # - functions are all private to this class
 
-    def _call(self, method, *args, squelch=False):
+    def _call(self, method, *args, squelch=False, timeout_s=None):
         """ Call an RPC method on the Teensy
 
         :param method: RPC method name
         :param args: RPC arguments
         :param squelch: True does not log the call or a successful answer
+        :param timeout_s: read timeout in seconds, None is RPC_TIMEOUT_S
         :return: {'success': <True/False>, 'method': <method>, 'result': {...}}
         """
         with self._lock:
@@ -153,12 +200,34 @@ class Teensy4:
                 self.logger.info(f"{method} {args}" if args else method)
 
             if self.rpc is None:
+                if self._closed_reason:
+                    return self._error(method, f"not connected, {self._closed_reason}")
                 return self._error(method, "not connected")
 
             try:
+                timeout_s = timeout_s or self.RPC_TIMEOUT_S
+                connection = getattr(self.rpc, "_connection", None)  # the simple_rpc serial port
+                if connection is not None and connection.timeout != timeout_s:
+                    connection.timeout = timeout_s
+
                 answer = self.rpc.call_method(method, *args)
 
-            except (SerialException, OSError, ValueError, TypeError) as e:
+            except SerialTimeoutException as e:
+                # a late answer could be read as the answer to a later RPC, close the port.
+                # No reconnect: a Teensy that stopped answering would make every later call wait
+                # for the timeout.  Later calls fail with "not connected, ..." until the driver
+                # is opened again (Prism opens drivers when the script is loaded)
+                self.logger.error(f"{method}: {e}, closing {self.port}")
+                self._closed_reason = (f"{self.port} closed after {method} timed out, "
+                                       "check the Teensy, then load the script again")
+                try:
+                    self.rpc.close()
+                except (SerialException, OSError) as close_e:
+                    self.logger.error(close_e)
+                self.rpc = None
+                return self._error(method, f"{e}, {self._closed_reason}")
+
+            except (SerialException, OSError, ValueError, TypeError, struct.error) as e:
                 self.logger.error(f"{method}: {e}")
                 return self._error(method, str(e))
 
@@ -322,7 +391,14 @@ class Teensy4:
         :param sample_rate_ms: Millisecond delay between samples
         :return: {'success': True, 'method': 'read_adc', 'result': {'reading': <int>}}
         """
-        return self._call('read_adc', pin_number, sample_num, sample_rate_ms)
+        try:
+            timeout_s = self.RPC_TIMEOUT_S + sample_num * sample_rate_ms / 1000
+
+        except TypeError:
+            timeout_s = None  # the RPC rejects the arguments
+
+        return self._call('read_adc', pin_number, sample_num, sample_rate_ms,
+                          timeout_s=timeout_s)
 
     def init_gpio(self, pin_number, mode):
         """ Init GPIO

@@ -414,6 +414,10 @@ its pins.
 * `hwdrv_teensy4_prog` programs the firmware into a new Teensy4, with one Teensy4 connected,
   `teensy4_ProgFresh_0.scr`.  `teensy4_Update_0.scr` updates the firmware.
 * The firmware version is checked, a Teensy4 running another version is not used.
+* A call that gets no answer within 10 s (`Teensy4.RPC_TIMEOUT_S`, `read_adc` adds its sampling
+  time) returns an error and closes the Teensy4's port, so a late answer is not read as the answer
+  to a later call.  Every later call returns `not connected, <port> closed after <call> timed
+  out`: check the Teensy4, then load the script again.  Before, the call waited forever.
 * Building the firmware, see `public/prism/drivers/teensy4/server/README.md`
 
 
@@ -432,6 +436,10 @@ digital pins, a DUT supply and a battery emulator, see :doc:`BOND <prism_bond>`.
 * `hwdrv_A4401_BOND_update` updates the firmware of BONDs that are already programmed,
   `bond_update_0.scr`.  It accepts any firmware version, and makes one channel per BOND, in USB
   path order.
+* A call that gets no answer within 20 s (`A4401_BOND.RPC_TIMEOUT_S`, `read_adc` adds its
+  sampling time) returns an error and closes the BOND's port, as for `teensy4` above.  Every later
+  call returns `not connected, <port> closed after <call> timed out`: check the BOND, then load
+  the script again.
 * Setup and pin rules, see `public/prism/drivers/A4401_BOND/README.md`
 
 
