@@ -7,11 +7,36 @@ Martin guthrie
 """
 import os
 import logging
+import re
 import pyudev
 from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
 
 from public.prism.drivers.stlinkv3mods.STLINK import STLINKprog, DRIVER_TYPE, cli_version
+
+
+# Channel order by USB path, kept in this driver so the driver folder stands alone.
+# A plain string sort puts port 10 before port 2 ('1-10' < '1-2', '1-3.10' < '1-3.2').  The text
+# up to the USB bus ('.../usb1') compares as text, so devices on different host controllers keep
+# the order of a string sort, the rest compares its numbers as numbers.
+_USB_BUS = re.compile(r"/usb(\d+)(/|$)")
+_USB_NUMBERS = re.compile(r"(\d+)")
+
+
+def usb_path_sort_key(path):
+    """ Sort key for a USB device path (pyudev device.device_path), port 2 before port 10
+
+    :param path: <str> for example /devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3.2/..., None or ''
+                 sorts first
+    :return: key, (text up to the USB bus number, [text, number, text, ...])
+    """
+    path = path or ""
+    m = _USB_BUS.search(path)
+    if not m:
+        return path, []
+    split = m.start(1)
+    parts = _USB_NUMBERS.split(path[split:])
+    return path[:split], [int(p) if i % 2 else p for i, p in enumerate(parts)]
 # switch path when debugging, see main code at bottom
 # from STLINK import STLINKprog, DRIVER_TYPE, cli_version
 
@@ -147,7 +172,7 @@ class HWDriver(object):
                     self.stlinks.append(_stlink)
 
         # sort based on USB path, slot 0, 1, 2, etc
-        self.stlinks = sorted(self.stlinks, key=lambda d: d['usb_path'])
+        self.stlinks = sorted(self.stlinks, key=lambda d: usb_path_sort_key(d['usb_path']))
         # fix the slot IDs as the slot order is set by the USB path
         for idx, t in enumerate(self.stlinks):
             t["id"] = idx
