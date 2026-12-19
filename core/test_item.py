@@ -110,12 +110,15 @@ class TestItem(object):
             raise TestItemStopped()
 
     def add_key(self, key, value, slot=None):
-        """ Add keys to the suite test record
+        """ Add keys to the suite test record, same as ctx.record.add_key()
         - keys are things that the backend database would create keys on
         :param key:
         :param value:
+        :param slot: if not specified, the next available slot is used
+        :return: True if succeeded, False otherwise
         """
-        self._record.add_key(key, value, slot)
+        record = self._record if self._record is not None else self.con.record
+        return record.add_key(key, value, slot)
 
     def item_start(self):
         return self.con.item_start()
