@@ -6,6 +6,7 @@ No BOND hardware is used, the simpleRPC link is replaced with a fake.
 import json
 import logging
 import os
+import re
 import runpy
 import struct
 import sys
@@ -479,6 +480,39 @@ def test_bond_config_set_sends_values():
     assert ("bond_config_set", (200, 50, False)) in bond.rpc.calls
 
 
+@pytest.mark.parametrize("jig_check", [-1, 3, True, "1", 1.0, None])
+def test_bond_config_jig_set_rejects(jig_check):
+    """[Unhappy] an invalid power up jig check is refused before it reaches BOND"""
+    bond = make_bond()
+    response = bond.bond_config_jig_set(jig_check)
+    assert not response["success"]
+    assert response["method"] == "bond_config_jig_set"
+    assert "bond_config_jig_set" not in bond.rpc.names()
+
+
+@pytest.mark.parametrize("jig_check", [A4401_BOND.JIG_CHECK_OFF, A4401_BOND.JIG_CHECK_CLOSED_HIGH,
+                                       A4401_BOND.JIG_CHECK_CLOSED_LOW])
+def test_bond_config_jig_set_sends_value(jig_check):
+    """[Happy] 0 off, 1 BUTTON1 HIGH closed, 2 BUTTON1 LOW closed, as the firmware numbers them"""
+    bond = make_bond()
+    assert bond.bond_config_jig_set(jig_check)["success"]
+    assert bond.rpc.calls[-1] == ("bond_config_jig_set", (jig_check,))
+
+
+def test_jig_check_firmware_rpc_matches_driver():
+    """[Edge] the driver calls an RPC the firmware exports, with the same values"""
+    server = os.path.join(DRIVER_DIR, "server", "teensy4_server")
+    with open(os.path.join(server, "teensy4_server.ino")) as f:
+        assert "bond_config_jig_set, \"bond_config_jig_set:" in f.read()
+    with open(os.path.join(server, "bond_config.h")) as f:
+        header = f.read()
+    assert "String bond_config_jig_set(int jig_check);" in header
+    for name, value in (("OFF", A4401_BOND.JIG_CHECK_OFF),
+                        ("CLOSED_HIGH", A4401_BOND.JIG_CHECK_CLOSED_HIGH),
+                        ("CLOSED_LOW", A4401_BOND.JIG_CHECK_CLOSED_LOW)):
+        assert re.search(rf"#define BOND_CONFIG_JIG_{name}\s+{value}\b", header)
+
+
 class FakeCliConfigBond(FakeCliBond):
     """Stands in for A4401_BOND in the CLI, records the config calls."""
     calls = []
@@ -493,6 +527,10 @@ class FakeCliConfigBond(FakeCliBond):
 
     def bond_config_set(self, vbat, vdut, battemu):
         FakeCliConfigBond.calls.append(("bond_config_set", vbat, vdut, battemu))
+        return {"success": True}
+
+    def bond_config_jig_set(self, jig_check):
+        FakeCliConfigBond.calls.append(("bond_config_jig_set", jig_check))
         return {"success": True}
 
     def reboot(self):
@@ -511,6 +549,8 @@ class FakeCliConfigBond(FakeCliBond):
 @pytest.mark.parametrize("argv, expected", [
     (["bond_config_set", "--vbat-shunt-mohm", "200", "--vdut-shunt-mohm", "50",
       "--battemu-fitted", "0"], ["connect", ("bond_config_set", 200, 50, False), "reboot"]),
+    (["bond_config_jig_set", "--jig-check", "2"],
+     ["connect", ("bond_config_jig_set", 2), "reboot"]),
     (["status"], ["connect", "status"]),
     (["pd_status"], ["connect", "pd_status"]),
 ])
