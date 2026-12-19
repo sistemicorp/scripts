@@ -145,11 +145,43 @@ def test_nrfprog_default_timeout(monkeypatch):
 
 # ---- stlinkv3mods -----------------------------------------------------------------------------
 
+@pytest.mark.parametrize("cmd, expected", [
+    # the serial goes in the connect option, after the port
+    (["-c", "port=SWD", "-w", "fw.hex"], ["-c", "port=SWD", "sn=" + SN, "-w", "fw.hex"]),
+    (["--connect", "port=SWD", "freq=4000", "-e", "all"],
+     ["--connect", "port=SWD", "sn=" + SN, "freq=4000", "-e", "all"]),
+    (["-c"], ["-c", "sn=" + SN]),
+    # already selects a probe
+    (["-c", "port=SWD", "sn=123"], ["-c", "port=SWD", "sn=123"]),
+    (["-c", "port=SWD SN=123"], ["-c", "port=SWD SN=123"]),
+    # no connect option, no probe used
+    (["--list"], ["--list"]),
+])
+def test_stlink_serial_in_connect_option(cmd, expected):
+    """[Unhappy] sn= was a bare argument, outside the connect option, STM32_Programmer_CLI
+    ignored it and used the first probe"""
+    assert STLINKprog(SN)._with_sn(cmd) == expected
+
+
+@pytest.mark.parametrize("cmd", [["-c port=SWD", "-v"], ["--connect=port=SWD"],
+                                 ["-w", "f", "-c port=SWD"]])
+def test_stlink_connect_option_one_string_is_refused(tmp_path, monkeypatch, cmd):
+    """[Unhappy] review: a connect option as one string got no sn=, the first probe was used"""
+    ran = tmp_path / "ran"
+    monkeypatch.setattr(STLINKprog, "STLINK_CLI_PATH", tool(tmp_path, "touch {}".format(ran)))
+    stlink = STLINKprog(SN)
+    assert stlink._with_sn(cmd) is None
+    result = stlink.cli_cmd(cmd)
+    assert result.returncode != 0
+    assert "probe is not selected" in result.stderr
+    assert not ran.exists()
+
+
 def test_stlink_cli_cmd(tmp_path, monkeypatch):
     monkeypatch.setattr(STLINKprog, "STLINK_CLI_PATH", tool(tmp_path, 'echo "$@"'))
     result = STLINKprog(SN).cli_cmd(["-c", "port=SWD", "-v"])
     assert result.returncode == 0
-    assert result.stdout.split() == ["sn=" + SN, "-c", "port=SWD", "-v"]
+    assert result.stdout.split() == ["-c", "port=SWD", "sn=" + SN, "-v"]
 
 
 def test_stlink_hung_cli_times_out(tmp_path, monkeypatch):
