@@ -341,6 +341,9 @@ Checks of the ``subs`` section, when linting a script before substitution (see
 
 Warnings,
 
+* an ``items`` list with only one item.  Use a SETUP and a TEARDOWN item; the Prism script status
+  shows progress by counting items, and only works with more than one item.
+* a disabled last item, the last item is the teardown
 * an item field that looks like a typo of ``enable``, ``timeout``, ``args`` or ``fail``, for
   example ``"timout"``.  Items may carry other fields for your code, read as ``ctx.item.<field>``.
 * the last item of a test is disabled.  The last item is the teardown and should always run.

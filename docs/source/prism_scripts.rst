@@ -299,7 +299,10 @@ See ``public/prism/scripts/example/prod_v0/tst00xx.py`` for usage.
 
 ``items``
 
-* a list of test ``items``, at least one
+* a list of test ``items``, at least one, and usually at least two: a first SETUP item and a
+  last TEARDOWN item (the last item runs even after a fail).  The Prism script status
+  shows progress by counting items, so it only works with more than one item.  The script
+  linter warns about a list with only one item.
 * the system will execute these tests in order
 * `Validate` checks that every ``id`` is a function in `module`, ``args`` and ``options`` are
   objects, and any ``timeout`` is a positive number
