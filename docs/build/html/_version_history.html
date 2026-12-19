@@ -246,6 +246,8 @@ BONDs named in its <cite>BondName</cite> field (or <cite>BOND_ALL</cite>).  <cit
 <cite>–name</cite>).  See <a class="reference internal" href="prism_bond.html#bond-name"><span class="std std-ref">BOND Name</span></a>.  The Prism Assistant asks for a BOND naming
 scheme (Prism Assistant 0.5.9).  Update each BOND with <cite>bond_update_0.scr</cite>, see Migration Guide</p></li>
 <li><p><cite>prism_dev.py –sub KEY=VALUE</cite> gives a script sub its value, instead of its default</p></li>
+<li><p>Script linter: warns about an <code class="docutils literal notranslate"><span class="pre">items</span></code> list with only one item, use a SETUP and a TEARDOWN
+item, see <a class="reference internal" href="_development.html#script-lint"><span class="std std-ref">Script Lint</span></a></p></li>
 <li><p>BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
 <cite>public/prism/drivers/A4401_BOND</cite>, so you can change it for your product, and a change to
 Sistemi’s BOND driver can’t break them.  Take Sistemi’s BOND commits into your copy one at a
@@ -343,6 +345,8 @@ logged out.  Syncs now wait until the Script Runner is exited.</p></li>
 out.  Prism now refuses a script sync while a user is logged in.</p></li>
 <li><p>[BUGFIX] Logging out of Prism left the Script Runner loaded, which blocked syncs.  Logging out
 now exits the Script Runner, once any running tests finish.</p></li>
+<li><p>[BUGFIX] Prism logged out an operator who was watching a long test.  The idle timeout now starts
+when the test ends.</p></li>
 <li><p>[BUGFIX] Prism allowed a second user to log in from another browser</p></li>
 <li><p>[BUGFIX] A Prism browser closed without logging out blocked other browsers from logging in
 until the idle timeout.  Closing the browser now logs out, and a login can take over the

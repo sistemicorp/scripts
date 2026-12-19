@@ -70,6 +70,9 @@
 <p>Logging out exits the Script Runner.  If channels are still testing, the tests finish first, then
 the Script Runner exits, unless a User logs in before then.  A User logged out for being idle
 leaves the Script Runner loaded.</p>
+<p>A User is logged out after 10 minutes without activity.  This time does not count while a test is
+running, it starts when the test ends.  See <cite>session_inactive_timeout_s</cite> in
+<a class="reference internal" href="_deployment.html#deploy-settings-file"><span class="std std-ref">settings.json</span></a>.</p>
 <p>Closing the browser (every Prism page) logs the User out a few seconds later.  This aborts any
 running tests and exits the Script Runner.</p>
 <p>If a User is logged in from another browser, the login page names them and offers

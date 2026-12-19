@@ -358,6 +358,9 @@ must not reuse a top level key (error)</p></li>
 </ul>
 <p>Warnings,</p>
 <ul class="simple">
+<li><p>an <code class="docutils literal notranslate"><span class="pre">items</span></code> list with only one item.  Use a SETUP and a TEARDOWN item; the Prism script status
+shows progress by counting items, and only works with more than one item.</p></li>
+<li><p>a disabled last item, the last item is the teardown</p></li>
 <li><p>an item field that looks like a typo of <code class="docutils literal notranslate"><span class="pre">enable</span></code>, <code class="docutils literal notranslate"><span class="pre">timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">args</span></code> or <code class="docutils literal notranslate"><span class="pre">fail</span></code>, for
 example <code class="docutils literal notranslate"><span class="pre">&quot;timout&quot;</span></code>.  Items may carry other fields for your code, read as <code class="docutils literal notranslate"><span class="pre">ctx.item.&lt;field&gt;</span></code>.</p></li>
 <li><p>the last item of a test is disabled.  The last item is the teardown and should always run.</p></li>

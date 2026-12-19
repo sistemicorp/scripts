@@ -321,7 +321,10 @@ is recorded as <cite>TIMEOUT</cite>, which is a fail.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">items</span></code></p>
 <ul class="simple">
-<li><p>a list of test <code class="docutils literal notranslate"><span class="pre">items</span></code>, at least one</p></li>
+<li><p>a list of test <code class="docutils literal notranslate"><span class="pre">items</span></code>, at least one, and usually at least two: a first SETUP item and a
+last TEARDOWN item (the last item runs even after a fail).  The Prism script status
+shows progress by counting items, so it only works with more than one item.  The script
+linter warns about a list with only one item.</p></li>
 <li><p>the system will execute these tests in order</p></li>
 <li><p><cite>Validate</cite> checks that every <code class="docutils literal notranslate"><span class="pre">id</span></code> is a function in <cite>module</cite>, <code class="docutils literal notranslate"><span class="pre">args</span></code> and <code class="docutils literal notranslate"><span class="pre">options</span></code> are
 objects, and any <code class="docutils literal notranslate"><span class="pre">timeout</span></code> is a positive number</p>

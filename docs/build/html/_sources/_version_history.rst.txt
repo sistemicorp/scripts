@@ -217,6 +217,8 @@ screenshots.
   `--name`).  See :ref:`prism_bond:BOND Name`.  The Prism Assistant asks for a BOND naming
   scheme (Prism Assistant 0.5.9).  Update each BOND with `bond_update_0.scr`, see Migration Guide
 * `prism_dev.py --sub KEY=VALUE` gives a script sub its value, instead of its default
+* Script linter: warns about an ``items`` list with only one item, use a SETUP and a TEARDOWN
+  item, see :ref:`_development:Script Lint`
 * BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
   `public/prism/drivers/A4401_BOND`, so you can change it for your product, and a change to
   Sistemi's BOND driver can't break them.  Take Sistemi's BOND commits into your copy one at a
@@ -314,6 +316,8 @@ Bug fixes,
   out.  Prism now refuses a script sync while a user is logged in.
 * [BUGFIX] Logging out of Prism left the Script Runner loaded, which blocked syncs.  Logging out
   now exits the Script Runner, once any running tests finish.
+* [BUGFIX] Prism logged out an operator who was watching a long test.  The idle timeout now starts
+  when the test ends.
 * [BUGFIX] Prism allowed a second user to log in from another browser
 * [BUGFIX] A Prism browser closed without logging out blocked other browsers from logging in
   until the idle timeout.  Closing the browser now logs out, and a login can take over the
