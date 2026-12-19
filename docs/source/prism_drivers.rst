@@ -376,6 +376,11 @@ channels.
 * Prism uses the host BlueZ through the D-Bus mount in `prism.sh`.
 * Loading a script fails if the Bluetooth adapter is off or missing.  Test the host with
   `python3 blelistener_cli.py scan -t 30` from the driver folder.
+* A product's units usually advertise the same UUID, and the listener is shared by all
+  channels, so `is_uid_present()` can match another unit nearby.  `since=` only matches a device
+  seen at or after a time, such as the start of the item, which drops a unit that has stopped
+  advertising.  A unit that is still advertising passes `since=`, only `address=` (the DUT's
+  address, from its label or read over the jig) tells it apart, see `prod_v0/tstBLExx.py`.
 
 
 scanners
