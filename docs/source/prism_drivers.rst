@@ -446,6 +446,9 @@ a Nordic nRF DK.
   `nrfjprog`.
 * The nRF Command Line Tools are installed on each station, see the note above and
   `public/prism/drivers/nrfprog/README.md`.
+* `nrfjprog` is stopped after `timeout_s` (default 60 s, `NRFProg(timeout_s=)` or per call
+  `program(..., timeout_s=)`), and the call returns an error (return code 124).  A hung
+  `nrfjprog` held the channel.  Pass a longer `timeout_s` for a large image.
 
 
 stlinkv3mods
@@ -458,6 +461,8 @@ STLINK-V3MODS.
 * One channel per probe, in USB path order.  A probe that fails the version check is skipped.
 * STM32CubeProgrammer is installed on each station, see the note above and
   `public/prism/drivers/stlinkv3mods/README.md`.
+* `STM32_Programmer_CLI` is stopped after `timeout_s` (default 60 s, `STLINKprog(timeout_s=)`
+  or per call `cli_cmd(..., timeout_s=)`), and the call returns an error (return code 124).
 
 
 prism_play
