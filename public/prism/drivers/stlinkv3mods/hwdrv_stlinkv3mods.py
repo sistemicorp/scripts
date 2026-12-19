@@ -148,7 +148,9 @@ class HWDriver(object):
                     # for a in device.attributes.available_attributes:
                     #    self.logger.info(f"{a} - {str(device.attributes.get(a))}")
 
-                    sn = device.attributes.get("serial").decode("utf-8").lstrip("0")
+                    # keep leading zeros, STM32_Programmer_CLI needs the serial as the
+                    # probe reports it (unlike a J-Link serial, it is not a decimal number)
+                    sn = device.attributes.get("serial").decode("utf-8").strip()
                     self.logger.info(
                         f"Found device: {str(device.attributes.get('product'))}, sn {sn}, "
                         f"{device.device_path}")

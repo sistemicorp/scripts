@@ -207,16 +207,19 @@ def stlink_attributes(serial):
     return {"manufacturer": b"STMicroelectronics", "product": b"STLINK-V3", "serial": serial}
 
 
-def test_stlink_channel_order(udev, monkeypatch):
+def test_stlink_channel_order_and_serial(udev, monkeypatch):
+    """ [Unhappy] leading zeros were stripped from the probe serial, which is hex, and
+    STM32_Programmer_CLI did not find the probe """
     monkeypatch.setattr(stlink_hwdrv, "cli_version", lambda: (True, "2.22.0"))
     monkeypatch.setattr(STLINKprog, "version",
                         lambda self: subprocess.CompletedProcess([], 0, "", ""))
-    udev += [FakeDevice(PORT_10, attributes=stlink_attributes(b"3600383234511733353533")),
-             FakeDevice(PORT_2, attributes=stlink_attributes(b"29001F3234510B33353533"))]
+    udev += [FakeDevice(PORT_10, attributes=stlink_attributes(b"003600383234511733353533")),
+             FakeDevice(PORT_2, attributes=stlink_attributes(b"0029001F3234510B33353533\n"))]
     num, _, drivers = stlink_hwdrv.HWDriver().discover_channels()
     assert num == 2
     assert [(d["id"], d["unique_id"]) for d in drivers] == [
-        (0, "29001F3234510B33353533"), (1, "3600383234511733353533")]
+        (0, "0029001F3234510B33353533"), (1, "003600383234511733353533")]
+    assert drivers[1]["hwdrv"].serial_num == "003600383234511733353533"
 
 
 def test_scanners_order(udev):

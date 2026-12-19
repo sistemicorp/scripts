@@ -242,6 +242,11 @@ Bug fixes,
   printer reports an error and 3 when it does not confirm the print, and the print fails.  A
   print helper that timed out (cover open) was left running, holding the printer, and printed
   its label later, it is now stopped
+* [BUGFIX] `stlinkv3mods`: `sn=` was passed outside the connect option, where
+  `STM32_Programmer_CLI` ignores it and uses the first probe found, so on a station with more
+  than one probe a channel could program another channel's DUT.  It is now in the connect
+  option (`-c port=SWD sn=<serial>`), and the serial keeps its leading zeros, the CLI needs them.
+  A connect option given as one string is refused, see Migration Guide
 * [BUGFIX] Channel order by USB path sorted port 10 before port 2 (`teensy4`, `A4401_BOND`,
   `nrfprog`, `stlinkv3mods`, `segger`, `scanners`), see Migration Guide
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
@@ -312,6 +317,10 @@ Migration Guide
 
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
+* `stlinkv3mods`: the probe serial number (`unique_id`, `serial_num`, recorded as `stlink_sn`
+  in the example) keeps its leading zeros, it no longer matches records made before.  Pass
+  `cli_cmd()` each part of the connect option as its own string, `["-c", "port=SWD"]`, a
+  `"-c port=SWD"` string is refused.
 * Channels ordered by USB path (`teensy4`, `A4401_BOND`, `nrfprog`, `stlinkv3mods`, `segger`,
   `scanners`) compare port numbers as numbers.  A station with a device on USB port 10 or
   higher, or on bus `usb10` or higher, can get new channel numbers, check the jig labels.
