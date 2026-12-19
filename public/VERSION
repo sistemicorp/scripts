@@ -1,4 +1,4 @@
-prev_commit=9b936467dfadd0d6ff8f8ff4f3e21c2c78a7e582
-date=2026-12-19 11:19:44 -0500
-branch=pr73-stlink-sn
-version=0.9-161
+prev_commit=c9f9d53890a7b6f1ef15c0a615233c0d545074c5
+date=2026-12-19 11:43:40 -0500
+branch=bond-fw-notice
+version=0.9-163
