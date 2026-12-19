@@ -8,8 +8,12 @@ set -e
 
 VERSION_FILE=public/VERSION
 
+if ! tag=$(git describe --tags --abbrev=0 2>/dev/null); then
+    echo "pre-commit: no release tag found, create one, see 'Create a Tag' in the" \
+         "development docs" >&2
+    exit 1
+fi
 branch=$(git rev-parse --abbrev-ref HEAD)
-tag=$(git describe --tags --abbrev=0)
 count=$(git rev-list --count "$tag"..HEAD)
 prev_commit=$(git rev-parse HEAD)
 date=$(date "+%Y-%m-%d %H:%M:%S %z")

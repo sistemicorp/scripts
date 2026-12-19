@@ -148,7 +148,8 @@ Example commands to create (and push) a tag,
         git push origin --tags
 
 The version uses the most recent tag (`git describe --tags`).  For example, version `0.9.12` is
-the 12th commit after tag `0.9`.  `scripts` already has tags (for example
+the 12th commit after tag `0.9`.  Without a tag the `pre-commit` hook stops the commit and says
+so.  `scripts` already has tags (for example
 `0.8`), you can remove them from your fork,
 
 ::
