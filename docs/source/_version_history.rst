@@ -225,6 +225,9 @@ Bug fixes,
   `INTERNAL_ERROR` or `TIMEOUT` item did not stop later modules.  The enabled items that did not
   run are now recorded as INC, an item that returns without `item_end()`, or calls
   `item_end([])`, as `INTERNAL_ERROR`, and `self.add_key()` in an item works
+* [BUGFIX] `prism_subs.py` replaced parts of longer names (`%%Lot` in `%%LotNumber`), did not
+  escape quotes or backslashes in the values, and accepted a `num` value that is not a number.
+  `prism_dev.py` now stops with an error for such a value instead of crashing
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start

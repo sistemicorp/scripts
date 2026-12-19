@@ -43,11 +43,18 @@ def find_sub_items_replace(script_text, replacements):
     - replacements that are of type "num", also need to remove surrounding quotes,
       a bit of a hack to do it here, but thats where we are...
 
+    - only the whole name is replaced, "%%Lot" does not replace the start of "%%LotNumber"
+    - a "str" value is JSON escaped, a "num" value must be a number
+
     :param script_text:
     :param replacements: list of replacement dicts, [{'Lot': '12345'}, ...]
-    :return:
+    :return: script text, or None on error
     """
-    script = jstyleson.loads(script_text)
+    try:
+        script = jstyleson.loads(script_text)
+    except Exception as e:
+        logger.error(f"script is not valid JSON: {e}")
+        return None
     script_subs = script.pop("subs", {})
     logger.debug(script_subs)
     logger.info(replacements)
@@ -55,10 +62,21 @@ def find_sub_items_replace(script_text, replacements):
     def _sub_replace(k, v, t):
         #  In order to do the subs correctly, we need to know if the sub is
         #  a string or a num, to know whether the quotes ("") should be removed or not.
+        #  :return: script text, or None if a num value is not a number
+        v = str(v)
         if t == "num":
-            return script_text.replace('"%%{}"'.format(k), str(v))
+            try:
+                number = json.loads(v)
+            except ValueError:
+                number = None
+            if isinstance(number, bool) or not isinstance(number, (int, float)):
+                logger.error(f"sub {k} value {v} must be a number")
+                return None
+            pattern, value = r'"%%{}"'.format(re.escape(k)), v
         else:
-            return script_text.replace("%%{}".format(k), str(v))
+            # the sub is inside a JSON string, escape quotes and backslashes
+            pattern, value = r'%%{}(?!\w)'.format(re.escape(k)), json.dumps(v)[1:-1]
+        return re.sub(pattern, lambda m: value, script_text)
 
     for r in replacements:
         for k, v in r.items():
@@ -73,6 +91,8 @@ def find_sub_items_replace(script_text, replacements):
 
             logger.info(f"{k} -> {v}")
             script_text = _sub_replace(k, v, script_subs[k]["type"])
+            if script_text is None:
+                return None
 
             # inner substitutions
             if "subs" in script_subs[k]:
@@ -82,6 +102,8 @@ def find_sub_items_replace(script_text, replacements):
                         _val = script_subs[k]['subs'][v][inner_k]["val"]
                         logger.info(f"{k} -> {v} {inner_k} --> {_val}")
                         script_text = _sub_replace(inner_k, _val, _type)
+                        if script_text is None:
+                            return None
 
     return script_text
 
@@ -151,8 +173,13 @@ if __name__ == "__main__":
          {"TST010Max": "9"}
          ]
     final_script_text = find_sub_items_replace(script_text, s)
+    if final_script_text is None:
+        logger.error("substitution failed")
+        exit(1)
     # rename subs key so that prism_dev.py will not error
-    final_script_text = final_script_text.replace("subs", "subs1", 1)
+    final_script = jstyleson.loads(final_script_text)
+    final_script = {("subs1" if k == "subs" else k): v for k, v in final_script.items()}
+    final_script_text = json.dumps(final_script, indent=2)
     logger.info(final_script_text)
 
     if args.write:  # save output to file for use with prism_dev.py

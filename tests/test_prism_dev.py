@@ -1,6 +1,6 @@
 """Tests for the prism_dev.py runner: fail_fast, items that don't end, exceptions,
-jig_reset/close at the end of a run, exit codes, and the prism_result_scan.py helper it
-uses.
+jig_reset/close at the end of a run, exit codes, and the prism_result_scan.py and
+prism_subs.py helpers it uses.
 
 Run from the scripts repo root: python -m pytest tests
 No hardware: the test items and the driver are fakes installed in sys.modules.
@@ -16,6 +16,7 @@ import prism_dev
 import prism_result_scan
 from core import test_item
 from core.shared_state import SharedState
+from prism_subs import find_sub_items_replace
 from public.prism.api import ResultAPI
 
 MODULE = "fake_dev_items"
@@ -310,3 +311,49 @@ def test_result_scan_main_exit_code(tmp_path, capsys, monkeypatch):
     f = write_result(tmp_path, ["a.x", "a.x"])
     monkeypatch.setattr(sys, "argv", ["prism_result_scan.py", "--result", f])
     assert prism_result_scan.main() == 1
+
+
+# ---- prism_subs -------------------------------------------------------------------------
+
+SUBS_SCRIPT = {"subs": {"Lot": {"type": "str"}, "LotNumber": {"type": "str"},
+                        "Max": {"type": "num"}},
+               "info": {"lot": "%%Lot", "lot_number": "%%LotNumber", "lots": "%%Lot/%%Lot"},
+               "max": "%%Max"}
+
+
+def subs(replacements):
+    text = find_sub_items_replace(json.dumps(SUBS_SCRIPT), replacements)
+    return None if text is None else json.loads(text)
+
+
+def test_subs_whole_name_only():
+    # [Edge] "%%Lot" does not replace the start of "%%LotNumber", in either order
+    for order in [[{"Lot": "L1"}, {"LotNumber": "N2"}], [{"LotNumber": "N2"}, {"Lot": "L1"}]]:
+        script = subs(order + [{"Max": "9"}])
+        assert script["info"] == {"lot": "L1", "lot_number": "N2", "lots": "L1/L1"}
+        assert script["max"] == 9
+
+
+def test_subs_str_value_escaped():
+    # [Edge] quotes and backslashes in a value stay in the string
+    value = 'a "b" c:\\d'
+    script = subs([{"Lot": value}, {"LotNumber": "x"}, {"Max": "1.5"}])
+    assert script["info"]["lot"] == value
+    assert script["max"] == 1.5
+
+
+@pytest.mark.parametrize("value", ["abc", "", "true", "1,2"])
+def test_subs_num_not_a_number(value):
+    # [Unhappy] a num sub must be a number, not invalid JSON
+    assert subs([{"Max": value}]) is None
+
+
+def test_subs_invalid_script_text():
+    # [Unhappy]
+    assert find_sub_items_replace("{not json", [{"Lot": "1"}]) is None
+
+
+def test_apply_sub_defaults_bad_num_default():
+    # [Unhappy] a num sub default that is not a number fails, it does not crash
+    script = {"subs": {"Max": {"type": "num", "default": "nine"}}, "max": "%%Max"}
+    assert prism_dev.apply_sub_defaults(script) is None
