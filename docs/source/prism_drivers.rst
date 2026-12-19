@@ -113,7 +113,8 @@ that channel's own drivers.  `get_drivers(None, type=...)` returns only the shar
 A driver can support both, with a script argument.  For example, the `brother_ql` and
 `agilent_dso_usb_1` drivers with `{"shared": true}` expect one instrument shared by all
 channels, and finding more than one is an error.  Without it, there is one instrument per
-channel, in USB hub port order::
+channel, in USB hub port order.  Port numbers in the USB path compare as numbers, port 2 comes
+before port 10::
 
     "drivers": ["public.prism.drivers.fake.hwdrv_fake",
                 ["public.prism.drivers.brother_ql.hwdrv_brother_ql", {"shared": true}]]
