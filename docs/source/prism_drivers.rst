@@ -463,6 +463,11 @@ STLINK-V3MODS.
   `public/prism/drivers/stlinkv3mods/README.md`.
 * `STM32_Programmer_CLI` is stopped after `timeout_s` (default 60 s, `STLINKprog(timeout_s=)`
   or per call `cli_cmd(..., timeout_s=)`), and the call returns an error (return code 124).
+* `cli_cmd()` adds the probe serial number to the connect option, `-c port=SWD sn=<serial>`,
+  which is how `STM32_Programmer_CLI` selects the probe.  Give each part of the command as its
+  own string, `["-c", "port=SWD", "-w", <file>]`.  A connect option as one string
+  (`"-c port=SWD"`) is refused, as the probe could not be selected.  The serial number keeps its
+  leading zeros, as the probe reports it.
 
 
 prism_play
