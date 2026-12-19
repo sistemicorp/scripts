@@ -363,6 +363,11 @@ Brother QL label printer (QL-700) on USB, to print a label such as a serial numb
   per channel, in USB hub port order.
 * `{"test_label": true}` - print a test label when the script loads, the script fails
   validation if it cannot print.
+* A print fails when the printer reports an error (no media, cover open) or does not confirm
+  that it printed.  With the cover open the printer does not take the label, the print fails
+  after 30 s, and the driver stops its print helper, so the label is not printed later.
+  Close the cover, remove a partly printed label, and switch the printer off and on to clear
+  its error.
 
 
 ble_listener
