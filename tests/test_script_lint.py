@@ -304,6 +304,22 @@ def test_disabled_teardown_warns(lint):
     assert "last item is the teardown and should be enabled" in msgs
 
 
+def test_one_item_warns(lint):
+    # [Unhappy] one item has no separate SETUP and TEARDOWN, warn but no error
+    script = copy.deepcopy(SCRIPT)
+    script["tests"][0]["items"] = [{"id": "SETUP"}]
+    findings = lint(script=script)
+    assert errors(findings) == []
+    assert [str(f) for f in warnings(findings)] == [
+        "WARN tests[0].items: only one item, use a SETUP and a TEARDOWN item "
+        "(the Prism status shows progress from the item count)"]
+
+
+def test_two_items_do_not_warn(lint):
+    # [Edge] SETUP and TEARDOWN is the smallest script without the warning
+    assert lint(script=_one_item("SETUP")) == []
+
+
 @pytest.mark.parametrize("drivers, expect", [
     ([], "must be a non-empty list"),
     ([["a", "b", "c"]], "must be a module string or [module, args]"),

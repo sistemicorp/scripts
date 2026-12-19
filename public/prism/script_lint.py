@@ -312,8 +312,13 @@ def _lint_tests(script, out):
                 out.append(Finding(LEVEL_ERROR, iwhere + " fail",
                                    "msg must be a string of at most {} characters".format(
                                        FAIL_MSG_MAX_LEN)))
+        if len(items) == 1:
+            out.append(Finding(LEVEL_WARN, where + ".items",
+                               "only one item, use a SETUP and a TEARDOWN item "
+                               "(the Prism status shows progress from the item count)"))
         last = items[-1]
-        if isinstance(last, dict) and last.get("enable", True) in (False, "false"):
+        if len(items) > 1 and isinstance(last, dict) \
+                and last.get("enable", True) in (False, "false"):
             out.append(Finding(LEVEL_WARN, "{}.items[{}]".format(where, len(items) - 1),
                                "last item is the teardown and should be enabled"))
     return sound
