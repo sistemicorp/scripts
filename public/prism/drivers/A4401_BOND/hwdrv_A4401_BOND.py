@@ -14,6 +14,11 @@ from core.sys_log import pub_notice
 
 from public.prism.drivers.A4401_BOND.A4401_BOND import A4401_BOND, DRIVER_TYPE
 
+# bound here, the tests stand in for A4401_BOND
+NAME_MAX = A4401_BOND.NAME_MAX
+name_valid = A4401_BOND.name_valid
+NAME_ALL = A4401_BOND.NAME_ALL
+
 
 # Channel order by USB path, kept in this driver so the driver folder stands alone.
 # A plain string sort puts port 10 before port 2 ('1-10' < '1-2', '1-3.10' < '1-3.2').  The text
@@ -95,14 +100,19 @@ class HWDriver(object):
       "config": {
         # drivers: list of code to initialize the test environment, must be specified
         "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND",
-                     "<path to pogo_hdr_definition._json>"]]
+                     {"hdr_def": "<path to pogo_hdr_definition._json>",
+                      "name": "<BOND name>"}]]
       },
 
     drivers is a list, so multiple HWDriver can be installed.
 
     Finds attached BONDs (A4401, Teensy4 based) running the Prism simpleRPC server
-    (see teensy_ports()), one channel per BOND, in USB path order.  A BOND that fails
-    init() or unique_id() is skipped.
+    (see teensy_ports()) whose name is "name", one channel per BOND, in USB path order.
+    BONDs with another name are left alone, they can belong to another station or another
+    kind of jig on the same computer.  A BOND that fails init() or unique_id() is skipped.
+    The BOND name is set with bond_progfresh_0.scr or bond_config_0.scr, see
+    A4401_BOND.bond_config_set().  The name BOND_ALL (A4401_BOND.NAME_ALL) uses every BOND,
+    whatever its name, for example to self test all the attached BONDs.
     """
     SFN = os.path.basename(__file__)
     VERSION = "0.0.1"
@@ -116,7 +126,9 @@ class HWDriver(object):
     def discover_channels(self, scriptArgs=None):
         """ Determine the number of channels, and populate hw drivers into shared state
 
-        :param scriptArgs: path to the pogo header pin definition file
+        :param scriptArgs: {"hdr_def": <path to the pogo header pin definition file>,
+                            "name": <BOND name, only BONDs with this name are used,
+                                     BOND_ALL every BOND>}
 
         [ {"id": i,                    # ~slot number of the channel (see Note 1)
            "version": <VERSION>,       # version of the driver
@@ -132,6 +144,8 @@ class HWDriver(object):
 
            # not part of the required block
            "unique_id": <unique_id>,   # unique id of the hardware (for tracking purposes)
+           "name": <name>,             # the BOND name, scriptArgs name
+           "config": <dict>,           # the BOND board config, see A4401_BOND.bond_config_get()
            ...                         # you may add your own key/values
           }, ...
         ]
@@ -151,16 +165,32 @@ class HWDriver(object):
         """
         sender = "{}.{}".format(self.SFN, __class__.__name__)  # for debug purposes
 
+        args_error = self._args_error(scriptArgs)
+        if args_error:
+            self.logger.error(args_error)
+            pub_notice(f"HWDriver:{self.SFN}: {args_error}", sender=sender,
+                       type=NOTICE_TYPE.ERROR)
+            return -1, DRIVER_TYPE, []
+        hdr_def, name = scriptArgs["hdr_def"], scriptArgs["name"]
+
+        other_names = []  # BONDs found with another name, for the notice when none match
         port_candidates = teensy_ports()
         self.logger.info("Serial Ports to look for Teensy {}".format(port_candidates))
         for port, usb_path in port_candidates:
-            self.logger.info(f"Trying teensy at {port}, using header pin definition {scriptArgs}")
+            self.logger.info(f"Trying teensy at {port}, name {name}, header pin definition "
+                             f"{hdr_def}")
             hwdrv = A4401_BOND(port,
                                loggerIn=logging.getLogger("teensy.try"),
-                               header_def_filename=scriptArgs)
+                               header_def_filename=hdr_def,
+                               name=name)
             if not hwdrv.init():
-                self.logger.error("failed on {}...".format(port))
                 hwdrv.close()
+                if getattr(hwdrv, "name_mismatch", None):
+                    self.logger.info(f"skipped BOND {port}, looking for {name}, "
+                                     f"{hwdrv.config_summary()}")
+                    other_names.append(hwdrv.name_mismatch)
+                    continue
+                self.logger.error("failed on {}...".format(port))
                 if getattr(hwdrv, "fw_mismatch", None):
                     # without this the operator only sees 'no BOND found', or one BOND fewer
                     pub_notice(f"HWDriver:{self.SFN}: BOND {port} runs firmware "
@@ -179,6 +209,8 @@ class HWDriver(object):
                        "version": self.VERSION,
                        "hwdrv": hwdrv,
                        "unique_id": answer['result']['unique_id'],
+                       "name": name,
+                       "config": hwdrv.config,  # board config, see A4401_BOND.bond_config_get()
                        "usb_path": usb_path,
                        "close": hwdrv.close,
                        # NOTE: !! If not using jig_closed_detect this should be NONE !!
@@ -187,12 +219,16 @@ class HWDriver(object):
                        "jig_reset": hwdrv.jig_reset}
 
             self.logger.info(_teensy)
+            self.logger.info(f"found BOND {port} {_teensy['unique_id']}, "
+                             f"{hwdrv.config_summary()}")
             self.teensys.append(_teensy)
 
         self._num_chan = len(self.teensys)
         if self._num_chan == 0:
-            pub_notice("HWDriver:{}: no BOND found".format(self.SFN), sender=sender,
-                       type=NOTICE_TYPE.ERROR)
+            msg = f"HWDriver:{self.SFN}: no BOND named {name} found"
+            if other_names:
+                msg += f", found BONDs named {', '.join(sorted(set(other_names)))}"
+            pub_notice(msg, sender=sender, type=NOTICE_TYPE.ERROR)
             return -1, DRIVER_TYPE, []
 
         # sort based on USB path, slot 0, 1, 2, etc
@@ -203,9 +239,29 @@ class HWDriver(object):
 
         self.logger.info(self.teensys)
 
-        pub_notice("HWDriver:{}: Found {}!".format(self.SFN, self._num_chan), sender=sender)
+        named = "(any name)" if name == NAME_ALL else f"named {name}"
+        pub_notice(f"HWDriver:{self.SFN}: Found {self._num_chan} BOND {named}!", sender=sender)
         self.logger.info("Done: {} channels".format(self._num_chan))
         return self._num_chan, DRIVER_TYPE, self.teensys
+
+    @staticmethod
+    def _args_error(scriptArgs):
+        """ Check the script driver arguments, see discover_channels()
+
+        :return: None when they are good, else the error message
+        """
+        usage = '{"hdr_def": <header definition file>, "name": <BOND name>}'
+        if not isinstance(scriptArgs, dict):
+            return f"driver arguments must be {usage}, got {scriptArgs!r}"
+        unknown = set(scriptArgs) - {"hdr_def", "name"}
+        if unknown:
+            return f"unknown driver arguments {sorted(unknown)}, expected {usage}"
+        if not isinstance(scriptArgs.get("hdr_def"), str) or not scriptArgs["hdr_def"]:
+            return f"driver argument hdr_def is missing, expected {usage}"
+        if not name_valid(scriptArgs.get("name")):
+            return (f"driver argument name {scriptArgs.get('name')!r} is missing or invalid, "
+                    f"1 to {NAME_MAX} characters A-Z a-z 0-9 _ - .")
+        return None
 
     def num_channels(self):
         return self._num_chan
@@ -229,5 +285,6 @@ if __name__ == '__main__':
     logger.setLevel(logging.INFO)
 
     d = HWDriver()
-    d.discover_channels()
+    d.discover_channels({"hdr_def": "public/prism/drivers/A4401_BOND/pogo_hdr_definition._json",
+                         "name": A4401_BOND.NAME_DEFAULT})
     logger.info("Number channels: {}".format(d.num_channels()))

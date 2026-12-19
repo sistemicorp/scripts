@@ -11,9 +11,20 @@
 //    may cause the Teensy to change ports, and mess up the hwdrv init.
 // 3) Arduino IDE must not be running else it will jump in and mess things up when Teensy reboots.
 // 4) The jig does not need to be closed, no Pogo board is needed.
+// 5) Type the name of the BONDs to update in the BondName field, only BONDs with that name are
+//    updated, the others are left alone.  BOND shows its name on the bottom display line at
+//    boot.  A BOND with firmware before 0.4.0 has no name, it is EXAMPLE (its name after the
+//    update).  BOND_ALL updates every BOND.  The update keeps the BOND name and board config.
+//    With prism_dev.py give the name with --sub BondName=<name>.
 //
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 {
+  "subs": {
+    "BondName": {
+      "title": "BOND name to update (1-15 of A-Z a-z 0-9 _ - .), BOND_ALL for every BOND",
+      "type" : "str", "widget": "textinput", "regex": "^[A-Za-z0-9_.-]{1,15}$"
+    }
+  },
   "info": {
     "product": "BOND",
     "bom": "a4401",
@@ -22,7 +33,8 @@
   },
   "config": {
     "fail_fast": true,
-    "drivers": ["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update"]
+    "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update",
+                 {"target": "%%BondName"}]]
   },
   "tests": [
     {

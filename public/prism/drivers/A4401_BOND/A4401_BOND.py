@@ -147,6 +147,11 @@ class A4401_BOND:
     JIG_CHECK_CLOSED_HIGH = 1  # BUTTON1 reads 1 when the jig is closed (JIG_CLOSED_STATE 1)
     JIG_CHECK_CLOSED_LOW = 2   # BUTTON1 reads 0 when the jig is closed
     JIG_CHECK_CHOICES = [JIG_CHECK_OFF, JIG_CHECK_CLOSED_HIGH, JIG_CHECK_CLOSED_LOW]
+    # BOND name, picks the BONDs of a station, see bond_config_set() and hwdrv_A4401_BOND
+    NAME_MAX = 15
+    NAME_DEFAULT = "EXAMPLE"  # a BOND with no name set (new, or firmware before 0.4.0)
+    NAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]{1,15}")
+    NAME_ALL = "BOND_ALL"  # in script arguments: every BOND, whatever its name, never set
 
     LDO_MV_MIN = 600
     LDO_MV_MAX = 3900
@@ -164,7 +169,14 @@ class A4401_BOND:
     # if that FW is not running, there is probably a problem!  See method init().
     _version_file = os.path.join(os.path.dirname(__file__), "server/teensy4_server/version.h")
 
-    def __init__(self, port, loggerIn=None, header_def_filename=None):
+    def __init__(self, port, loggerIn=None, header_def_filename=None, name=None):
+        """
+        :param port: serial port
+        :param loggerIn: logger
+        :param header_def_filename: header definition file, see init()
+        :param name: None or NAME_ALL (any BOND), or init() fails on a BOND with another name
+                     (name_mismatch is set)
+        """
 
         if loggerIn:
             self.logger = loggerIn
@@ -172,6 +184,9 @@ class A4401_BOND:
             self.logger = StubLogger()
 
         self._header_def_filename = header_def_filename
+        self._name = name
+        self.name_mismatch = None  # BOND name read by init() when it is not name
+        self.config = None  # board config read by init(), see bond_config_get()
 
         self._lock = threading.Lock()
         self.port = port
@@ -195,6 +210,8 @@ class A4401_BOND:
                               Allows access to other functions (used after FW update)
         :param configure_headers: False reads and checks the header definition file, but does
                               not send it to BOND, BOND keeps its previous configuration
+        - with a name (see __init__), a BOND with another name fails before it is configured,
+          name_mismatch holds its name
         :return: <True/False> whether Teensy SimpleRPC connection was created
         """
         self.logger.info(f"installing BOND on port {self.port} using {self._header_def_filename}")
@@ -215,6 +232,12 @@ class A4401_BOND:
             self.logger.error("version does not match, "
                               f"Python: {self.my_version} "
                               f"Arduino: {version_response['result']['version']}")
+            return False
+
+        if not self._read_config():
+            return False
+
+        if self._name not in (None, self.NAME_ALL) and not self._name_check():
             return False
 
         status_response = self.status()
@@ -498,6 +521,52 @@ class A4401_BOND:
 
         return m[0]
 
+    @classmethod
+    def name_valid(cls, name):
+        """ True when name is a valid BOND name: 1 to NAME_MAX characters, A-Z a-z 0-9 _ - .
+        """
+        return isinstance(name, str) and cls.NAME_PATTERN.fullmatch(name) is not None
+
+    @classmethod
+    def name_settable(cls, name):
+        """ True when name can be written to BOND: name_valid() and not NAME_ALL
+        """
+        return cls.name_valid(name) and name != cls.NAME_ALL
+
+    def config_summary(self):
+        """ One line summary of the board config read by init(), for logs and notices
+        """
+        c = self.config
+        if not c:
+            return "config not read"
+        return (f"name {c.get('name')}, R50 {c.get('vdut_shunt_mohm')} R27 "
+                f"{c.get('vbat_shunt_mohm')} mOhm (cal {c.get('vdut_shunt_cal_mohm', 0):.1f} "
+                f"{c.get('vbat_shunt_cal_mohm', 0):.1f}), battemu "
+                f"{'fitted' if c.get('battemu_fitted') else 'not fitted'}, "
+                f"jig_check {c.get('jig_check')}")
+
+    def _read_config(self):
+        """ init(): read the board config into self.config, and log it
+        """
+        answer = self.bond_config_get()
+        if not answer["success"]:
+            self.logger.error(f"Unable to get the BOND config {answer}")
+            return False
+        self.config = answer["result"]
+        self.logger.info(f"BOND {self.port} {self.config_summary()}")
+        return True
+
+    def _name_check(self):
+        """ init(): the BOND name must be the name this driver was made with
+        - checked before the BOND is configured, a BOND of another station is left as it is
+        """
+        bond_name = self.config.get("name")
+        if bond_name != self._name:
+            self.name_mismatch = bond_name
+            self.logger.info(f"BOND name {bond_name}, looking for {self._name}")
+            return False
+        return True
+
     def _jig_close_check(self):
         if self.JIG_CLOSE_GPIO is None:
             self.logger.info("Jig Closed Detector not defined (None)")
@@ -609,13 +678,15 @@ class A4401_BOND:
         - BOND reads it at boot, an empty config is set to the defaults (200 mOhm shunts,
           battery emulator fitted), which are the parts of every BOND before the config existed
         - jig_check: the power up jig check, see bond_config_jig_set(), 0 (off) by default
+        - name: the BOND name, see bond_config_set(), NAME_DEFAULT when none was set
         :return: {'success': True, 'method': 'bond_config_get',
                   'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
-                             'battemu_fitted': True, 'jig_check': 0}}
+                             'battemu_fitted': True, 'jig_check': 0, 'name': 'EXAMPLE'}}
         """
         return self._call('bond_config_get')
 
-    def bond_config_set(self, vbat_shunt_mohm: int, vdut_shunt_mohm: int, battemu_fitted: bool):
+    def bond_config_set(self, vbat_shunt_mohm: int, vdut_shunt_mohm: int, battemu_fitted: bool,
+                        name: str):
         """ Write the board config to BOND, it takes effect at the next boot, see reboot()
         - a wrong config fails the BOND power up self test (VDUT/VBAT current, battery emulator)
         - the stored jig_check is kept, see bond_config_jig_set()
@@ -623,19 +694,28 @@ class A4401_BOND:
         :param vbat_shunt_mohm: fitted R27 (INA226 VBAT shunt), mOhm
         :param vdut_shunt_mohm: fitted R50 (INA226 VDUT shunt), mOhm
         :param battemu_fitted: True if the battery emulator (VBAT) parts are fitted
+        :param name: BOND name, 1 to NAME_MAX (15) characters, A-Z a-z 0-9 _ - .  The script
+                     driver arguments of hwdrv_A4401_BOND name the BONDs it uses.  NAME_ALL
+                     (BOND_ALL) is refused, in driver arguments it means every BOND.  BOND shows it
+                     on the bottom display line at boot
         :return: {'success': True, 'method': 'bond_config_set',
                   'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50,
-                             'battemu_fitted': True, 'jig_check': 0}}
+                             'battemu_fitted': True, 'jig_check': 0, 'name': 'EXAMPLE'}}
         """
-        for name, mohm in (("vbat_shunt_mohm", vbat_shunt_mohm),
-                           ("vdut_shunt_mohm", vdut_shunt_mohm)):
+        for param, mohm in (("vbat_shunt_mohm", vbat_shunt_mohm),
+                            ("vdut_shunt_mohm", vdut_shunt_mohm)):
             if not isinstance(mohm, int) or isinstance(mohm, bool) or \
                     not (self.SHUNT_MOHM_MIN <= mohm <= self.SHUNT_MOHM_MAX):
-                return self._error('bond_config_set', f'Invalid parameter {name} {mohm}')
+                return self._error('bond_config_set', f'Invalid parameter {param} {mohm}')
         if not isinstance(battemu_fitted, bool):
             return self._error('bond_config_set',
                                f'Invalid parameter battemu_fitted {battemu_fitted}')
-        return self._call('bond_config_set', vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted)
+        if not self.name_settable(name):
+            return self._error('bond_config_set', f'Invalid parameter name {name!r}, 1 to '
+                                                  f'{self.NAME_MAX} characters A-Z a-z 0-9 _ - ., '
+                                                  f'not {self.NAME_ALL}')
+        return self._call('bond_config_set', vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted,
+                          name.encode())
 
     def bond_config_jig_set(self, jig_check: int):
         """ Write the power up jig check to BOND, it takes effect at the next boot, see reboot()
@@ -653,7 +733,7 @@ class A4401_BOND:
                           (2) BUTTON1 reads 0 when the jig is closed
         :return: {'success': True, 'method': 'bond_config_jig_set',
                   'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
-                             'battemu_fitted': True, 'jig_check': 1}}
+                             'battemu_fitted': True, 'jig_check': 1, 'name': 'EXAMPLE'}}
         """
         if not isinstance(jig_check, int) or isinstance(jig_check, bool) or \
                 jig_check not in self.JIG_CHECK_CHOICES:

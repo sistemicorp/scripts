@@ -59,6 +59,8 @@ class FakeRPC:
             result = {"setup_fail_code": 0}
         if name == "bist_voltage":
             result = {"pass": True}
+        if name == "bond_config_get" and name not in self.results:
+            result = {"name": A4401_BOND.NAME_DEFAULT}
         success = not (isinstance(result, dict) and "error" in result)
         return json.dumps({"success": success, "method": name, "result": result})
 
@@ -310,13 +312,24 @@ class FakeUdevDevice:
 
 
 class FakeHwdrvBond:
-    """Stands in for A4401_BOND in the hwdrv, init fails on /dev/ttyACM9."""
+    """Stands in for A4401_BOND in the hwdrv, init fails on /dev/ttyACM9, the BOND on
+    /dev/ttyACM7 is named OTHER."""
     closed = []
 
-    def __init__(self, port, loggerIn=None, header_def_filename=None):
+    def __init__(self, port, loggerIn=None, header_def_filename=None, name=None):
         self.port = port
+        self.header_def_filename = header_def_filename
+        self.name = name
+        self.name_mismatch = None
+        self.config = {"name": "OTHER" if port == "/dev/ttyACM7" else name}
+
+    def config_summary(self):
+        return f"name {self.config['name']}"
 
     def init(self):
+        if self.port == "/dev/ttyACM7" and self.name != "OTHER":
+            self.name_mismatch = "OTHER"
+            return False
         return self.port != "/dev/ttyACM9"
 
     def unique_id(self):
@@ -337,20 +350,31 @@ class FakeHwdrvBond:
 
 @pytest.fixture
 def fake_udev(monkeypatch):
-    devices = []
+    devices = Devices()
     context = types.SimpleNamespace(list_devices=lambda subsystem: devices)
     monkeypatch.setattr(hwdrv_module.pyudev, "Context", lambda: context)
     monkeypatch.setattr(hwdrv_module, "A4401_BOND", FakeHwdrvBond)
-    monkeypatch.setattr(hwdrv_module, "pub_notice", lambda *a, **k: None)
+    notices = []
+    monkeypatch.setattr(hwdrv_module, "pub_notice", lambda msg, **k: notices.append(msg))
     FakeHwdrvBond.closed = []
+    devices.notices = notices
     return devices
+
+
+class Devices(list):
+    """udev device list, notices holds the pub_notice messages"""
+    notices = None
+
+
+BOND_ARGS = {"hdr_def": "hdr._json", "name": "EXAMPLE"}
+EXAMPLE_TARGET = {"target": "EXAMPLE"}
 
 
 def test_hwdrv_discovers_and_orders_by_usb_path(fake_udev):
     fake_udev += [FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4"),
                   FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"),
                   FakeUdevDevice("/dev/ttyS0", "/serial")]
-    num, driver_type, drivers = hwdrv_module.HWDriver().discover_channels("hdr._json")
+    num, driver_type, drivers = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
     assert num == 2 and driver_type == "A4401_BOND"
     assert [(d["id"], d["port"]) for d in drivers] == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM2")]
     assert drivers[0]["unique_id"] == "uid-/dev/ttyACM1"
@@ -362,21 +386,143 @@ def test_hwdrv_skips_non_teensy_ports(fake_udev):
     stlink.find_parent = lambda *a: types.SimpleNamespace(
         attributes={"manufacturer": b"STMicroelectronics"})
     fake_udev.append(stlink)
-    num, _, _ = hwdrv_module.HWDriver().discover_channels("hdr._json")
+    num, _, _ = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
     assert num == -1 and FakeHwdrvBond.closed == []
 
 
 def test_hwdrv_init_failure_closes_port(fake_udev):
     """[Unhappy] a failed init left the serial port open, and none found returned 0"""
     fake_udev.append(FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9"))
-    num, _, drivers = hwdrv_module.HWDriver().discover_channels("hdr._json")
+    num, _, drivers = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
     assert num == -1 and drivers == []
     assert FakeHwdrvBond.closed == ["/dev/ttyACM9"]
+
+
+def test_hwdrv_only_uses_bonds_with_the_name(fake_udev):
+    """[Happy] a BOND with another name (another station or jig) is skipped and closed"""
+    fake_udev += [FakeUdevDevice("/dev/ttyACM7", "/usb3/3-2.1"),
+                  FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4")]
+    num, _, drivers = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
+    assert num == 1 and [(d["id"], d["port"], d["name"]) for d in drivers] == \
+        [(0, "/dev/ttyACM2", "EXAMPLE")]
+    assert FakeHwdrvBond.closed == ["/dev/ttyACM7"]
+    assert "Found 1 BOND named EXAMPLE" in fake_udev.notices[-1]
+
+
+def test_hwdrv_no_bond_with_the_name_lists_the_names_found(fake_udev):
+    """[Unhappy] the operator sees which names were found, not just 'no BOND found'"""
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM7", "/usb3/3-2.1"))
+    num, _, drivers = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
+    assert num == -1 and drivers == []
+    assert "no BOND named EXAMPLE found, found BONDs named OTHER" in fake_udev.notices[-1]
+
+
+@pytest.mark.parametrize("args", [
+    "hdr._json", None, {"hdr_def": "hdr._json"}, {"name": "EXAMPLE"},
+    {"hdr_def": "hdr._json", "name": "A" * 16}, {"hdr_def": "hdr._json", "name": ""},
+    {"hdr_def": "hdr._json", "name": "BAD NAME"}, {"hdr_def": "hdr._json", "name": 5},
+    {"hdr_def": "hdr._json", "name": "EXAMPLE", "nmae": "X"},
+])
+def test_hwdrv_rejects_bad_arguments(fake_udev, args):
+    """[Unhappy] the old string argument, a missing or invalid name, are refused, no BOND is
+    opened"""
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4"))
+    num, _, drivers = hwdrv_module.HWDriver().discover_channels(args)
+    assert num == -1 and drivers == []
+    assert FakeHwdrvBond.closed == [] and "driver argument" in fake_udev.notices[-1]
+
+
+def test_hwdrv_bond_all_is_a_valid_argument(fake_udev):
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4"))
+    num, _, _ = hwdrv_module.HWDriver().discover_channels({"hdr_def": "h", "name": "BOND_ALL"})
+    assert num == 1 and "Found 1 BOND (any name)!" in fake_udev.notices[-1]
+
+
+def test_hwdrv_passes_name_and_header_file(fake_udev, monkeypatch):
+    made = []
+    monkeypatch.setattr(hwdrv_module, "A4401_BOND",
+                        lambda *a, **k: made.append(FakeHwdrvBond(*a, **k)) or made[-1])
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4"))
+    hwdrv_module.HWDriver().discover_channels({"hdr_def": "x._json", "name": "LINE-2.A_b"})
+    assert (made[0].header_def_filename, made[0].name) == ("x._json", "LINE-2.A_b")
+
+
+def test_init_refuses_bond_with_another_name():
+    """[Happy] a BOND of another station is not configured: no header ports sent, no reset"""
+    rpc = FakeRPC(results={"bond_config_get": {"name": "OTHER"}})
+    bond = make_bond(rpc=rpc)
+    bond._name = "EXAMPLE"
+    assert not bond.init()
+    assert bond.name_mismatch == "OTHER"
+    assert rpc.names() == ["version", "bond_config_get"]
+
+
+def test_init_accepts_bond_with_the_name():
+    bond = make_bond()
+    bond._name = A4401_BOND.NAME_DEFAULT
+    assert bond.init() and bond.name_mismatch is None
+    assert "bond_config_get" in bond.rpc.names()
+
+
+def test_init_bond_all_takes_any_name():
+    """[Happy] BOND_ALL self tests every attached BOND, whatever its name"""
+    rpc = FakeRPC(results={"bond_config_get": {"name": "OTHER"}})
+    bond = make_bond(rpc=rpc)
+    bond._name = A4401_BOND.NAME_ALL
+    assert bond.init() and bond.config["name"] == "OTHER"
+
+
+def test_bond_all_is_never_written():
+    """[Unhappy] a BOND named BOND_ALL would match every script"""
+    bond = make_bond()
+    assert not bond.bond_config_set(200, 200, True, "BOND_ALL")["success"]
+    assert "bond_config_set" not in bond.rpc.names()
+    with open(os.path.join(DRIVER_DIR, "server", "teensy4_server", "bond_config.h")) as f:
+        assert f'#define BOND_CONFIG_NAME_ALL            "{A4401_BOND.NAME_ALL}"' in f.read()
+
+
+def test_init_without_name_takes_any_bond_and_reads_config():
+    """[Edge] the update/prog scripts reconnect with init() and no name, any BOND is fine"""
+    rpc = FakeRPC(results={"bond_config_get": {"name": "OTHER", "vbat_shunt_mohm": 50}})
+    bond = make_bond(rpc=rpc)
+    assert bond.init()
+    assert bond.config == {"name": "OTHER", "vbat_shunt_mohm": 50}
+    assert "name OTHER" in bond.config_summary() and "R27 50 mOhm" in bond.config_summary()
+
+
+def test_init_fails_without_config():
+    """[Unhappy] a firmware of this version always has bond_config_get"""
+    rpc = FakeRPC(results={"bond_config_get": {"error": "EEPROM"}})
+    assert not make_bond(rpc=rpc).init()
+
+
+def test_hwdrv_channel_has_the_config(fake_udev):
+    """[Happy] the found BOND's board config is in its channel and logged"""
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4"))
+    _, _, drivers = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
+    assert drivers[0]["config"] == {"name": "EXAMPLE"}
 
 
 # ---- firmware update (bond_update_0.scr) -------------------------------------------------------
 
 from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND_update as update_module  # noqa: E402
+
+
+from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND_prog as prog_module  # noqa: E402
+
+
+@pytest.mark.parametrize("args, ok", [
+    ({"name": "EXAMPLE"}, True), (None, False), ({}, False), ({"name": "A" * 16}, False),
+    ({"name": "EXAMPLE", "x": 1}, False), ("EXAMPLE", False), ({"name": "BOND_ALL"}, False),
+])
+def test_prog_hwdrv_needs_name(monkeypatch, args, ok):
+    """[Happy] bond_progfresh_0.scr names the BOND it brings up"""
+    monkeypatch.setattr(prog_module, "pub_notice", lambda *a, **k: None)
+    num, _, drivers = prog_module.HWDriver().discover_channels(args)
+    if ok:
+        assert num == 1 and drivers[0]["name"] == "EXAMPLE"
+    else:
+        assert num == -1 and drivers == []
 
 
 class FakeUpdateBond:
@@ -396,6 +542,15 @@ class FakeUpdateBond:
     def version(self):
         return {"success": True, "result": {"version": "0.1.0"}}
 
+    def bond_config_get(self):
+        # ttyACM5 runs 0.4.0 named LINE2, ttyACM6 a firmware without bond_config_get, the
+        # others a firmware before 0.4.0 (config without a name)
+        if self.port == "/dev/ttyACM5":
+            return {"success": True, "result": {"name": "LINE2"}}
+        if self.port == "/dev/ttyACM6":
+            return {"success": False, "result": {"error": "Invalid method name"}}
+        return {"success": True, "result": {"vbat_shunt_mohm": 200}}
+
     def unique_id(self):
         return {"success": True, "result": {"unique_id": "uid-" + self.port}}
 
@@ -405,12 +560,14 @@ class FakeUpdateBond:
 
 @pytest.fixture
 def fake_update_udev(monkeypatch):
-    devices = []
+    devices = Devices()
     context = types.SimpleNamespace(list_devices=lambda subsystem: devices)
     monkeypatch.setattr(hwdrv_module.pyudev, "Context", lambda: context)
     monkeypatch.setattr(update_module, "A4401_BOND", FakeUpdateBond)
-    monkeypatch.setattr(update_module, "pub_notice", lambda *a, **k: None)
+    notices = []
+    monkeypatch.setattr(update_module, "pub_notice", lambda msg, **k: notices.append(msg))
     FakeUpdateBond.closed = []
+    devices.notices = notices
     return devices
 
 
@@ -419,8 +576,9 @@ def test_update_hwdrv_accepts_other_firmware_version(fake_update_udev):
     firmware version, so an old BOND could never be updated"""
     fake_update_udev += [FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4"),
                          FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1")]
-    num, driver_type, drivers = update_module.HWDriver().discover_channels()
+    num, driver_type, drivers = update_module.HWDriver().discover_channels(EXAMPLE_TARGET)
     assert num == 2 and driver_type == "A4401_BOND_UPDATE"
+    assert drivers[0]["name"] is None and drivers[0]["bond_name"] == "EXAMPLE"
     assert [(d["id"], d["port"]) for d in drivers] == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM2")]
     assert drivers[0]["fw_version"] == "0.1.0"
     assert drivers[0]["unique_id"] == "uid-/dev/ttyACM1"
@@ -431,9 +589,60 @@ def test_update_hwdrv_accepts_other_firmware_version(fake_update_udev):
 def test_update_hwdrv_connect_failure_closes_port(fake_update_udev):
     """[Unhappy]"""
     fake_update_udev.append(FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9"))
-    num, _, drivers = update_module.HWDriver().discover_channels()
+    num, _, drivers = update_module.HWDriver().discover_channels(EXAMPLE_TARGET)
     assert num == -1 and drivers == []
     assert FakeUpdateBond.closed == ["/dev/ttyACM9"]
+
+
+@pytest.mark.parametrize("args, ok", [
+    ({"name": "NEW"}, True), ({"name": "A" * 16}, False), ({"nmae": "NEW"}, False),
+    ("NEW", False), (None, False), ({"target": "%%BondName"}, False),
+    ({"target": "EXAMPLE", "name": "NEW"}, False), ({"name": "BOND_ALL"}, False),
+])
+def test_update_hwdrv_name_argument(fake_update_udev, args, ok):
+    """[Happy] bond_config_0.scr gives the name to write, any BOND is found whatever its name"""
+    fake_update_udev.append(FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"))
+    num, _, drivers = update_module.HWDriver().discover_channels(args)
+    if ok:
+        assert num == 1 and drivers[0]["name"] == "NEW"
+    else:
+        assert num == -1 and drivers == [] and FakeUpdateBond.closed == []
+
+
+def test_update_hwdrv_target_picks_bonds_by_name(fake_update_udev):
+    """[Happy] bond_update_0.scr updates only the BONDs named BondName, a firmware before
+    0.4.0 (no name, or no bond_config_get) counts as EXAMPLE"""
+    fake_update_udev += [FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"),
+                         FakeUdevDevice("/dev/ttyACM5", "/usb3/3-2.5"),
+                         FakeUdevDevice("/dev/ttyACM6", "/usb3/3-2.6")]
+    num, _, drivers = update_module.HWDriver().discover_channels({"target": "EXAMPLE"})
+    assert num == 2 and [d["port"] for d in drivers] == ["/dev/ttyACM1", "/dev/ttyACM6"]
+    assert FakeUpdateBond.closed == ["/dev/ttyACM5"]
+
+    FakeUpdateBond.closed = []
+    num, _, drivers = update_module.HWDriver().discover_channels({"target": "LINE2"})
+    assert num == 1 and drivers[0]["bond_name"] == "LINE2"
+    assert drivers[0]["config"] == {"name": "LINE2"}
+
+    num, _, drivers = update_module.HWDriver().discover_channels({"target": "BOND_ALL"})
+    assert num == 3
+
+    num, _, drivers = update_module.HWDriver().discover_channels({"target": "NOPE"})
+    assert num == -1
+    assert "no BOND named NOPE found, found BONDs named EXAMPLE, LINE2" in \
+        fake_update_udev.notices[-1]
+
+
+def test_update_script_target_is_a_substitution():
+    """[Happy] the operator types the BOND name to update, it has no default"""
+    import jstyleson
+    with open("public/prism/scripts/example/BOND_v0/bond_update_0.scr") as f:
+        script = jstyleson.load(f)
+    assert script["config"]["drivers"][0][1] == {"target": "%%BondName"}
+    sub = script["subs"]["BondName"]
+    assert sub["widget"] == "textinput" and "default" not in sub
+    assert re.fullmatch(sub["regex"], "A" * 15) and not re.fullmatch(sub["regex"], "A" * 16)
+    assert not re.fullmatch(sub["regex"], "") and not re.fullmatch(sub["regex"], "MY BOND")
 
 
 def test_connect_does_not_check_version():
@@ -463,7 +672,10 @@ def test_update_finds_port_on_same_usb_device(monkeypatch):
 # ---- board config (population options) ------------------------------------------------------
 
 @pytest.mark.parametrize("args", [
-    (0, 50, True), (50, 1001, True), (50, 50, 1), ("50", 50, True), (True, 50, True),
+    (0, 50, True, "EXAMPLE"), (50, 1001, True, "EXAMPLE"), (50, 50, 1, "EXAMPLE"),
+    ("50", 50, True, "EXAMPLE"), (True, 50, True, "EXAMPLE"),
+    (50, 50, True, "A" * 16), (50, 50, True, ""), (50, 50, True, "MY BOND"),
+    (50, 50, True, "BOND\u00e9"), (50, 50, True, None), (50, 50, True, b"EXAMPLE"),
 ])
 def test_bond_config_set_rejects(args):
     """[Unhappy] an invalid board config is refused before it reaches BOND"""
@@ -476,8 +688,33 @@ def test_bond_config_set_rejects(args):
 def test_bond_config_set_sends_values():
     """[Happy] a valid board config is sent in the firmware argument order"""
     bond = make_bond()
-    assert bond.bond_config_set(200, 50, False)["success"]
-    assert ("bond_config_set", (200, 50, False)) in bond.rpc.calls
+    assert bond.bond_config_set(200, 50, False, "A" * 15)["success"]
+    assert ("bond_config_set", (200, 50, False, b"A" * 15)) in bond.rpc.calls
+
+
+def test_name_firmware_matches_driver():
+    """[Edge] the firmware and the driver agree on the name length, default and RPC"""
+    server = os.path.join(DRIVER_DIR, "server", "teensy4_server")
+    with open(os.path.join(server, "bond_config.h")) as f:
+        header = f.read()
+    assert re.search(rf"#define BOND_CONFIG_NAME_MAX\s+{A4401_BOND.NAME_MAX}\b", header)
+    assert f'#define BOND_CONFIG_DEFAULT_NAME        "{A4401_BOND.NAME_DEFAULT}"' in header
+    assert "String bond_config_set(int vbat_shunt_mohm, int vdut_shunt_mohm, " \
+           "bool battemu_fitted, String name);" in header
+
+
+@pytest.mark.parametrize("script, args", [
+    ("bond_selftest_0.scr", {"hdr_def": EXAMPLE_HDR_DEF, "name": "EXAMPLE"}),
+    ("bond_progfresh_0.scr", {"name": "EXAMPLE"}),
+    ("bond_config_0.scr", {"name": "EXAMPLE"}),
+])
+def test_example_scripts_name_the_bond(script, args):
+    """[Happy] the example scripts give the BOND name EXAMPLE as a driver argument"""
+    import jstyleson
+    path = os.path.join("public/prism/scripts/example/BOND_v0", script)
+    with open(path) as f:
+        drivers = jstyleson.load(f)["config"]["drivers"]
+    assert drivers[0][1] == args
 
 
 @pytest.mark.parametrize("jig_check", [-1, 3, True, "1", 1.0, None])
@@ -525,8 +762,8 @@ class FakeCliConfigBond(FakeCliBond):
         FakeCliConfigBond.calls.append("connect")
         return True
 
-    def bond_config_set(self, vbat, vdut, battemu):
-        FakeCliConfigBond.calls.append(("bond_config_set", vbat, vdut, battemu))
+    def bond_config_set(self, vbat, vdut, battemu, name):
+        FakeCliConfigBond.calls.append(("bond_config_set", vbat, vdut, battemu, name))
         return {"success": True}
 
     def bond_config_jig_set(self, jig_check):
@@ -548,7 +785,8 @@ class FakeCliConfigBond(FakeCliBond):
 
 @pytest.mark.parametrize("argv, expected", [
     (["bond_config_set", "--vbat-shunt-mohm", "200", "--vdut-shunt-mohm", "50",
-      "--battemu-fitted", "0"], ["connect", ("bond_config_set", 200, 50, False), "reboot"]),
+      "--battemu-fitted", "0", "--name", "LINE2"],
+     ["connect", ("bond_config_set", 200, 50, False, "LINE2"), "reboot"]),
     (["bond_config_jig_set", "--jig-check", "2"],
      ["connect", ("bond_config_jig_set", 2), "reboot"]),
     (["status"], ["connect", "status"]),
@@ -587,8 +825,8 @@ class FakeConfigTeensy:
     def bond_config_get(self):
         return {"success": True, "method": "bond_config_get", "result": dict(self.current)}
 
-    def bond_config_set(self, vbat, vdut, battemu):
-        self.calls.append(("bond_config_set", vbat, vdut, battemu))
+    def bond_config_set(self, vbat, vdut, battemu, name):
+        self.calls.append(("bond_config_set", vbat, vdut, battemu, name))
         return {"success": True, "method": "bond_config_set", "result": {}}
 
     def reboot(self):
@@ -599,13 +837,15 @@ class FakeConfigTeensy:
         self.calls.append("close")
 
 
-def run_prog040(answers, current=None):
+def run_prog040(answers, current=None, name="LINE2"):
     """Run PROG040_config with the operator pressing the buttons in answers (None: timeout)"""
     from public.prism.scripts.example.BOND_v0 import bond_P00xx as prog_module
     item = prog_module.bond_P00xx.__new__(prog_module.bond_P00xx)
     item.logger = logging.getLogger("test.prog040")
     item.teensy = FakeConfigTeensy(current or {"vbat_shunt_mohm": 200, "vdut_shunt_mohm": 200,
-                                               "battemu_fitted": True})
+                                               "battemu_fitted": True,
+                                               "name": "EXAMPLE"})
+    item._bond_name = name
     item.bullets, item.prompts, item.ended = [], [], []
     answers = list(answers)
 
@@ -630,11 +870,20 @@ def run_prog040(answers, current=None):
 def test_prog040_config_writes_answers_and_reboots():
     """[Happy] the operator's answers are written as the board config, then BOND reboots"""
     item = run_prog040([1, 1, 1, 0])  # 50, 50, Not fitted, Write
-    assert item.teensy.calls == [("bond_config_set", 50, 50, False), "reboot", "close"]
+    assert item.teensy.calls == [("bond_config_set", 50, 50, False, "LINE2"), "reboot", "close"]
     assert item.prompts[0] == ["200 mOhm (current)", "50 mOhm"]
     assert item.prompts[2] == ["Fitted (current)", "Not fitted"]
-    assert item.ended == [["PASS", "PASS", "PASS"]]  # [Unhappy] "not fitted" was a FAIL
+    assert item.ended == [["PASS", "PASS", "PASS", "PASS"]]  # [Unhappy] "not fitted" was a FAIL
     assert ("battemu", "not fitted", ResultAPI.UNIT_STRING) in item.record.measurements
+    assert ("bond_name", "LINE2", ResultAPI.UNIT_STRING) in item.record.measurements
+    assert any("name LINE2 (was EXAMPLE)" in b for b in item.bullets)
+
+
+def test_prog040_config_without_name_writes_nothing():
+    """[Unhappy] a script without the "name" driver argument must not write a config"""
+    item = run_prog040([], name=None)
+    assert item.teensy.calls == []
+    assert item.ended == [ResultAPI.RECORD_RESULT_INTERNAL_ERROR]
 
 
 @pytest.mark.parametrize("answers", [[0, 0, 0, 1], [0, None], [None]])
@@ -898,7 +1147,7 @@ def test_hwdrv_notice_names_firmware_mismatch(fake_udev, monkeypatch):
     fake_udev += [FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"),
                   FakeUdevDevice("/dev/ttyACM8", "/usb3/3-2.8"),
                   FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9")]
-    num, _, _ = hwdrv_module.HWDriver().discover_channels("hdr._json")
+    num, _, _ = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
     assert num == 1
     fw = [n for n in notices if "firmware" in n]
     assert len(fw) == 1  # not for ACM9, which failed for another reason

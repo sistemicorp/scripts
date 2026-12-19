@@ -30,6 +30,9 @@ Getting Started
    the battery emulator.  Check the board or its BOM.  BOND stores the answers as its board
    config, keeps it across firmware updates, and uses it in its power up self test.  To change it
    later, run `bond_config_0.scr`.  See :ref:`prism_bond:BOND Board Config`.
+#. The script also writes the BOND name, from its driver arguments (`EXAMPLE` in the example
+   scripts).  Your scripts only use BONDs with the name they give, so pick a naming scheme first,
+   see :ref:`prism_bond:BOND Name`.
 #. Power up BOND from a USB-PD supply, on BOND's USB-PD connector, as well as the Teensy USB
    to the computer.  The display shows each setup step.  When setup fails, the display shows
    the step and the failing supply or part, for example `voltage V6V 5781` (the 6 V supply reads
@@ -51,7 +54,10 @@ Getting Started
    `BLT100_voltage`, see :ref:`_prodplan:Test Items`.
 
 `bond_update_0.scr` updates the firmware of a BOND that is already programmed, with any
-firmware version, to the firmware in the example's `assets` folder.  A BOND running another
+firmware version, to the firmware in the example's `assets` folder.  The operator types the name of
+the BONDs to update in the `BondName` field (a script substitution), only those BONDs are
+updated, `BOND_ALL` updates every BOND.  A BOND with firmware before 0.4.0 has no name, it
+counts as `EXAMPLE`.  With `prism_dev.py`, give the name with `--sub BondName=<name>`.  A BOND running another
 version than the BOND driver is refused by the other scripts, with an error notice such as
 `BOND /dev/ttyACM2 runs firmware 0.2.0, the driver needs 0.3.0`, so update it first.  No Pogo board
 is needed and the jig does not need to be closed.  The item `UPD020_verify` passes only when the
@@ -85,6 +91,34 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
 * The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
   the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
   `bond_config_0.scr` record the calibrated values.
+* The board config holds the BOND name, see `BOND Name`_.
+
+
+BOND Name
+=========
+
+Each BOND stores a name (BOND firmware 0.4.0) with its board config.  A script only uses the
+BONDs with the name in its driver arguments, so BONDs of different stations, or of different
+kinds of jig, can be on the same computer, and a script never takes over a BOND of another jig.
+
+* 1 to 15 characters, `A-Z a-z 0-9 _ - .`, a longer name, or other characters, is refused.
+* `BOND_ALL` is never a BOND's name.  In a script it means every attached BOND, whatever its
+  name, for example to self test (`bond_selftest_0.scr`) or update (`bond_update_0.scr`) all
+  BONDs at once.
+* BOND shows its name on the bottom line of its display at boot, until the first call from
+  Prism.
+* A BOND with no name set (new, or updated from a firmware before 0.4.0) is `EXAMPLE`.  The
+  example scripts use `EXAMPLE`.
+* `bond_progfresh_0.scr` and `bond_config_0.scr` write the name in their driver arguments with
+  the board config, `{"name": "EXAMPLE"}`.  In your copies, set your name.
+* Pick a naming scheme before naming BONDs, especially with more than one kind of BOND based
+  jig: one name per kind of jig (or per product and test stage), for example `P1150-BLT` and
+  `P1150-FAT`.  The scripts of a jig give its name, and a BOND moved to another jig is renamed
+  with `bond_config_0.scr`.
+* The script of a jig gives the name with the header definition file, see
+  `Header Definition File`_.  When no BOND has the name, the error notice lists the names found,
+  for example `no BOND named P1150-BLT found, found BONDs named EXAMPLE`.
+* The BOND CLI shows the name with `bond_config_get`, and sets it with `bond_config_set --name`.
 
 
 Your Copy of the BOND Driver
@@ -247,13 +281,15 @@ Header Definition File
 
 Each Pogo board has a header definition file, which sets how each header pin is used: `ADC`,
 `DAC`, `GPO`, `GPI` or not used.  The file is given with the driver in the script `config`,
+with the name of the BONDs the script uses (see `BOND Name`_),
 
 ::
 
   "config": {
     "fail_fast": true,
     "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND",
-                 "public/prism/scripts/myproduct/BLT/assets/pogo_hdr_definition._json"]]
+                 {"hdr_def": "public/prism/scripts/myproduct/BLT/assets/pogo_hdr_definition._json",
+                  "name": "P1150-BLT"}]]
   },
 
 * Start from the example `assets/pogo_hdr_definition._json`, and use the BOND schematic

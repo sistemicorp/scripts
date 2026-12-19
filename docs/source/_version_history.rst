@@ -208,6 +208,15 @@ screenshots.
   closed jig to open before its self test connects VDUT and VBAT, off by default.  Built with
   Teensy core 1.62.0.  The Prism Assistant knows the VDUT limit and the latched fault (Prism
   Assistant 0.5.8).  Update each BOND with `bond_update_0.scr`, see Migration Guide
+* BOND name (BOND firmware 0.4.0): each BOND stores a name (1 to 15 characters,
+  `A-Z a-z 0-9 _ - .`, default `EXAMPLE`) with its board config, and shows it on the bottom
+  display line at boot.  `hwdrv_A4401_BOND` takes `{"hdr_def": <file>, "name": <name>}` and only
+  uses the BONDs with that name, `BOND_ALL` uses every BOND.  `bond_progfresh_0.scr` and
+  `bond_config_0.scr` write the name in their driver arguments, `bond_update_0.scr` updates the
+  BONDs named in its `BondName` field (or `BOND_ALL`).  `bond_config_set` takes the name (CLI
+  `--name`).  See :ref:`prism_bond:BOND Name`.  The Prism Assistant asks for a BOND naming
+  scheme (Prism Assistant 0.5.9).  Update each BOND with `bond_update_0.scr`, see Migration Guide
+* `prism_dev.py --sub KEY=VALUE` gives a script sub its value, instead of its default
 * BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
   `public/prism/drivers/A4401_BOND`, so you can change it for your product, and a change to
   Sistemi's BOND driver can't break them.  Take Sistemi's BOND commits into your copy one at a
@@ -354,6 +363,13 @@ Migration Guide
   running 0.3.0.  Take the BOND commit into your copy of the BOND driver, see
   :ref:`prism_bond:Your Copy of the BOND Driver`.  A DUT that draws more than ~1.5 A from VDUT,
   or more than the limit for 50 ms, now has VDUT disconnected.
+* BOND firmware 0.4.0 (BOND name): update each BOND with `bond_update_0.scr`, type `EXAMPLE`
+  (or `BOND_ALL`) in `BondName`, a BOND before 0.4.0 has no name and counts as `EXAMPLE`.  It
+  keeps its board config and is named `EXAMPLE`.  Pick a BOND naming scheme, one name per kind of
+  jig, name each BOND with `bond_config_0.scr` (set the name in its driver arguments).  Change the
+  `hwdrv_A4401_BOND` driver argument in your scripts from the header definition file path to
+  `{"hdr_def": <path>, "name": <BOND name>}`, the path alone fails to load.  Take the BOND
+  commit into your copy of the BOND driver.
 * A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
   twice now fails the script `Validate`, remove the extra entry.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise

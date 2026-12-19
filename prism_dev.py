@@ -8,6 +8,7 @@ Martin Guthrie
 import os
 import sys
 import argparse
+import re
 import jstyleson
 import importlib
 import json
@@ -448,6 +449,8 @@ Usage examples:
     python prism_dev.py --script ./public/prism/scripts/example/prod_v0/prod_0.scr
     python prism_dev.py --script ./public/prism/scripts/example/pybrd_v0/pybrd_0.scr
     python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
+    python prism_dev.py --script ./public/prism/scripts/example/BOND_v0/bond_update_0.scr \
+        --sub BondName=EXAMPLE
 
 Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
 
@@ -467,6 +470,13 @@ Sistemi Corporation, copyright, all rights reserved, 2019-2025
                         dest="lint",
                         action="store_true",
                         help="Only lint the script and its test code, exit 1 on errors")
+
+    parser.add_argument("--sub",
+                        dest="subs",
+                        action="append",
+                        default=[],
+                        metavar="KEY=VALUE",
+                        help="Value of a script sub, instead of its default, can be repeated")
 
     parser.add_argument("--result-scan",
                         dest="result_scan",
@@ -496,14 +506,41 @@ SUB_PLACEHOLDER_STR = "prismdev"
 SUB_PLACEHOLDER_NUM = 0
 
 
-def apply_sub_defaults(script):
-    """ Fill each script sub with its default, its first choice, or a placeholder
+def parse_sub_values(subs):
+    """ --sub KEY=VALUE arguments to a dict
+    :return: {key: value}, or None on error
+    """
+    values = {}
+    for item in subs or []:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            logger.error("--sub {} must be KEY=VALUE".format(item))
+            return None
+        values[key] = value
+    return values
+
+
+def apply_sub_defaults(script, values=None):
+    """ Fill each script sub with values[name], else its default, its first choice, or a
+    placeholder
     - in the Prism GUI the operator enters the subs, here nobody is asked
+    - values: {name: <str>} from --sub, a name the script has no sub for is an error
     :return: script without subs, or None on error
     """
+    values = values or {}
+    unknown = set(values) - set(script.get("subs", {}))
+    if unknown:
+        logger.error("--sub {} is not a sub of the script".format(", ".join(sorted(unknown))))
+        return None
     replacements = []
     for name, sub in script.get("subs", {}).items():
-        if "default" in sub:
+        if name in values:
+            value = values[name]
+            regex = sub.get("regex")
+            if regex and not re.search(regex, value):
+                logger.error("--sub {}={} does not match its regex {}".format(name, value, regex))
+                return None
+        elif "default" in sub:
             value = sub["default"]
         elif sub.get("choices"):
             value = sub["choices"][0]
@@ -568,8 +605,11 @@ def main():
     if args["lint"]:
         return 0 if lint(script, subs_applied=False) else 1
 
-    if script.get("subs", False):
-        script = apply_sub_defaults(script)
+    sub_values = parse_sub_values(args.get("subs"))
+    if sub_values is None:
+        return 1
+    if script.get("subs", False) or sub_values:
+        script = apply_sub_defaults(script, sub_values)
         if script is None:
             logger.error("Script subs failed")
             return 1

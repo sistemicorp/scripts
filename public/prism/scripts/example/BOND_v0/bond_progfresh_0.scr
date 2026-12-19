@@ -8,6 +8,8 @@
 // 3) PROG040_config asks which parts are fitted on this BOND (R50, R27, battery emulator),
 //    check the board or its BOM.  BOND stores the answers as its board config, a wrong
 //    answer fails the BOND self test in PROG050_verify.  Change it later with bond_config_0.scr.
+//    The BOND name is the "name" driver argument (EXAMPLE), it is written with the board config,
+//    the scripts that use this BOND give hwdrv_A4401_BOND the same name.
 // 4) A new Teensy running its factory sketch may not enter the bootloader by itself, press the
 //    Teensy program button when PROG020_program waits.
 //    A Teensy after a memory wipe (program button held 15 s) runs a blink sketch without USB, so
@@ -23,7 +25,7 @@
   },
   "config": {
     "fail_fast": true,
-    "drivers": ["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_prog"]
+    "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_prog", {"name": "EXAMPLE"}]]
   },
   "tests": [
     {

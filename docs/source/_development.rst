@@ -223,8 +223,11 @@ Notes about the command line development environment,
   will be created for inspection purposes.
 * script substitutions are filled in without asking, each sub uses its `default`, or else its first
   `choices` entry, or else a placeholder (`prismdev`, or `0` for a `num` sub).  The values used
-  are logged.  To try other values, change the defaults while developing, or use the helper
-  script `prism_subs.py`, which needs to be modified per script it is used on.
+  are logged.  To give a value, use `--sub KEY=VALUE` (repeat it for more subs), the value must
+  match the sub's `regex`, for example
+  `python prism_dev.py --script .../bond_update_0.scr --sub BondName=EXAMPLE`.  Or change the
+  defaults while developing, or use the helper script `prism_subs.py`, which needs to be modified
+  per script it is used on.
 
 * the script is linted before it runs, see :ref:`_development:Script Lint`
 * `prism_dev.py` exits with 0 only when the result is PASS (and `--result-scan` finds no

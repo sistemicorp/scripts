@@ -1,6 +1,9 @@
 // BOND Example self test Script
 // - NO POGO board or DUT should be connected to BOND
 // - uses self test signals as example
+// - only BONDs named EXAMPLE are used (the "name" driver argument), the name is set with
+//   bond_progfresh_0.scr or bond_config_0.scr, a BOND shows its name on the bottom display line
+//   at boot
 {
   "info": {
     "product": "BOND",
@@ -11,7 +14,8 @@
   "config": {
     "fail_fast": true,
     "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND",
-                 "public/prism/scripts/example/BOND_v0/assets/pogo_hdr_definition._json"]]
+                 {"hdr_def": "public/prism/scripts/example/BOND_v0/assets/pogo_hdr_definition._json",
+                  "name": "EXAMPLE"}]]
   },
   "tests": [
     {
