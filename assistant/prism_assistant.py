@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.7"
+SERVER_VERSION = "0.5.8"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -189,6 +189,12 @@ Rules to follow when helping:
   level, the supplies are enabled at BOND power up.  iox_vbat_en(False) turns the battery
   emulator off, then vbat_set() fails ("VBAT not enabled", or "set vbat beyond tolerance
   limit" on BOND firmware before 0.2.4, which keeps it off until a BOND power cycle).
+- BOND VDUT protection (BOND firmware 0.3.1): VDUT is current limited to ~1.5 A, rated 1 A,
+  don't plan DUT loads above 1 A on VDUT.  A short, an over voltage, or an over current lasting
+  50 ms disconnects VDUT and latches the fault: vdut_get_fault() returns latched True and
+  vdut_con(True) fails until reset() (start and end of each test) or vdut_reset().  When a
+  customer reports vdut_con failing with "VDUT fault latched", look for a short or an over
+  current on the DUT's VDUT net.  See docs/source/prism_bond.rst.
 - Older test code checks each driver response with an `if not response["success"]:` block
   that only logs, ends the item INTERNAL_ERROR and returns.  It still works.  When writing
   new code use self.expect(); when reviewing or changing older code, propose moving it to

@@ -27,9 +27,11 @@
  * - VDUT and VBAT disconnected, self test load off, header DACs 0V, header GPOs idle
  * - VDUT and VBAT voltages are not changed, they are disconnected from the DUT
  * - the battery emulator is enabled again if iox_vbat_en(False) turned it off
+ * - a latched VDUT fault is cleared, the next test (DUT) can connect VDUT again
  */
 void bond_reset(void) {
   vdut_connect(false);
+  vdut_fault_clear();
   iox_set(IOX_PORT_VBAT_CON, false);
   battemu_reset();
   iox_set(IOX_PORT_SELFTEST, false);

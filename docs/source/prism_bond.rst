@@ -73,6 +73,15 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
   `BATTEM:check config`.  Run `bond_config_0.scr`.
 * Without the battery emulator, BOND does not test it, and the VBAT functions return the error
   `battery emulator not fitted`.  Don't plan VBAT tests for such a BOND.
+* Jig check (BOND firmware 0.3.1): the power up self test connects VDUT and VBAT, which a Pogo
+  board may wire to the DUT.  With the jig check on, a jig that is closed at power up shows
+  `SETUP:OPEN JIG`, and BOND waits up to 30 s for it to open before the self test.  Still
+  closed, setup fails (`setup_fail_code` 4096): open the jig and restart BOND.  It is off by
+  default, set it with the BOND CLI `bond_config_jig_set --jig-check <0|1|2>`: 1 when the jig
+  switch (BUTTON1) reads 1 with the jig closed, 2 when it reads 0 with the jig closed.  Check
+  with the BOND CLI `read_gpio --pin-number 6`, jig open and closed, first.  The wrong value treats
+  an open jig as closed: `SETUP:OPEN JIG` with the jig open.  While BOND waits it does not answer,
+  a script loaded then fails with `no BOND found`: wait for BOND's display, load it again.
 * The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
   the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
   `bond_config_0.scr` record the calibrated values.
@@ -296,7 +305,11 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
 * DUT supply (VDUT, 1-20V): `vdut_set` sets the voltage, `vdut_con` connects it to the DUT
   (relay), `vdut_read`, `vdut_get_fault`.  Turn VDUT on and off with `vdut_con`.  `vdut_en`
   is low level and not needed, the VDUT supply is enabled at BOND power up.  `vdut_en(False)`
-  resets the supply, `vdut_en(True)` then starts it again at 5V
+  resets the supply, `vdut_en(True)` then starts it again at 5V.  VDUT is current limited to
+  ~1.5 A (rated 1 A).  A short, an over voltage, or an over current that lasts 50 ms disconnects
+  VDUT and latches the fault: `vdut_get_fault` returns `latched: True`, and `vdut_con(True)`
+  returns an error until `reset` (start and end of each test) or `vdut_reset`.  The DUT
+  capacitance charging at `vdut_con(True)` does not latch.  (BOND firmware 0.3.1)
 * battery emulator (VBAT, 1.5-5V): `vbat_set` sets the voltage, `iox_vbat_con` connects it to
   the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
   low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.

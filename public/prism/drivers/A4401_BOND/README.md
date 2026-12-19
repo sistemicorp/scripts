@@ -25,7 +25,8 @@ and faster.  The downside is that for each API you add, you need to add it to th
       Later calls fail with `not connected, <port> closed after <call> timed out`, there is no
       reconnect: check BOND, then open the driver again (in Prism, load the script again).
     - BOND calibrates the battery emulator at power up. `bond_batt_emu_cal` repeats it.
-    - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set` and `reboot`
+    - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set`,
+      `bond_config_jig_set` and `reboot`
       only connect (no firmware version check, no init), so they also work on a BOND that failed
       its power up self test.
 
@@ -71,6 +72,24 @@ arguments.
    which VSYS makes.  After about 40 s (`VSYS_WAIT_TRIES`) setup fails with `setup_fail_code` 64
    (supply) and does not retry: connect USB-PD and restart BOND (Teensy USB, or `reboot`).
 
+   `setup_fail_code` has a bit per failed setup step, `SETUP_FAIL_*` in `teensy4_server.ino`,
+   and the Teensy LED blinks the bit number: 2 (4) INA226 VBAT, 3 (8) INA226 VDUT, 4 (16)
+   MAX11311 IO expander, 6 (64) supply, 7 (128) VDUT, 8 (256) battery emulator, 9 (512) header
+   MAX11311, 10 (1024) self test, 11 (2048) CYPD3176, 12 (4096) jig closed at power up (only
+   with the jig check on, see below).
+
+   VDUT protection (firmware 0.3.1): the TPS55289 current limit is set to 1.5 A (R69 10 mOhm,
+   rev 2 and rev 3; VDUT is rated 1 A), its power on default is 5 A.  `loop()` reads the
+   TPS55289 STATUS (`vdut_fault_poll()`, every 100 ms, every 1 ms while FB/INT is low or an over
+   current is timed).  An over voltage, a short still there after the TPS55289 hiccup restart
+   (~80 ms), or an over current on every read for 50 ms, disconnects VDUT and latches the fault:
+   the display shows `vdut fault <bits> off`, `vdut_get_fault` returns `latched: True`, and
+   `vdut_con(True)` fails until `vdut_reset`, `vdut_en(False)`/`vdut_en(True)` or `reset` (start
+   and end of each test).  A DUT capacitance charging at `vdut_con(True)` is reported, not
+   latched.  An RPC that keeps `loop()` busy delays the reads, the current limit protects
+   meanwhile; after such a gap STATUS is read twice, so a lasting over current still latches.
+   FB/INT is D40 on rev 2 and D12 on rev 3, both are read with a pull-up.
+
 
 2) BOND Board Config (population options)
 
@@ -82,6 +101,7 @@ arguments.
    | `vdut_shunt_mohm` | R50, INA226 VDUT shunt            | 200 or 50    | 200     |
    | `vbat_shunt_mohm` | R27, INA226 VBAT shunt            | 200 or 50    | 200     |
    | `battemu_fitted`  | battery emulator (VBAT) fitted    | true / false | true    |
+   | `jig_check`       | power up jig check (BUTTON1)      | 0, 1 or 2    | 0 (off) |
 
    - A new BOND is asked for its board config when it is programmed: `bond_progfresh_0.scr`
      (item `PROG040_config`) asks the operator which parts are fitted, writes the config and
@@ -102,6 +122,17 @@ arguments.
      on.  The board layout adds to a 50 mOhm shunt (2.5 mOhm is 5%).  `bond_config_get` returns
      the calibrated shunts as `vdut_shunt_cal_mohm` and `vbat_shunt_cal_mohm`.  The loaded
      current must be within 10% (at least 1 mA) of the expected current before the calibration.
+   - Power up jig check (`jig_check`): the self test connects VDUT and VBAT, which a Pogo board
+     may wire to the DUT.  With 1 (the jig switch, BUTTON1, reads 1 when the jig is closed) or 2
+     (it reads 0 when the jig is closed), a jig that is closed at power up shows `SETUP:OPEN JIG`
+     and setup waits up to 30 s for it to open.  Still closed, setup fails with `setup_fail_code`
+     4096: open the jig and restart BOND.  Check the switch first with
+     `read_gpio --pin-number 6`, jig open and closed.  The wrong value treats an open jig as
+     closed: `SETUP:OPEN JIG` with the jig open, and setup goes on only when the jig is closed.
+     Set it with `bond_config_jig_set`, `bond_config_set` keeps it.  BOND does not answer on USB
+     during setup, and a driver call times out after 20 s (`RPC_TIMEOUT_S`): a script loaded
+     while BOND waits for the jig gets `no BOND found`.  Wait for BOND to finish setup (the
+     display), then load the script again.
    - The firmware is `server/teensy4_server/bond_config.*`.  A new option: add a field at the end
      of `bond_config_t`, bump `BOND_CONFIG_LAYOUT`, and give it a default that is the old
      behaviour.
@@ -111,9 +142,10 @@ arguments.
 
        $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_get
            ... 'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50, 'battemu_fitted': True,
-                          'vbat_shunt_cal_mohm': 53.2, 'vdut_shunt_cal_mohm': 50.4}}
+                          'jig_check': 0, 'vbat_shunt_cal_mohm': 53.2, 'vdut_shunt_cal_mohm': 50.4}}
        $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_set --vbat-shunt-mohm 50 \
              --vdut-shunt-mohm 50 --battemu-fitted 1
+       $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_jig_set --jig-check 1
 
 
 3) BOND Header Pin Configuration

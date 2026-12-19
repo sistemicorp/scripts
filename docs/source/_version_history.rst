@@ -199,6 +199,15 @@ screenshots.
   BOND with `bond_update_0.scr`
 * BOND firmware 0.3.0: the release of the BOND firmware 0.2.x changes above, no other change.
   Update each BOND with `bond_update_0.scr`
+* BOND VDUT protection and jig check (BOND firmware 0.3.1, rev 2 and rev 3): VDUT is current
+  limited to 1.5 A (was the TPS55289 default, 5 A).  A short, an over voltage, or an over current
+  that lasts 50 ms disconnects VDUT from the DUT and latches the fault, `vdut_get_fault` returns
+  `latched`, and `vdut_con(True)` fails until `reset` (start and end of each test) or
+  `vdut_reset`.  A DUT capacitance charging does not latch.  New board config option
+  `jig_check` (RPC / driver method / CLI `bond_config_jig_set`): BOND waits at power up for a
+  closed jig to open before its self test connects VDUT and VBAT, off by default.  Built with
+  Teensy core 1.62.0.  The Prism Assistant knows the VDUT limit and the latched fault (Prism
+  Assistant 0.5.8).  Update each BOND with `bond_update_0.scr`, see Migration Guide
 * BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
   `public/prism/drivers/A4401_BOND`, so you can change it for your product, and a change to
   Sistemi's BOND driver can't break them.  Take Sistemi's BOND commits into your copy one at a
@@ -341,6 +350,10 @@ Migration Guide
   `scanners`) compare port numbers as numbers.  A station with a device on USB port 10 or
   higher, or on bus `usb10` or higher, can get new channel numbers, check the jig labels.
   Devices on different host controllers keep their order.
+* BOND firmware 0.3.1: update each BOND with `bond_update_0.scr`, the driver refuses a BOND
+  running 0.3.0.  Take the BOND commit into your copy of the BOND driver, see
+  :ref:`prism_bond:Your Copy of the BOND Driver`.  A DUT that draws more than ~1.5 A from VDUT,
+  or more than the limit for 50 ms, now has VDUT disconnected.
 * A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
   twice now fails the script `Validate`, remove the extra entry.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise

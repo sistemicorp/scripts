@@ -142,6 +142,11 @@ class A4401_BOND:
     SHUNT_MOHM_MIN = 1
     SHUNT_MOHM_MAX = 1000
     SHUNT_MOHM_CHOICES = [200, 50]  # fitted R27/R50 values, the first is the default
+    # power up jig check, see bond_config_jig_set()
+    JIG_CHECK_OFF = 0          # no check, the default
+    JIG_CHECK_CLOSED_HIGH = 1  # BUTTON1 reads 1 when the jig is closed (JIG_CLOSED_STATE 1)
+    JIG_CHECK_CLOSED_LOW = 2   # BUTTON1 reads 0 when the jig is closed
+    JIG_CHECK_CHOICES = [JIG_CHECK_OFF, JIG_CHECK_CLOSED_HIGH, JIG_CHECK_CLOSED_LOW]
 
     LDO_MV_MIN = 600
     LDO_MV_MAX = 3900
@@ -589,6 +594,10 @@ class A4401_BOND:
 
     def status(self):
         """ Status
+        - setup_fail_code: 0 when the power up setup passed, else a bit per failed step, see
+          SETUP_FAIL_* in teensy4_server.ino.  For example 64 (bit 6) the supplies (USB-PD not
+          connected), 4096 (bit 12) the jig was still closed at power up, only with
+          bond_config_jig_set() on
 
         :return: {'success': True, 'method': 'status',
                   'result': {'setup_fail_code': 0, 'stack_kb': <>, 'heap_kb': <>, 'psram_kb': <>}}
@@ -599,22 +608,24 @@ class A4401_BOND:
         """ Board config stored on BOND, the population options of this BOND
         - BOND reads it at boot, an empty config is set to the defaults (200 mOhm shunts,
           battery emulator fitted), which are the parts of every BOND before the config existed
+        - jig_check: the power up jig check, see bond_config_jig_set(), 0 (off) by default
         :return: {'success': True, 'method': 'bond_config_get',
                   'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
-                             'battemu_fitted': True}}
+                             'battemu_fitted': True, 'jig_check': 0}}
         """
         return self._call('bond_config_get')
 
     def bond_config_set(self, vbat_shunt_mohm: int, vdut_shunt_mohm: int, battemu_fitted: bool):
         """ Write the board config to BOND, it takes effect at the next boot, see reboot()
         - a wrong config fails the BOND power up self test (VDUT/VBAT current, battery emulator)
+        - the stored jig_check is kept, see bond_config_jig_set()
 
         :param vbat_shunt_mohm: fitted R27 (INA226 VBAT shunt), mOhm
         :param vdut_shunt_mohm: fitted R50 (INA226 VDUT shunt), mOhm
         :param battemu_fitted: True if the battery emulator (VBAT) parts are fitted
         :return: {'success': True, 'method': 'bond_config_set',
                   'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50,
-                             'battemu_fitted': True}}
+                             'battemu_fitted': True, 'jig_check': 0}}
         """
         for name, mohm in (("vbat_shunt_mohm", vbat_shunt_mohm),
                            ("vdut_shunt_mohm", vdut_shunt_mohm)):
@@ -625,6 +636,29 @@ class A4401_BOND:
             return self._error('bond_config_set',
                                f'Invalid parameter battemu_fitted {battemu_fitted}')
         return self._call('bond_config_set', vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted)
+
+    def bond_config_jig_set(self, jig_check: int):
+        """ Write the power up jig check to BOND, it takes effect at the next boot, see reboot()
+        - the power up self test connects VDUT and VBAT.  With the check on, a jig that is closed
+          at power up shows SETUP:OPEN JIG and BOND waits up to 30 s for it to open before the
+          self test.  Still closed, setup fails with setup_fail_code 4096 (bit 12), open the jig
+          and restart BOND
+        - the jig switch is BUTTON1 (JIG_CLOSE_GPIO): use the value read_gpio(JIG_CLOSE_GPIO)
+          returns with the jig closed, the same as JIG_CLOSED_STATE.  The wrong one treats an open
+          jig as closed: SETUP:OPEN JIG with the jig open, and setup goes on when it is closed
+        - the other board config fields are kept
+
+        :param jig_check: JIG_CHECK_OFF (0, the default), JIG_CHECK_CLOSED_HIGH (1) BUTTON1 reads
+                          1 when the jig is closed (the jig switch on BOND), JIG_CHECK_CLOSED_LOW
+                          (2) BUTTON1 reads 0 when the jig is closed
+        :return: {'success': True, 'method': 'bond_config_jig_set',
+                  'result': {'vbat_shunt_mohm': 200, 'vdut_shunt_mohm': 200,
+                             'battemu_fitted': True, 'jig_check': 1}}
+        """
+        if not isinstance(jig_check, int) or isinstance(jig_check, bool) or \
+                jig_check not in self.JIG_CHECK_CHOICES:
+            return self._error('bond_config_jig_set', f'Invalid parameter jig_check {jig_check}')
+        return self._call('bond_config_jig_set', jig_check)
 
     def reboot(self):
         """ Restart BOND, it runs its power up self test again (for example after bond_config_set)
@@ -637,6 +671,7 @@ class A4401_BOND:
         """ reset BOND to the DUT safe state (not a Teensy reset)
         - VDUT and VBAT disconnected, self test off, header DACs 0V, header GPOs idle
         - the battery emulator is enabled again if iox_vbat_en(False) turned it off
+        - a latched VDUT fault is cleared, see vdut_get_fault()
         :return: {'success': True, 'method': 'reset', 'result': {}}
         """
         return self._call('reset')
@@ -786,16 +821,27 @@ class A4401_BOND:
 
     def vdut_get_fault(self):
         """ VDUT TPS55289 faults
+        - VDUT is current limited to ~1.5 A (rated 1 A).  BOND checks the TPS55289 for faults:
+          an over voltage, a short that is still there after the TPS55289 restarts (~80 ms),
+          or an over current that lasts 50 ms, disconnects VDUT from the DUT and latches the
+          fault (latched True).  A short or over current that is over by then, such as the
+          DUT capacitance charging at vdut_con(True), is reported but not latched
+        - the fault keys are the faults seen since the last vdut_get_fault() call, and the
+          latched fault, not only the faults present now
+        - while latched, vdut_con(True) returns an error.  vdut_reset(), vdut_en(False) then
+          vdut_en(True), or reset() (start and end of each test) clears it
 
         :return: {'success': True, 'method': 'vdut_get_fault',
                   'result': {'short_protection': False, 'over_current_protection': False,
-                             'over_voltage_protection': False, 'mode': 'buck'}}
+                             'over_voltage_protection': False, 'latched': False,
+                             'mode': 'buck'}}
         """
         return self._call('vdut_get_fault')
 
     def vdut_reset(self):
         """ VDUT TPS55289 reset and re-init
         - VDUT is the TPS55289 default (5V) after this, use vdut_set() to change it
+        - clears a latched VDUT fault, see vdut_get_fault()
 
         :return: {'success': True, 'method': 'vdut_reset', 'result': {}}
         """
@@ -842,6 +888,7 @@ class A4401_BOND:
         """ VDUT SMPS Connect to DUT (relay), this is how to turn VDUT on/off at the DUT
         - set the voltage with vdut_set() first
         - there is no delay on BOND for voltages to settle
+        - vdut_con(True) returns an error while a VDUT fault is latched, see vdut_get_fault()
 
         :return: {'success': True, 'method': 'vdut_con',
                   'result': {'assert': False, 'level': False}}
