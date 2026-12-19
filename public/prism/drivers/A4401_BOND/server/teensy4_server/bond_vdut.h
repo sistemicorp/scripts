@@ -14,6 +14,8 @@
 int vdut_init(void);
 int vdut_set_mv(uint16_t mv);
 void vdut_connect(bool assert);
+void vdut_fault_poll(void);   // from loop(), a TPS55289 fault disconnects VDUT and latches
+void vdut_fault_clear(void);  // clear the latched fault, see bond_reset()
 
 // RPC API
 String vdut_set(uint16_t mv);

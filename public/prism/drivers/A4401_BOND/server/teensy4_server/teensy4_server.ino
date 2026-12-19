@@ -49,8 +49,11 @@
 #define SETUP_FAIL_MAX_HDR      9
 #define SETUP_FAIL_SELFTEST     10
 #define SETUP_FAIL_CYPD3176     11
+#define SETUP_FAIL_JIG_CLOSED   12
 
 #define CYPD3176_DEVICE_ID      0x2011
+#define JIG_OPEN_WAIT_MS        30000 // setup waits this long for a closed jig to be opened
+#define JIG_OPEN_SETTLE_MS      500   // the jig stays open this long before setup goes on
 #define BIST_VOLTAGE_TOL_MV     50    // rails with tol_mv 0 in bist_voltages[]
 #define VSYS_WAIT_TRIES         100
 #define VSYS_UP_MIN_MV          5000  // V6V above this, USB-PD is on and U16 is regulating
@@ -138,6 +141,33 @@ static bool _check_rails(void) {
   return true;
 }
 
+/* _wait_jig_open
+ * - only when bond_config jig_check is on (bond_config_jig_set), the default is off
+ * - true when the jig is open, BUTTON1 reads closed_level when it is closed (jig_check)
+ * - BUTTON1 is the output of a Schmitt trigger inverter (Jig Interface sheet, U14, R51 input
+ *   pull-up), it reads LOW when nothing pulls the jig switch input low
+ * - a closed jig shows SETUP:OPEN JIG, setup goes on once the jig is opened, false when it is
+ *   still closed after JIG_OPEN_WAIT_MS
+ */
+static bool _wait_jig_open(uint8_t jig_check) {
+  if (jig_check == BOND_CONFIG_JIG_OFF) return true;
+  int closed_level = jig_check == BOND_CONFIG_JIG_CLOSED_LOW ? LOW : HIGH;
+  uint32_t start = millis();
+  uint32_t closed_ms = start;  // last time the jig read closed
+  bool shown = false;
+  while (millis() - start < JIG_OPEN_WAIT_MS) {
+    if (digitalRead(BUTTON1_PIN) == closed_level) {
+      closed_ms = millis();
+      if (!shown) oled_print(OLED_LINE_STATUS, "SETUP:OPEN JIG", false);
+      shown = true;
+    } else if (!shown || millis() - closed_ms >= JIG_OPEN_SETTLE_MS) {
+      return true;
+    }
+    delay(10);
+  }
+  return false;
+}
+
 static void _pins_init(void) {
   pinMode(VSYS_EN_PIN, OUTPUT);
   digitalWrite(VSYS_EN_PIN, LOW);  // disable VSYS on boot
@@ -146,7 +176,9 @@ static void _pins_init(void) {
   pinMode(VDUT_SMPS_EN_PIN, OUTPUT);
   digitalWrite(VDUT_SMPS_EN_PIN, LOW);
   pinMode(MAX11311_CONVERT_Pin, OUTPUT);
-  pinMode(VDUTSMPS_INT, INPUT);
+  // FB/INT is on one of these, depending on the BOND revision, the other is not connected
+  pinMode(VDUTSMPS_INT_REV2, INPUT_PULLUP);
+  pinMode(VDUTSMPS_INT_REV3, INPUT_PULLUP);
   pinMode(BUTTON1_PIN, INPUT);
   pinMode(BUTTON2_PIN, INPUT);
   pinMode(LED_BUILTIN, OUTPUT);
@@ -258,6 +290,13 @@ static bool _setup(void) {
     if (battemu_init()) return _setup_fail(SETUP_FAIL_BATTEM, "BATTEM:check config");
   }
 
+  // the self test connects VDUT and VBAT, on a fixture that wires them to the DUT a DUT in a
+  // closed jig would see them, see _wait_jig_open()
+  if (!_wait_jig_open(cfg->jig_check)) {
+    oled_print(OLED_LINE_DEBUG, "jig closed, reboot", true);
+    return _setup_fail(SETUP_FAIL_JIG_CLOSED, "SETUP:OPEN JIG");
+  }
+
   oled_print(OLED_LINE_STATUS, "SETUP:SELF TEST", false);
   if (bond_self_test()) return _setup_fail(SETUP_FAIL_SELFTEST, "SELFTEST:check config");
 
@@ -305,6 +344,7 @@ void loop(void) {
     spinner_update();
   }
   oled_service(Serial.available() > 0);
+  vdut_fault_poll();
 
   if (teensy_reboot_pending()) {
     Serial.flush();
@@ -334,6 +374,7 @@ void loop(void) {
     pd_status, "pd_status: USB-PD (CYPD3176) status, VBUS voltage and current",
     bond_config_get, "bond_config_get: Get the board config (population options)",
     bond_config_set, "bond_config_set: Set the board config, takes effect at the next boot",
+    bond_config_jig_set, "bond_config_jig_set: Set the power up jig closed check, takes effect at the next boot",
 
     // A44BOND APIs
     bond_max_hdr_init, "bond_max_hdr_init: init max11311 on header #",
