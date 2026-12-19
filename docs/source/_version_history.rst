@@ -310,6 +310,12 @@ Bug fixes,
   when shared did not report finding more than one printer
 * [BUGFIX] `prism_dev.py` accepted a shared driver (0 channels) with no driver items, which Prism
   rejects
+* [BUGFIX] `A4401_BOND` and `teensy4` calls waited forever for a board that stayed on USB but
+  stopped answering.  A call now times out (BOND 20 s, Teensy4 10 s), and the board's port is
+  closed until the script is loaded again
+* [BUGFIX] A BOND header definition file with a header or pin number listed twice silently
+  dropped the earlier entry, it is now an error
+* [BUGFIX] `A4401_BOND_cli.py` and `Teensy4_cli.py` without a command reported success
 
 
 Migration Guide
@@ -325,6 +331,8 @@ Migration Guide
   `scanners`) compare port numbers as numbers.  A station with a device on USB port 10 or
   higher, or on bus `usb10` or higher, can get new channel numbers, check the jig labels.
   Devices on different host controllers keep their order.
+* A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
+  twice now fails the script `Validate`, remove the extra entry.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise
   all station requests are refused.  See :ref:`settings.json <deploy-settings-file>`.
 * `manifest_pw` is no longer used and can be removed from `settings.json`.
