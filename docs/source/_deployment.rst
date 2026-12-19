@@ -408,6 +408,8 @@ These optional settings are not in the example file, the defaults are shown.
 
     // seconds without activity before a logged in user is no longer reported as active,
     // an active user blocks Sync Users and Sync Script to that station (Prism and Lente)
+    // - the user must then log in again, use 0 to disable
+    // - Prism: time does not count while a test is running, it starts when the test ends
     "session_inactive_timeout_s": 600,
 
     // hours before a browser login expires and the user must log in again (Prism and Lente)
