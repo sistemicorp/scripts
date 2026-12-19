@@ -228,6 +228,9 @@ Bug fixes,
 * [BUGFIX] `prism_subs.py` replaced parts of longer names (`%%Lot` in `%%LotNumber`), did not
   escape quotes or backslashes in the values, and accepted a `num` value that is not a number.
   `prism_dev.py` now stops with an error for such a value instead of crashing
+* [BUGFIX] The `pre-commit` hook failed with no message when there is no release tag, it now
+  says so.  `prism_dev.py`: drivers with a `slot` field were not sorted by slot when the first
+  driver was slot 0
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start
