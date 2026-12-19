@@ -12,6 +12,10 @@ from brother_ql.output_helpers import log_discovered_devices, textual_descriptio
 
 logger = logging.getLogger(__name__)
 
+# Exit codes when the label was not printed (1 is an exception)
+EXIT_PRINTER_ERROR = 2      # the printer reported an error, like no media or cover open
+EXIT_NOT_CONFIRMED = 3      # 'Printing completed' was not received from the printer
+
 def main():
 
     # Command line parsing...
@@ -80,6 +84,17 @@ def main():
         identifier = args.printer
 
     # Finally, do the actual printing.
-    send(instructions=content, printer_identifier=identifier, backend_identifier=selected_backend, blocking=True)
+    status = send(instructions=content, printer_identifier=identifier, backend_identifier=selected_backend, blocking=True)
+
+    # send() does not raise when the printer reports an error, so check the status it returns
+    errors = (status.get('printer_state') or {}).get('errors')
+    print("print status: outcome {}, did_print {}, errors {}".format(status['outcome'], status['did_print'], errors))
+    if status['outcome'] == 'error':
+        sys.exit(EXIT_PRINTER_ERROR)
+    if status['did_print']:
+        sys.exit(0)
+    if selected_backend == 'network' and status['outcome'] == 'sent':
+        sys.exit(0)  # the network backend can not read the printer status back
+    sys.exit(EXIT_NOT_CONFIRMED)
 
 if __name__ == "__main__": main()
