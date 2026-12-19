@@ -106,7 +106,7 @@ class STLINKprog:
     def __init__(self, serial_num, timeout_s=TIMEOUT_S):
         """ init
 
-        :param serial_num: STLINK probe serial number
+        :param serial_num: STLINK probe serial number, as the probe reports it (leading zeros)
         :param timeout_s: default seconds a cli_cmd() may run, keep it shorter than the
                           test item timeout so a hung command fails the item
         """
@@ -132,6 +132,39 @@ class STLINKprog:
     # ----------------------------------------------------------------------------------------------
     # Helper Functions
 
+    def _with_sn(self, cmd: list):
+        """ add the probe serial number to the connect option of cmd
+        - STM32_Programmer_CLI selects the probe with sn=<serial> inside the connect option,
+          -c port=SWD sn=<serial> ...  A bare sn= outside it is ignored, and the first probe
+          found is used, on a station with more than one probe that is another channel's probe
+        - the serial must be as the probe reports it, leading zeros included
+        - cmd without a connect option (-c, --connect) does not use a probe, it is returned
+          as is, and so is cmd that already gives sn=
+
+        :param cmd: list of strings, each option and parameter its own string
+        :return: list of strings, or None if cmd has a connect option sn= can not be added to,
+                 like "-c port=SWD" as one string
+        """
+        _cmd = list(cmd)
+        for idx, arg in enumerate(_cmd):
+            if arg in ("-c", "--connect"):
+                # the connect parameters follow, up to the next option
+                end = idx + 1
+                while end < len(_cmd) and not _cmd[end].startswith("-"):
+                    end += 1
+                params = _cmd[idx + 1:end]
+                if any(re.search(r"(^|\s)sn=", p, re.IGNORECASE) for p in params):
+                    return _cmd
+                _cmd.insert(idx + 2 if params else idx + 1, f"sn={self.serial_num}")
+                return _cmd
+
+            if re.match(r"(-c|--connect)[\s=]", arg):
+                self.logger.error(f"connect option '{arg}' is one string, give each part as its "
+                                  f"own string, like ['-c', 'port=SWD'], so sn= can be added")
+                return None
+
+        return _cmd
+
     # Helper Functions
     # ----------------------------------------------------------------------------------------------
 
@@ -155,14 +188,19 @@ class STLINKprog:
 
     def cli_cmd(self, cmd: list, timeout_s=None):
         """ execute cli command built from client
-        - cmd should be list of strings
+        - cmd should be list of strings, for example ["-c", "port=SWD", "-w", <file>, "-v"]
+        - the probe serial number is added to the connect option, see _with_sn()
 
         :param cmd: list of strings
         :param timeout_s: seconds the command may run, default self.timeout_s
         :return: subprocess.CompletedProcess, returncode is not 0 on error or timeout
         """
-        _cmd = [self.STLINK_CLI_PATH, f"sn={self.serial_num}"]
-        _cmd.extend(cmd)
+        with_sn = self._with_sn(cmd)
+        if with_sn is None:
+            return subprocess.CompletedProcess(
+                [self.STLINK_CLI_PATH] + list(cmd), 2, "",
+                "connect option is one string, sn= can not be added, the probe is not selected\n")
+        _cmd = [self.STLINK_CLI_PATH] + with_sn
 
         msg = " ".join(_cmd)
         self.logger.info(msg)
