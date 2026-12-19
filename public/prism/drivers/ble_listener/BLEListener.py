@@ -20,7 +20,7 @@ except ImportError:
     from public.prism.drivers.common.stublogger import StubLogger
 
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 DRIVER_TYPE = "BLE_LISTENER"
 
 
@@ -28,9 +28,10 @@ class BLEListener(object):
     """ Prism HW Driver for BLE Listener
     - monitor BLE, gather/store advertisement values
     - this example stores BLE service UUIDS data in a dict with the key being
-      the UUID.  The latest rssi, tx power and advertisement are stored, with
-      the time of first and last detection
-    - When a UUID has not been seen for EXPIRE_UID_TIME_SECONDS it will be removed
+      the UUID, and for each UUID, the address of each device that advertised it.
+      The latest rssi, tx power and advertisement are stored, with the time of
+      first and last detection
+    - When a device has not been seen for EXPIRE_UID_TIME_SECONDS it will be removed
 
     """
 
@@ -86,13 +87,19 @@ class BLEListener(object):
         self.logger.info(f"{DRIVER_TYPE} closed")
 
     def _prune(self):
-        """ Remove UUIDs not seen within the expire time, caller holds self._lock
+        """ Remove devices not seen within the expire time, and UUIDs without devices,
+        caller holds self._lock
         """
         past = datetime.datetime.now() - self._expire_time
-        self._uids = {k: v for k, v in self._uids.items() if v["timestamp"] > past}
+        uids = {}
+        for uid, devices in self._uids.items():
+            devices = {a: v for a, v in devices.items() if v["timestamp"] > past}
+            if devices:
+                uids[uid] = devices
+        self._uids = uids
 
     def _device_found(self, device: BLEDevice, advertisement_data: AdvertisementData):
-        """ Store advertisement by service UUID.
+        """ Store advertisement by service UUID and device address.
         """
         self.logger.debug(f"manu  : {advertisement_data.manufacturer_data}")
         self.logger.debug(f" data : {advertisement_data.service_data}")
@@ -101,22 +108,26 @@ class BLEListener(object):
         if not advertisement_data.service_uuids:
             return
 
+        address = getattr(device, "address", None) or ""
+        address = address.upper()
         now = datetime.datetime.now()
         with self._lock:
             for uid in advertisement_data.service_uuids:
                 uid = uid.lower()
+                devices = self._uids.setdefault(uid, {})
                 first_seen = now
-                if uid in self._uids:
-                    first_seen = self._uids[uid]["first_seen"]
+                if address in devices:
+                    first_seen = devices[address]["first_seen"]
                 else:
-                    self.logger.info(f"uuid: {uid}")
+                    self.logger.info(f"uuid: {uid}, address: {address}")
 
-                self._uids[uid] = {"rssi": advertisement_data.rssi,
-                                   "tx": advertisement_data.tx_power,
-                                   "ad": advertisement_data,  # store everything, dups rssi and tx
-                                   "first_seen": first_seen,
-                                   "timestamp": now,  # last seen
-                                   }
+                devices[address] = {"rssi": advertisement_data.rssi,
+                                    "tx": advertisement_data.tx_power,
+                                    "address": address,
+                                    "ad": advertisement_data,  # store everything, dups rssi and tx
+                                    "first_seen": first_seen,
+                                    "timestamp": now,  # last seen
+                                    }
 
             self._prune()
             self.logger.debug(f"{len(self._uids)} items")
@@ -206,21 +217,35 @@ class BLEListener(object):
             self._prune()
             return list(self._uids.keys())
 
-    def is_uid_present(self, uid: str, remove: bool = True):
+    def is_uid_present(self, uid: str, remove: bool = True,
+                       since: datetime.datetime = None, address: str = None):
         """ Determine if BLE Advertisement was received
         - DUT advertised UID must be known
         - this function likely needs to be polled until your
           DUT UID is scanned
         - use a suitable timeout for when DUT ad is not received
-        - remove=True removes the UID, so the next DUT (with the same UID)
+        - remove=True removes the matching devices, so the next DUT (with the same UID)
           must be scanned again
+        - one listener is shared by all channels, and a UID is usually the same for
+          every unit of a product, so a match may be another unit nearby: a unit
+          tested before that is still powered, or the unit in another slot
+          - since=<datetime> only matches a device last seen at or after this time,
+            for example the time the test item started.  It drops advertisements
+            from a unit that has stopped advertising (powered off, removed) but has
+            not expired yet.  A unit that is still advertising is seen again within
+            a scan, so since= does not drop it
+          - address=<str> only matches the device with this address (case is ignored),
+            if the DUT address is known (from its label, or read over the jig).  This
+            is the only way to tell apart two units that are both advertising
+        - if more than one device matches, the one seen most recently is returned
 
-        Expected usage,
+        Expected usage, in a test item,
+            started = datetime.datetime.now()
             polling, found = 5, False
             while polling and not found:
                 polling -= 1  # limit polling
 
-                success, ad = ble_listener.is_uid_present(<uid>)
+                success, ad = ble_listener.is_uid_present(<uid>, since=started)
                 if not success:
                     # internal error, return early
 
@@ -228,7 +253,8 @@ class BLEListener(object):
                     found = True
                     break
 
-                time.sleep(1.0)
+                if not self.sleep(1.0):  # TestItem.sleep(), False when the item is stopped
+                    break
 
             if found:
                 # qualify other ad properties, rssi for example
@@ -237,7 +263,10 @@ class BLEListener(object):
 
         :param uid: <str>
         :param remove: <bool>
+        :param since: <datetime.datetime> (local time, like datetime.datetime.now()) or None
+        :param address: <str> device address or None
         :return: True, <dict> if no error, <dict> is None if UID not present
+                       <dict> keys: rssi, tx, address, ad, first_seen, timestamp (last seen)
                  False, None if error
         """
         if not self._running:
@@ -245,15 +274,25 @@ class BLEListener(object):
             return False, None
 
         uid = uid.lower()
+        if address is not None:
+            address = address.upper()
         with self._lock:
             self._prune()
-            if remove:
-                return True, self._uids.pop(uid, None)
-
-            ad = self._uids.get(uid, None)
-            if ad is None:
+            devices = self._uids.get(uid, {})
+            matches = [a for a, v in devices.items()
+                       if (address is None or a == address)
+                       and (since is None or v["timestamp"] >= since)]
+            if not matches:
                 return True, None
-            return True, dict(ad)
+
+            latest = max(matches, key=lambda a: devices[a]["timestamp"])
+            ad = dict(devices[latest])
+            if remove:
+                for a in matches:
+                    devices.pop(a)
+                if not devices:
+                    self._uids.pop(uid)
+            return True, ad
 
     # ---------------------------------------------------------------------------------------------
     # Prism Player functions
