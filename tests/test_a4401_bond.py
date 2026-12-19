@@ -7,11 +7,14 @@ import json
 import logging
 import os
 import runpy
+import struct
 import sys
 import types
 
 import pytest
-from serial import SerialException
+import serial
+from serial import SerialException, SerialTimeoutException
+from simple_rpc import io as simple_rpc_io
 
 from public.prism.api import ResultAPI
 from public.prism.drivers.A4401_BOND import A4401_BOND as bond_module
@@ -660,3 +663,160 @@ def test_spi_xfer_max_length_is_sent():
     bond = make_bond(rpc=rpc)
     assert bond.spi_xfer(bytes(range(64)))["success"]
     assert rpc.calls[-1][1][0] == bytes(range(64)).hex().encode()
+
+
+@pytest.mark.parametrize("text", [
+    '{"1": {"gpo_mv": 3300, "gpi_mv": 1000, "2": {"mode": "ADC", "port": "6"}, '
+    '"2": {"mode": "GPI", "port": "0"}}}',
+    '{"1": {"gpo_mv": 3300, "gpi_mv": 1000, "2": {"mode": "ADC", "port": "6"}}, '
+    '"1": {"gpo_mv": 3300, "gpi_mv": 1000, "3": {"mode": "GPI", "port": "0"}}}',
+])
+def test_load_config_rejects_duplicate_keys(tmp_path, text):
+    """[Unhappy] a repeated pin or header number silently dropped the earlier entry"""
+    path = tmp_path / "hdr._json"
+    path.write_text("// comment line\n" + text)
+    assert not make_bond()._load_config(str(path))
+
+
+def test_cli_without_command_fails(monkeypatch):
+    """[Unhappy] no command ran a full init, then logged Success and exited 0"""
+    fake = types.ModuleType("A4401_BOND")
+    fake.A4401_BOND = FakeCliBond
+    FakeCliBond.closed = False
+    monkeypatch.setitem(sys.modules, "A4401_BOND", fake)
+    monkeypatch.setattr(sys, "argv", ["A4401_BOND_cli.py", "-p", "x"])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(CLI, run_name="__main__")
+    assert e.value.code == 2
+    assert not FakeCliBond.closed  # BOND was never opened
+
+
+class FakeConnection:
+    """Stands in for the simple_rpc serial port, records the read timeouts set"""
+
+    def __init__(self):
+        self.timeouts = []
+        self.closed = False
+
+    @property
+    def timeout(self):
+        return self.timeouts[-1] if self.timeouts else None
+
+    @timeout.setter
+    def timeout(self, value):
+        self.timeouts.append(value)
+
+    def close(self):
+        self.closed = True
+
+
+class ClosingRPC(FakeRPC):
+    """Records that the port was closed, close_raises is raised by close()"""
+
+    def __init__(self, close_raises=None, **kwargs):
+        super().__init__(**kwargs)
+        self._connection = FakeConnection()
+        self.close_raises = close_raises
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+        if self.close_raises:
+            raise self.close_raises
+
+
+@pytest.mark.parametrize("close_raises", [None, OSError("port gone")])
+def test_rpc_timeout_closes_port(close_raises):
+    """[Unhappy] a BOND that stopped answering blocked the RPC forever, and a late answer
+    must not be read as the answer to a later RPC"""
+    rpc = ClosingRPC(close_raises=close_raises,
+                     raises={"vbat_read": SerialTimeoutException("no answer")})
+    bond = make_bond(rpc=rpc)
+    r = bond.vbat_read()
+    assert r["success"] is False and "no answer" in r["result"]["error"]
+    assert rpc._connection.timeouts == [A4401_BOND.RPC_TIMEOUT_S]
+    assert rpc.closed and bond.rpc is None
+    assert "closed after vbat_read timed out" in r["result"]["error"]
+    r = bond.version()
+    assert r["success"] is False
+    assert r["result"]["error"].startswith("not connected, ")
+    assert "closed after vbat_read timed out" in r["result"]["error"]
+    assert rpc.names() == ["vbat_read"]  # version() never reached the port
+
+
+def test_struct_error_is_a_failed_response():
+    """[Unhappy] a short or bad value raised struct.error into the test script"""
+    bond = make_bond(rpc=FakeRPC(raises={"vbat_read": struct.error("unpack requires")}))
+    assert bond.vbat_read()["success"] is False
+
+
+def test_read_adc_timeout_covers_sampling():
+    """[Edge] a long read_adc must not time out"""
+    rpc = FakeRPC()
+    rpc._connection = FakeConnection()
+    bond = make_bond(rpc=rpc)
+    assert bond.read_adc(14, 1000, 50)["success"]
+    assert bond.version()["success"]
+    assert rpc._connection.timeouts == [A4401_BOND.RPC_TIMEOUT_S + 50.0,
+                                        A4401_BOND.RPC_TIMEOUT_S]
+
+
+def test_short_read_raises_timeout():
+    """[Unhappy] with a timeout, simple_rpc looped forever on a string answer that never ends"""
+    connection = serial.serial_for_url("loop://", timeout=0.05)
+    bond_module._raise_on_short_read(connection)
+    connection.write(b"ok\0")
+    assert simple_rpc_io.read_byte_string(connection) == b"ok"
+    connection.write(b"no end")
+    with pytest.raises(SerialTimeoutException):
+        simple_rpc_io.read_byte_string(connection)
+    connection.write(b"\x01")
+    with pytest.raises(SerialTimeoutException):
+        simple_rpc_io.read(connection, "<", "H", "I")
+    connection.close()
+
+
+class FakeInterface:
+    """Stands in for simple_rpc Interface, opening fails on port 'bad'"""
+
+    def __init__(self, port, autoconnect=True):
+        assert not autoconnect
+        self.port = port
+        self._connection = FakeConnection()
+        self._connection.read = lambda size=1: b""
+        self.open_timeout = None
+
+    def open(self):
+        self.open_timeout = self._connection.timeout
+        if self.port == "bad":
+            raise IOError("could not open device")
+
+
+def test_connect_sets_read_timeout(monkeypatch):
+    monkeypatch.setattr(bond_module, "Interface", FakeInterface)
+    bond = A4401_BOND("good", loggerIn=logging.getLogger("test.bond"))
+    assert bond.connect()
+    assert bond.rpc.open_timeout == A4401_BOND.RPC_TIMEOUT_S
+    with pytest.raises(SerialTimeoutException):
+        bond.rpc._connection.read(1)
+
+
+def test_connect_failure_closes_port(monkeypatch):
+    """[Unhappy]"""
+    opened = []
+    monkeypatch.setattr(bond_module, "Interface",
+                        lambda *a, **k: opened.append(FakeInterface(*a, **k)) or opened[-1])
+    bond = A4401_BOND("bad", loggerIn=logging.getLogger("test.bond"))
+    assert not bond.connect()
+    assert bond.rpc is None
+    assert opened[0]._connection.closed
+
+
+def test_connect_clears_closed_reason(monkeypatch):
+    """[Happy] after a timeout, opening the driver again gives a working connection"""
+    rpc = ClosingRPC(raises={"vbat_read": SerialTimeoutException("no answer")})
+    bond = make_bond(rpc=rpc)
+    assert not bond.vbat_read()["success"]
+    monkeypatch.setattr(bond_module, "Interface", FakeInterface)
+    assert bond.connect()
+    assert bond._closed_reason is None

@@ -71,7 +71,7 @@ def parse_args():
     parser.add_argument("-v", '--verbose', dest='verbose', default=0,
                         action='count', help='Increase verbosity')
 
-    subp = parser.add_subparsers(dest="_cmd", help='commands')
+    subp = parser.add_subparsers(dest="_cmd", help='commands', required=True)
 
     led_toggle_parser = subp.add_parser('led')
     led_toggle_parser.add_argument('--on', dest="_on", action='store_true',
