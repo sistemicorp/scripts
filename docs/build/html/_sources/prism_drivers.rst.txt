@@ -113,7 +113,8 @@ that channel's own drivers.  `get_drivers(None, type=...)` returns only the shar
 A driver can support both, with a script argument.  For example, the `brother_ql` and
 `agilent_dso_usb_1` drivers with `{"shared": true}` expect one instrument shared by all
 channels, and finding more than one is an error.  Without it, there is one instrument per
-channel, in USB hub port order::
+channel, in USB hub port order.  Port numbers in the USB path compare as numbers, port 2 comes
+before port 10::
 
     "drivers": ["public.prism.drivers.fake.hwdrv_fake",
                 ["public.prism.drivers.brother_ql.hwdrv_brother_ql", {"shared": true}]]
@@ -363,6 +364,11 @@ Brother QL label printer (QL-700) on USB, to print a label such as a serial numb
   per channel, in USB hub port order.
 * `{"test_label": true}` - print a test label when the script loads, the script fails
   validation if it cannot print.
+* A print fails when the printer reports an error (no media, cover open) or does not confirm
+  that it printed.  With the cover open the printer does not take the label, the print fails
+  after 30 s, and the driver stops its print helper, so the label is not printed later.
+  Close the cover, remove a partly printed label, and switch the printer off and on to clear
+  its error.
 
 
 ble_listener
@@ -376,6 +382,11 @@ channels.
 * Prism uses the host BlueZ through the D-Bus mount in `prism.sh`.
 * Loading a script fails if the Bluetooth adapter is off or missing.  Test the host with
   `python3 blelistener_cli.py scan -t 30` from the driver folder.
+* A product's units usually advertise the same UUID, and the listener is shared by all
+  channels, so `is_uid_present()` can match another unit nearby.  `since=` only matches a device
+  seen at or after a time, such as the start of the item, which drops a unit that has stopped
+  advertising.  A unit that is still advertising passes `since=`, only `address=` (the DUT's
+  address, from its label or read over the jig) tells it apart, see `prod_v0/tstBLExx.py`.
 
 
 scanners
@@ -402,7 +413,12 @@ its pins.
   set, is its `play` function, and it has `show_pass_fail` and `jig_reset` functions.
 * `hwdrv_teensy4_prog` programs the firmware into a new Teensy4, with one Teensy4 connected,
   `teensy4_ProgFresh_0.scr`.  `teensy4_Update_0.scr` updates the firmware.
-* The firmware version is checked, a Teensy4 running another version is not used.
+* The firmware version is checked, a Teensy4 running another version is not used, and an error
+  notice names its port, its firmware version and the version the driver needs.
+* A call that gets no answer within 10 s (`Teensy4.RPC_TIMEOUT_S`, `read_adc` adds its sampling
+  time) returns an error and closes the Teensy4's port, so a late answer is not read as the answer
+  to a later call.  Every later call returns `not connected, <port> closed after <call> timed
+  out`: check the Teensy4, then load the script again.  Before, the call waited forever.
 * Building the firmware, see `public/prism/drivers/teensy4/server/README.md`
 
 
@@ -414,13 +430,22 @@ digital pins, a DUT supply and a battery emulator, see :doc:`BOND <prism_bond>`.
 
 * Driver types: `A4401_BOND`, `A4401_BOND_PROG` for `hwdrv_A4401_BOND_prog`, and
   `A4401_BOND_UPDATE` for `hwdrv_A4401_BOND_update`
-* `hwdrv_A4401_BOND` takes the path of the Pogo board header definition file, and makes one
-  channel per BOND, in USB path order.  The firmware version is checked, a BOND running another
-  version is not used.
-* `hwdrv_A4401_BOND_prog` programs the firmware into a new BOND, `bond_progfresh_0.scr`.
+* `hwdrv_A4401_BOND` takes `{"hdr_def": <Pogo board header definition file>, "name": <BOND
+  name>}`, and makes one channel per BOND with that name, in USB path order.  BONDs with another
+  name are left alone.  The name `BOND_ALL` uses every BOND.  The firmware version is checked, a BOND running another
+  version is not used, and an error notice names its port, its firmware version and the version
+  the driver needs.
+* `hwdrv_A4401_BOND_prog` programs the firmware into a new BOND, `bond_progfresh_0.scr`, it
+  takes `{"name": <BOND name>}`, the name written with the board config.
 * `hwdrv_A4401_BOND_update` updates the firmware of BONDs that are already programmed,
   `bond_update_0.scr`.  It accepts any firmware version, and makes one channel per BOND, in USB
-  path order.
+  path order.  It takes `{"target": <BOND name>}`, only BONDs with that name (`BOND_ALL`
+  every BOND), or
+  `{"name": <BOND name>}` (`bond_config_0.scr`), any BOND, the name to write.
+* A call that gets no answer within 20 s (`A4401_BOND.RPC_TIMEOUT_S`, `read_adc` adds its
+  sampling time) returns an error and closes the BOND's port, as for `teensy4` above.  Every later
+  call returns `not connected, <port> closed after <call> timed out`: check the BOND, then load
+  the script again.
 * Setup and pin rules, see `public/prism/drivers/A4401_BOND/README.md`
 
 
@@ -435,6 +460,9 @@ a Nordic nRF DK.
   `nrfjprog`.
 * The nRF Command Line Tools are installed on each station, see the note above and
   `public/prism/drivers/nrfprog/README.md`.
+* `nrfjprog` is stopped after `timeout_s` (default 60 s, `NRFProg(timeout_s=)` or per call
+  `program(..., timeout_s=)`), and the call returns an error (return code 124).  A hung
+  `nrfjprog` held the channel.  Pass a longer `timeout_s` for a large image.
 
 
 stlinkv3mods
@@ -447,6 +475,13 @@ STLINK-V3MODS.
 * One channel per probe, in USB path order.  A probe that fails the version check is skipped.
 * STM32CubeProgrammer is installed on each station, see the note above and
   `public/prism/drivers/stlinkv3mods/README.md`.
+* `STM32_Programmer_CLI` is stopped after `timeout_s` (default 60 s, `STLINKprog(timeout_s=)`
+  or per call `cli_cmd(..., timeout_s=)`), and the call returns an error (return code 124).
+* `cli_cmd()` adds the probe serial number to the connect option, `-c port=SWD sn=<serial>`,
+  which is how `STM32_Programmer_CLI` selects the probe.  Give each part of the command as its
+  own string, `["-c", "port=SWD", "-w", <file>]`.  A connect option as one string
+  (`"-c port=SWD"`) is refused, as the probe could not be selected.  The serial number keeps its
+  leading zeros, as the probe reports it.
 
 
 prism_play

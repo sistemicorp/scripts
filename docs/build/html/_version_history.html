@@ -228,6 +228,24 @@ returns the bytes read, SPI mode 0-3, ~200 kHz.  Test code no longer bit-bangs S
 BOND with <cite>bond_update_0.scr</cite></p></li>
 <li><p>BOND firmware 0.3.0: the release of the BOND firmware 0.2.x changes above, no other change.
 Update each BOND with <cite>bond_update_0.scr</cite></p></li>
+<li><p>BOND VDUT protection and jig check (BOND firmware 0.3.1, rev 2 and rev 3): VDUT is current
+limited to 1.5 A (was the TPS55289 default, 5 A).  A short, an over voltage, or an over current
+that lasts 50 ms disconnects VDUT from the DUT and latches the fault, <cite>vdut_get_fault</cite> returns
+<cite>latched</cite>, and <cite>vdut_con(True)</cite> fails until <cite>reset</cite> (start and end of each test) or
+<cite>vdut_reset</cite>.  A DUT capacitance charging does not latch.  New board config option
+<cite>jig_check</cite> (RPC / driver method / CLI <cite>bond_config_jig_set</cite>): BOND waits at power up for a
+closed jig to open before its self test connects VDUT and VBAT, off by default.  Built with
+Teensy core 1.62.0.  The Prism Assistant knows the VDUT limit and the latched fault (Prism
+Assistant 0.5.8).  Update each BOND with <cite>bond_update_0.scr</cite>, see Migration Guide</p></li>
+<li><p>BOND name (BOND firmware 0.4.0): each BOND stores a name (1 to 15 characters,
+<cite>A-Z a-z 0-9 _ - .</cite>, default <cite>EXAMPLE</cite>) with its board config, and shows it on the bottom
+display line at boot.  <cite>hwdrv_A4401_BOND</cite> takes <cite>{“hdr_def”: &lt;file&gt;, “name”: &lt;name&gt;}</cite> and only
+uses the BONDs with that name, <cite>BOND_ALL</cite> uses every BOND.  <cite>bond_progfresh_0.scr</cite> and
+<cite>bond_config_0.scr</cite> write the name in their driver arguments, <cite>bond_update_0.scr</cite> updates the
+BONDs named in its <cite>BondName</cite> field (or <cite>BOND_ALL</cite>).  <cite>bond_config_set</cite> takes the name (CLI
+<cite>–name</cite>).  See <a class="reference internal" href="prism_bond.html#bond-name"><span class="std std-ref">BOND Name</span></a>.  The Prism Assistant asks for a BOND naming
+scheme (Prism Assistant 0.5.9).  Update each BOND with <cite>bond_update_0.scr</cite>, see Migration Guide</p></li>
+<li><p><cite>prism_dev.py –sub KEY=VALUE</cite> gives a script sub its value, instead of its default</p></li>
 <li><p>BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
 <cite>public/prism/drivers/A4401_BOND</cite>, so you can change it for your product, and a change to
 Sistemi’s BOND driver can’t break them.  Take Sistemi’s BOND commits into your copy one at a
@@ -237,9 +255,47 @@ make the copy (Prism Assistant 0.5.6)</p></li>
 impedance of less than 10k, otherwise a voltage buffer on the Pogo board, see
 <a class="reference internal" href="_coverage.html#adc-source-impedance"><span class="std std-ref">ADC Source Impedance</span></a>.  The Prism Assistant checks this when it plans test
 coverage and Pogo boards (Prism Assistant 0.5.7)</p></li>
+<li><p><cite>ctx.record.measurement()</cite>: an int value with a float <cite>min</cite>/<cite>max</cite> is checked as a float,
+instead of failing with <cite>INTERNAL_ERROR</cite></p></li>
+<li><p><cite>prism_dev.py</cite> exits with 1 when the result is not PASS (or <cite>–result-scan</cite> finds duplicate
+keys), so it can be used in CI, and <cite>prism_result_scan.py</cite> exits with 1 on duplicate keys.
+The module teardown, the result file, and each driver’s <cite>jig_reset</cite> and <cite>close</cite> now also run
+when test code raises or the run is stopped with Ctrl-C</p></li>
+<li><p><cite>ble_listener</cite> 0.3.0: devices are kept per address, and <cite>is_uid_present()</cite> takes <cite>since=</cite> (only
+devices seen at or after a time) and <cite>address=</cite> (only that device), as a UUID is usually the
+same for every unit and the listener is shared by all channels.  The <cite>prod_v0</cite> BLE example
+uses <cite>since=</cite>, and its item timeout (30 s) now covers its 20 s poll</p></li>
+<li><p><cite>nrfprog</cite> and <cite>stlinkv3mods</cite> stop the programmer tool after <cite>timeout_s</cite> (default 60 s), the
+call returns return code 124.  A hung <cite>nrfjprog</cite> or <cite>STM32_Programmer_CLI</cite> held the channel</p></li>
 </ul>
 <p>Bug fixes,</p>
 <ul class="simple">
+<li><p>[BUGFIX] <cite>prism_dev.py</cite> result record: a SKIP or DISABLED item replaced a PASS result while
+the script ran, and a later item replaced a <cite>TIMEOUT</cite> or <cite>INTERNAL_ERROR</cite>.  The result now
+keeps the first failing state, a record with no items fails, and the RUID is no longer
+changed when the result is written, so a label printed during the test matches the record</p></li>
+<li><p>[BUGFIX] <cite>prism_dev.py</cite>: with <cite>fail_fast</cite>, a SKIP item ended the run, and an
+<cite>INTERNAL_ERROR</cite> or <cite>TIMEOUT</cite> item did not stop later modules.  The enabled items that did not
+run are now recorded as INC, an item that returns without <cite>item_end()</cite>, or calls
+<cite>item_end([])</cite>, as <cite>INTERNAL_ERROR</cite>, and <cite>self.add_key()</cite> in an item works</p></li>
+<li><p>[BUGFIX] <cite>prism_subs.py</cite> replaced parts of longer names (<cite>%%Lot</cite> in <cite>%%LotNumber</cite>), did not
+escape quotes or backslashes in the values, and accepted a <cite>num</cite> value that is not a number.
+<cite>prism_dev.py</cite> now stops with an error for such a value instead of crashing</p></li>
+<li><p>[BUGFIX] The <cite>pre-commit</cite> hook failed with no message when there is no release tag, it now
+says so.  <cite>prism_dev.py</cite>: drivers with a <cite>slot</cite> field were not sorted by slot when the first
+driver was slot 0</p></li>
+<li><p>[BUGFIX] <cite>brother_ql</cite>: a label the printer did not print (cover open, no media, no
+confirmation) was reported as printed.  <cite>brother_ql_print.py</cite> now exits with 2 when the
+printer reports an error and 3 when it does not confirm the print, and the print fails.  A
+print helper that timed out (cover open) was left running, holding the printer, and printed
+its label later, it is now stopped</p></li>
+<li><p>[BUGFIX] <cite>stlinkv3mods</cite>: <cite>sn=</cite> was passed outside the connect option, where
+<cite>STM32_Programmer_CLI</cite> ignores it and uses the first probe found, so on a station with more
+than one probe a channel could program another channel’s DUT.  It is now in the connect
+option (<cite>-c port=SWD sn=&lt;serial&gt;</cite>), and the serial keeps its leading zeros, the CLI needs them.
+A connect option given as one string is refused, see Migration Guide</p></li>
+<li><p>[BUGFIX] Channel order by USB path sorted port 10 before port 2 (<cite>teensy4</cite>, <cite>A4401_BOND</cite>,
+<cite>nrfprog</cite>, <cite>stlinkv3mods</cite>, <cite>segger</cite>, <cite>scanners</cite>), see Migration Guide</p></li>
 <li><p>[BUGFIX] BOND firmware 0.2.4: after <cite>iox_vbat_en(False)</cite>, <cite>vbat_set</cite> failed with
 <cite>set vbat beyond tolerance limit</cite> (the battery emulator was off, VBAT read ~200 mV), and
 it stayed off in every later test, as BOND <cite>reset</cite> did not enable it again.  <cite>reset</cite> (start
@@ -301,10 +357,49 @@ not valid, or the results database could not be read</p></li>
 when shared did not report finding more than one printer</p></li>
 <li><p>[BUGFIX] <cite>prism_dev.py</cite> accepted a shared driver (0 channels) with no driver items, which Prism
 rejects</p></li>
+<li><p>[BUGFIX] <cite>teensy4_Update_0.scr</cite> looked for the updated Teensy4 by the longest matching
+device path, which could pick a neighbouring USB port, or fail when the <cite>ttyACM</cite> number changed
+(for example <cite>ttyACM10</cite> to <cite>ttyACM9</cite>).  It now finds the Teensy4 on the same USB port.</p></li>
+<li><p>[BUGFIX] The BOND example teardown (<cite>BOND990_TEARDOWN</cite>) only switched off VDUT, VBAT and the
+self test load, it now calls <cite>reset()</cite>, which also sets the header DACs to 0V and the GPOs idle</p></li>
+<li><p>[BUGFIX] <cite>prism_dev.py</cite> cut test item bullets at 50 characters, Prism at 60, so a long
+measurement bullet lost its PASS/FAIL in <cite>prism_dev.py</cite> only</p></li>
+<li><p>[BUGFIX] <cite>A4401_BOND</cite> and <cite>teensy4</cite> calls waited forever for a board that stayed on USB but
+stopped answering.  A call now times out (BOND 20 s, Teensy4 10 s), and the board’s port is
+closed until the script is loaded again</p></li>
+<li><p>[BUGFIX] A BOND header definition file with a header or pin number listed twice silently
+dropped the earlier entry, it is now an error</p></li>
+<li><p>[BUGFIX] <cite>A4401_BOND_cli.py</cite> and <cite>Teensy4_cli.py</cite> without a command reported success</p></li>
+<li><p>[BUGFIX] A BOND or Teensy4 running another firmware version than its driver was only reported
+as <cite>no BOND found</cite> (or one channel fewer).  An error notice now names the port, the firmware
+version and the version the driver needs</p></li>
 </ul>
 <section id="migration-guide">
 <h3>Migration Guide<a class="headerlink" href="#migration-guide" title="Link to this heading">¶</a></h3>
 <ul class="simple">
+<li><p><cite>prism_dev.py</cite> and <cite>prism_result_scan.py</cite> now exit with 1 on a failed result or duplicate
+keys, a CI job that ran them now fails on a failing test.</p></li>
+<li><p><cite>stlinkv3mods</cite>: the probe serial number (<cite>unique_id</cite>, <cite>serial_num</cite>, recorded as <cite>stlink_sn</cite>
+in the example) keeps its leading zeros, it no longer matches records made before.  Pass
+<cite>cli_cmd()</cite> each part of the connect option as its own string, <cite>[“-c”, “port=SWD”]</cite>, a
+<cite>“-c port=SWD”</cite> string is refused.</p></li>
+<li><p>Channels ordered by USB path (<cite>teensy4</cite>, <cite>A4401_BOND</cite>, <cite>nrfprog</cite>, <cite>stlinkv3mods</cite>, <cite>segger</cite>,
+<cite>scanners</cite>) compare port numbers as numbers.  A station with a device on USB port 10 or
+higher, or on bus <cite>usb10</cite> or higher, can get new channel numbers, check the jig labels.
+Devices on different host controllers keep their order.</p></li>
+<li><p>BOND firmware 0.3.1: update each BOND with <cite>bond_update_0.scr</cite>, the driver refuses a BOND
+running 0.3.0.  Take the BOND commit into your copy of the BOND driver, see
+<a class="reference internal" href="prism_bond.html#your-copy-of-the-bond-driver"><span class="std std-ref">Your Copy of the BOND Driver</span></a>.  A DUT that draws more than ~1.5 A from VDUT,
+or more than the limit for 50 ms, now has VDUT disconnected.</p></li>
+<li><p>BOND firmware 0.4.0 (BOND name): update each BOND with <cite>bond_update_0.scr</cite>, type <cite>EXAMPLE</cite>
+(or <cite>BOND_ALL</cite>) in <cite>BondName</cite>, a BOND before 0.4.0 has no name and counts as <cite>EXAMPLE</cite>.  It
+keeps its board config and is named <cite>EXAMPLE</cite>.  Pick a BOND naming scheme, one name per kind of
+jig, name each BOND with <cite>bond_config_0.scr</cite> (set the name in its driver arguments).  Change the
+<cite>hwdrv_A4401_BOND</cite> driver argument in your scripts from the header definition file path to
+<cite>{“hdr_def”: &lt;path&gt;, “name”: &lt;BOND name&gt;}</cite>, the path alone fails to load.  Take the BOND
+commit into your copy of the BOND driver.</p></li>
+<li><p>A BOND header definition file (<cite>pogo_hdr_definition._json</cite>) with a header or pin number listed
+twice now fails the script <cite>Validate</cite>, remove the extra entry.</p></li>
 <li><p><cite>prism_lente_pw</cite> (and <cite>lente_lente_pw</cite>) must now be set in <cite>settings.json</cite>, otherwise
 all station requests are refused.  See <a class="reference internal" href="_deployment.html#deploy-settings-file"><span class="std std-ref">settings.json</span></a>.</p></li>
 <li><p><cite>manifest_pw</cite> is no longer used and can be removed from <cite>settings.json</cite>.</p></li>

@@ -189,7 +189,8 @@ tag on that branch.  The tag <strong>MUST</strong> be of this format,</p>
 </pre></div>
 </div>
 <p>The version uses the most recent tag (<cite>git describe –tags</cite>).  For example, version <cite>0.9.12</cite> is
-the 12th commit after tag <cite>0.9</cite>.  <cite>scripts</cite> already has tags (for example
+the 12th commit after tag <cite>0.9</cite>.  Without a tag the <cite>pre-commit</cite> hook stops the commit and says
+so.  <cite>scripts</cite> already has tags (for example
 <cite>0.8</cite>), you can remove them from your fork,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">git</span> <span class="n">tag</span> <span class="o">--</span><span class="n">delete</span> <span class="mf">0.8</span>
 <span class="n">git</span> <span class="n">push</span> <span class="n">origin</span> <span class="o">--</span><span class="n">delete</span> <span class="mf">0.8</span>
@@ -235,6 +236,8 @@ Usage examples:
     python prism_dev.py --script ./public/prism/scripts/example/pybrd_v0/pybrd_0.scr
     python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
 
+Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
+
 Sistemi Corporation, copyright, all rights reserved, 2019-2025
 </pre></div>
 </div>
@@ -250,9 +253,21 @@ Sistemi Corporation, copyright, all rights reserved, 2019-2025
 will be created for inspection purposes.</p></li>
 <li><p>script substitutions are filled in without asking, each sub uses its <cite>default</cite>, or else its first
 <cite>choices</cite> entry, or else a placeholder (<cite>prismdev</cite>, or <cite>0</cite> for a <cite>num</cite> sub).  The values used
-are logged.  To try other values, change the defaults while developing, or use the helper
-script <cite>prism_subs.py</cite>, which needs to be modified per script it is used on.</p></li>
+are logged.  To give a value, use <cite>–sub KEY=VALUE</cite> (repeat it for more subs), the value must
+match the sub’s <cite>regex</cite>, for example
+<cite>python prism_dev.py –script …/bond_update_0.scr –sub BondName=EXAMPLE</cite>.  Or change the
+defaults while developing, or use the helper script <cite>prism_subs.py</cite>, which needs to be modified
+per script it is used on.</p></li>
 <li><p>the script is linted before it runs, see <a class="reference internal" href="#script-lint"><span class="std std-ref">Script Lint</span></a></p></li>
+<li><p><cite>prism_dev.py</cite> exits with 0 only when the result is PASS (and <cite>–result-scan</cite> finds no
+duplicate keys), otherwise 1, so it can be used in CI.  <cite>prism_result_scan.py</cite> also exits with
+1 when it finds duplicate keys.</p></li>
+<li><p>the module teardown (last item) runs, the result file is written, and each driver’s
+<cite>jig_reset</cite> and <cite>close</cite> are called, also when test code raises an exception or the run is
+stopped with Ctrl-C.  A run stopped by an exception is FAIL.</p></li>
+<li><p>an item that returns without <cite>item_end()</cite>, or calls <cite>item_end([])</cite>, is recorded as
+INTERNAL_ERROR.  With <cite>fail_fast</cite>, the enabled items that did not run are recorded as INC
+(incomplete), and a SKIP item does not end the run.</p></li>
 </ul>
 <p>After your script is running in the command line mode, you can try it in the Prism GUI.</p>
 <section id="script-lint">

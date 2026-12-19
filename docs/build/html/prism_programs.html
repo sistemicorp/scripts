@@ -695,7 +695,7 @@ It is the example distributed with the system, <cite>public/prism/scripts/exampl
 
     <span class="k">def</span> <span class="nf">TST050_key_add</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; How use of keys: keys are things like serial numbers.</span>
-<span class="sd">        - every call to self.add_key(k,v) adds the &quot;k:v&quot; to the next available</span>
+<span class="sd">        - every call to ctx.record.add_key(k,v) adds the &quot;k:v&quot; to the next available</span>
 <span class="sd">          key# in the record, you can force the slot though.  It depends how you will</span>
 <span class="sd">          manage the keys in the final database; either by convention force every slot</span>
 <span class="sd">          to represent a specific thing (preferred), or search all keys for the &#39;k&#39; you want.</span>
@@ -1052,9 +1052,11 @@ limits.  With neither limit the measurement is recorded and always passes.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The types of <cite>value</cite>, <cite>min</cite> and <cite>max</cite> must agree.  A float <cite>value</cite> may use int or float limits
-(the limits are converted to float).  An int <cite>value</cite> requires int limits, an int <cite>value</cite> with float
-limits fails with RECORD_RESULT_INTERNAL_ERROR.  Values from <code class="docutils literal notranslate"><span class="pre">subs</span></code> of type <cite>num</cite> and from
-instruments are often floats, convert with <cite>float()</cite> or <cite>int()</cite> as needed.</p>
+(the limits are converted to float).  An int <cite>value</cite> may use int limits, or float limits, in
+which case the value is checked as a float (for example a reading of 0.0 that a JSON encoder
+sent as 0).  A str <cite>value</cite> with limits, or a bool <cite>value</cite> with a float limit, fails with
+RECORD_RESULT_INTERNAL_ERROR.  Values from <code class="docutils literal notranslate"><span class="pre">subs</span></code> of type <cite>num</cite> and from instruments are
+often floats, convert with <cite>float()</cite> or <cite>int()</cite> as needed.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>

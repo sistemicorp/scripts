@@ -148,7 +148,8 @@ Example commands to create (and push) a tag,
         git push origin --tags
 
 The version uses the most recent tag (`git describe --tags`).  For example, version `0.9.12` is
-the 12th commit after tag `0.9`.  `scripts` already has tags (for example
+the 12th commit after tag `0.9`.  Without a tag the `pre-commit` hook stops the commit and says
+so.  `scripts` already has tags (for example
 `0.8`), you can remove them from your fork,
 
 ::
@@ -206,6 +207,8 @@ The command line help,
             python prism_dev.py --script ./public/prism/scripts/example/pybrd_v0/pybrd_0.scr
             python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
 
+        Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
+
         Sistemi Corporation, copyright, all rights reserved, 2019-2025
 
 
@@ -220,10 +223,22 @@ Notes about the command line development environment,
   will be created for inspection purposes.
 * script substitutions are filled in without asking, each sub uses its `default`, or else its first
   `choices` entry, or else a placeholder (`prismdev`, or `0` for a `num` sub).  The values used
-  are logged.  To try other values, change the defaults while developing, or use the helper
-  script `prism_subs.py`, which needs to be modified per script it is used on.
+  are logged.  To give a value, use `--sub KEY=VALUE` (repeat it for more subs), the value must
+  match the sub's `regex`, for example
+  `python prism_dev.py --script .../bond_update_0.scr --sub BondName=EXAMPLE`.  Or change the
+  defaults while developing, or use the helper script `prism_subs.py`, which needs to be modified
+  per script it is used on.
 
 * the script is linted before it runs, see :ref:`_development:Script Lint`
+* `prism_dev.py` exits with 0 only when the result is PASS (and `--result-scan` finds no
+  duplicate keys), otherwise 1, so it can be used in CI.  `prism_result_scan.py` also exits with
+  1 when it finds duplicate keys.
+* the module teardown (last item) runs, the result file is written, and each driver's
+  `jig_reset` and `close` are called, also when test code raises an exception or the run is
+  stopped with Ctrl-C.  A run stopped by an exception is FAIL.
+* an item that returns without `item_end()`, or calls `item_end([])`, is recorded as
+  INTERNAL_ERROR.  With `fail_fast`, the enabled items that did not run are recorded as INC
+  (incomplete), and a SKIP item does not end the run.
 
 After your script is running in the command line mode, you can try it in the Prism GUI.
 

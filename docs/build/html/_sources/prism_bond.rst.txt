@@ -30,6 +30,9 @@ Getting Started
    the battery emulator.  Check the board or its BOM.  BOND stores the answers as its board
    config, keeps it across firmware updates, and uses it in its power up self test.  To change it
    later, run `bond_config_0.scr`.  See :ref:`prism_bond:BOND Board Config`.
+#. The script also writes the BOND name, from its driver arguments (`EXAMPLE` in the example
+   scripts).  Your scripts only use BONDs with the name they give, so pick a naming scheme first,
+   see :ref:`prism_bond:BOND Name`.
 #. Power up BOND from a USB-PD supply, on BOND's USB-PD connector, as well as the Teensy USB
    to the computer.  The display shows each setup step.  When setup fails, the display shows
    the step and the failing supply or part, for example `voltage V6V 5781` (the 6 V supply reads
@@ -51,8 +54,12 @@ Getting Started
    `BLT100_voltage`, see :ref:`_prodplan:Test Items`.
 
 `bond_update_0.scr` updates the firmware of a BOND that is already programmed, with any
-firmware version, to the firmware in the example's `assets` folder.  A BOND running another
-version than the BOND driver is refused by the other scripts, so update it first.  No Pogo board
+firmware version, to the firmware in the example's `assets` folder.  The operator types the name of
+the BONDs to update in the `BondName` field (a script substitution), only those BONDs are
+updated, `BOND_ALL` updates every BOND.  A BOND with firmware before 0.4.0 has no name, it
+counts as `EXAMPLE`.  With `prism_dev.py`, give the name with `--sub BondName=<name>`.  A BOND running another
+version than the BOND driver is refused by the other scripts, with an error notice such as
+`BOND /dev/ttyACM2 runs firmware 0.2.0, the driver needs 0.3.0`, so update it first.  No Pogo board
 is needed and the jig does not need to be closed.  The item `UPD020_verify` passes only when the
 BOND runs the new firmware.  Run it only once per Prism start, as the BOND's USB port can change
 after the update.  The Arduino IDE must be closed while Prism uses BOND.
@@ -72,9 +79,46 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
   `BATTEM:check config`.  Run `bond_config_0.scr`.
 * Without the battery emulator, BOND does not test it, and the VBAT functions return the error
   `battery emulator not fitted`.  Don't plan VBAT tests for such a BOND.
+* Jig check (BOND firmware 0.3.1): the power up self test connects VDUT and VBAT, which a Pogo
+  board may wire to the DUT.  With the jig check on, a jig that is closed at power up shows
+  `SETUP:OPEN JIG`, and BOND waits up to 30 s for it to open before the self test.  Still
+  closed, setup fails (`setup_fail_code` 4096): open the jig and restart BOND.  It is off by
+  default, set it with the BOND CLI `bond_config_jig_set --jig-check <0|1|2>`: 1 when the jig
+  switch (BUTTON1) reads 1 with the jig closed, 2 when it reads 0 with the jig closed.  Check
+  with the BOND CLI `read_gpio --pin-number 6`, jig open and closed, first.  The wrong value treats
+  an open jig as closed: `SETUP:OPEN JIG` with the jig open.  While BOND waits it does not answer,
+  a script loaded then fails with `no BOND found`: wait for BOND's display, load it again.
 * The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
   the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
   `bond_config_0.scr` record the calibrated values.
+* The board config holds the BOND name, see `BOND Name`_.
+
+
+BOND Name
+=========
+
+Each BOND stores a name (BOND firmware 0.4.0) with its board config.  A script only uses the
+BONDs with the name in its driver arguments, so BONDs of different stations, or of different
+kinds of jig, can be on the same computer, and a script never takes over a BOND of another jig.
+
+* 1 to 15 characters, `A-Z a-z 0-9 _ - .`, a longer name, or other characters, is refused.
+* `BOND_ALL` is never a BOND's name.  In a script it means every attached BOND, whatever its
+  name, for example to self test (`bond_selftest_0.scr`) or update (`bond_update_0.scr`) all
+  BONDs at once.
+* BOND shows its name on the bottom line of its display at boot, until the first call from
+  Prism.
+* A BOND with no name set (new, or updated from a firmware before 0.4.0) is `EXAMPLE`.  The
+  example scripts use `EXAMPLE`.
+* `bond_progfresh_0.scr` and `bond_config_0.scr` write the name in their driver arguments with
+  the board config, `{"name": "EXAMPLE"}`.  In your copies, set your name.
+* Pick a naming scheme before naming BONDs, especially with more than one kind of BOND based
+  jig: one name per kind of jig (or per product and test stage), for example `P1150-BLT` and
+  `P1150-FAT`.  The scripts of a jig give its name, and a BOND moved to another jig is renamed
+  with `bond_config_0.scr`.
+* The script of a jig gives the name with the header definition file, see
+  `Header Definition File`_.  When no BOND has the name, the error notice lists the names found,
+  for example `no BOND named P1150-BLT found, found BONDs named EXAMPLE`.
+* The BOND CLI shows the name with `bond_config_get`, and sets it with `bond_config_set --name`.
 
 
 Your Copy of the BOND Driver
@@ -237,13 +281,15 @@ Header Definition File
 
 Each Pogo board has a header definition file, which sets how each header pin is used: `ADC`,
 `DAC`, `GPO`, `GPI` or not used.  The file is given with the driver in the script `config`,
+with the name of the BONDs the script uses (see `BOND Name`_),
 
 ::
 
   "config": {
     "fail_fast": true,
     "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND",
-                 "public/prism/scripts/myproduct/BLT/assets/pogo_hdr_definition._json"]]
+                 {"hdr_def": "public/prism/scripts/myproduct/BLT/assets/pogo_hdr_definition._json",
+                  "name": "P1150-BLT"}]]
   },
 
 * Start from the example `assets/pogo_hdr_definition._json`, and use the BOND schematic
@@ -252,6 +298,8 @@ Each Pogo board has a header definition file, which sets how each header pin is 
   example `{"mode": "ADC,GPO", "port": "6,9"}`.
 * ADC and DAC ranges are 0-10000 mV.  Each header has one GPO high level (`gpo_mv`) and one GPI
   threshold (`gpi_mv`).
+* A header number, or a pin number within a header, listed twice is an error.  Before, the
+  earlier entry was silently dropped.
 * HDR1 pin 1 is an adjustable LDO output (600-3900 mV), set with `bond_ldo_set`.
 * The file is checked when the driver loads, an invalid file fails the script `Validate`.
 * Different DUTs use different Pogo boards, each with its own file.
@@ -293,7 +341,11 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
 * DUT supply (VDUT, 1-20V): `vdut_set` sets the voltage, `vdut_con` connects it to the DUT
   (relay), `vdut_read`, `vdut_get_fault`.  Turn VDUT on and off with `vdut_con`.  `vdut_en`
   is low level and not needed, the VDUT supply is enabled at BOND power up.  `vdut_en(False)`
-  resets the supply, `vdut_en(True)` then starts it again at 5V
+  resets the supply, `vdut_en(True)` then starts it again at 5V.  VDUT is current limited to
+  ~1.5 A (rated 1 A).  A short, an over voltage, or an over current that lasts 50 ms disconnects
+  VDUT and latches the fault: `vdut_get_fault` returns `latched: True`, and `vdut_con(True)`
+  returns an error until `reset` (start and end of each test) or `vdut_reset`.  The DUT
+  capacitance charging at `vdut_con(True)` does not latch.  (BOND firmware 0.3.1)
 * battery emulator (VBAT, 1.5-5V): `vbat_set` sets the voltage, `iox_vbat_con` connects it to
   the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
   low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.
