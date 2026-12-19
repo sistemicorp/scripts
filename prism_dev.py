@@ -135,6 +135,7 @@ class ChanCon(object):
         self.shared_state = shared_state
         self.operator = operator
         self.num_channels = 0
+        self._teardown = None  # (test class, teardown item) of the module running
 
         self.record = ResultBaseKeysV1(0, "prismdev", script_filename)
         self.record.record_info_set(script.get("info", {}))
@@ -165,8 +166,11 @@ class ChanCon(object):
         # process a list of results, set the final state to the first non pass state
         if isinstance(item_result_state, list):
             _final = ResultAPI.RECORD_RESULT_PASS
+            if not item_result_state:
+                self.logger.error("{} item_end() with no results".format(self._item["id"]))
+                _final = ResultAPI.RECORD_RESULT_INTERNAL_ERROR
             for result in item_result_state:
-                if result is not ResultAPI.RECORD_RESULT_PASS:
+                if result != ResultAPI.RECORD_RESULT_PASS:
                     _final = result
                     break
             item_result_state = _final
@@ -175,12 +179,63 @@ class ChanCon(object):
         self.record.record_item_end()
 
     def call_item(self, func):
-        """Run an item method; a failed expect() ends the item INTERNAL_ERROR"""
+        """Run an item method; a failed expect() ends the item INTERNAL_ERROR, and so does
+        an item that returns without item_end(), or raises
+        :return: the item result
+        """
+        num_items = len(self.record.record_items_get())
         try:
             func()
         except EquipmentError:
             self.logger.info("{} equipment error".format(self._item["id"]))
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+        finally:
+            if len(self.record.record_items_get()) == num_items:
+                self.logger.error("{} ended without item_end(), INTERNAL_ERROR".format(
+                    self._item["id"]))
+                self._end_unrecorded_item()
+        return self.record.record_test_get_result()
+
+    def _end_unrecorded_item(self):
+        """ Record the current item INTERNAL_ERROR, it was not recorded by item_end() """
+        _item = self.record.record_item_get()
+        if not _item or any(i is _item for i in self.record.record_items_get()):
+            # item_start() was not called
+            self.record.record_item_create(self._item["id"])
+        self.record.record_test_set_result(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+        self.record.record_item_end()
+
+    def _record_not_run(self, items):
+        """ Record enabled items that did not run (fail_fast) as INCOMPLETE """
+        for item in items:
+            if item_enabled(item):
+                self.logger.info("ITEM: {} not run".format(item["id"]))
+                self.record.record_item_create(item["id"])
+                self.record.record_test_set_result(ResultAPI.RECORD_RESULT_INCOMPLETE)
+                self.record.record_item_end()
+
+    def _failed(self, item_result=ResultAPI.RECORD_RESULT_PASS):
+        """ :param item_result: result of the item, leave out to check only earlier items
+        :return: True if the item, or an earlier item, did not pass
+        """
+        meta = self.record.record_meta_get_result()
+        not_failed = self.record.RESULTS_NOT_FAILED
+        return item_result not in not_failed or \
+            meta not in not_failed + [ResultAPI.RECORD_RESULT_UNKNOWN]
+
+    def _call_teardown(self, test_klass, item):
+        """ Run the teardown (last) item of a module """
+        self._teardown = None
+        self.logger.info("ITEM: {}".format(item))
+        if not item_enabled(item):
+            logger.error("teardown (last item) script should not be disabled")
+            return ResultAPI.RECORD_RESULT_PASS
+        self._item = item
+        if not getattr(test_klass, item["id"], False):
+            msg = "method {} is not in module {}".format(item["id"], test_klass)
+            self.logger.error(msg)
+            raise ValueError(msg)
+        return self.call_item(getattr(test_klass, item["id"]))
 
     def log_bullet(self, text, ovrwrite_last_line):
         self.logger.info("BULLET: {}".format(text))
@@ -256,7 +311,41 @@ class ChanCon(object):
                 if not _play:
                     time.sleep(poll_sec)
 
-        for test in self.script["tests"]:
+        aborted = True
+        try:
+            self._run_tests()
+            aborted = False
+        finally:
+            # an exception or Ctrl-C still runs the module teardown, and publishes the result
+            if self._teardown is not None:
+                try:
+                    self._call_teardown(*self._teardown)
+                except BaseException as e:
+                    self.logger.error("teardown: {!r}".format(e))
+            # a run stopped by an exception did not finish, it is not a PASS even when
+            # every item that was recorded passed
+            state = None
+            if aborted:
+                self.logger.error("run stopped by an exception, result FAIL")
+                state = ResultAPI.RECORD_RESULT_FAIL
+            self.record.record_record_meta_fini(state)
+            result_file = self.record.record_publish()
+
+        if show_pass_fail is not None:
+            p = f = o = False
+            if self.record.record_meta_get_result() == ResultAPI.RECORD_RESULT_PASS:
+                p = True
+            elif self.record.record_meta_get_result() == ResultAPI.RECORD_RESULT_FAIL:
+                f = True
+            else:
+                o = True
+            show_pass_fail(p, f, o)
+
+        return result_file
+
+    def _run_tests(self):
+        tests = self.script["tests"]
+        for t_idx, test in enumerate(tests):
             fail_fast = self.script["config"].get("fail_fast", True)
             self._options = test["options"]
             if "fail_fast" in self._options:
@@ -270,8 +359,10 @@ class ChanCon(object):
             test_module_klass = getattr(test_module, klass)
             test_klass = test_module_klass(
                 controller=self, chan=self.ch, shared_state=self.shared_state)
+            self._teardown = (test_klass, test["items"][-1])
 
-            for item in test["items"]:
+            stop = False
+            for idx, item in enumerate(test["items"]):
                 self.logger.info("ITEM: {}".format(item))
                 if item_enabled(item):
                     self._item = item
@@ -280,45 +371,25 @@ class ChanCon(object):
                         self.logger.error(msg)
                         raise ValueError(msg)
 
-                    self.call_item(getattr(test_klass, item["id"]))
-
-                    _meta_result = self.record.record_meta_get_result()
-                    if fail_fast and _meta_result != ResultAPI.RECORD_RESULT_PASS:
+                    if idx == len(test["items"]) - 1:
+                        self._teardown = None
+                    result = self.call_item(getattr(test_klass, item["id"]))
+                    if fail_fast and self._failed(result):
+                        stop = True
                         break
 
             # run teardown if not done so already
-            if item != test["items"][-1]:
-                item = test["items"][-1]
-                self.logger.info("ITEM: {}".format(item))
-                if item_enabled(item):
-                    self._item = item
-                    if not getattr(test_klass, item["id"], False):
-                        msg = "method {} is not in module {}".format(item["id"], test_klass)
-                        self.logger.error(msg)
-                        raise ValueError(msg)
+            not_run = test["items"][idx + 1:-1] if stop else []
+            if self._teardown is not None:
+                result = self._call_teardown(*self._teardown)
+                stop = stop or self._failed(result)
 
-                    self.call_item(getattr(test_klass, item["id"]))
-
-                else:
-                    logger.error("teardown (last item) script should not be disabled")
-
-            if fail_fast and self.record.record_meta_get_result() != ResultAPI.RECORD_RESULT_PASS:
+            if fail_fast and (stop or self._failed()):
+                # the enabled items that did not run, and the modules after this one
+                for _test in tests[t_idx + 1:]:
+                    not_run += _test["items"]
+                self._record_not_run(not_run)
                 break
-
-        self.record.record_record_meta_fini()
-        result_file = self.record.record_publish()
-
-        if show_pass_fail is not None:
-            p = f = o = False
-            if self.record.record_meta_get_result() == ResultAPI.RECORD_RESULT_PASS:
-                p = True
-            elif self.record.record_meta_get_result() == ResultAPI.RECORD_RESULT_FAIL:
-                f = True
-            else:
-                o = True
-            show_pass_fail(p, f, o)
-
-        return result_file
 
 
 def setup_logging(log_file_name_prefix="log", level=logging.INFO, path="./log"):
@@ -377,6 +448,8 @@ Usage examples:
     python prism_dev.py --script ./public/prism/scripts/example/prod_v0/prod_0.scr
     python prism_dev.py --script ./public/prism/scripts/example/pybrd_v0/pybrd_0.scr
     python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
+
+Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
 
 Sistemi Corporation, copyright, all rights reserved, 2019-2025
     """
@@ -444,7 +517,11 @@ def apply_sub_defaults(script):
     script_text = find_sub_items_replace(json.dumps(script), replacements)
     if script_text is None:
         return None
-    script = jstyleson.loads(script_text)
+    try:
+        script = jstyleson.loads(script_text)
+    except Exception as e:
+        logger.error("script after subs is not valid JSON: {}".format(e))
+        return None
     script.pop("subs", None)
     return script
 
@@ -455,6 +532,22 @@ def script_validated(script):
 
     logger.info("Script passed validation tests")
     return True
+
+
+def close_drivers(shared_state):
+    """ Reset the jig and close each driver, channel 0 includes the shared drivers
+    - jig_reset is called at the end of testing, like Prism does
+    - an error in one driver does not stop the others
+    """
+    for d in shared_state.get_drivers(0):
+        for name in ["jig_reset", "close"]:
+            func = d["obj"].get(name, None)
+            if not callable(func):
+                continue
+            try:
+                func()
+            except Exception as e:
+                logger.error("{} {}: {!r}".format(d["type"], name, e))
 
 
 def main():
@@ -489,20 +582,21 @@ def main():
     shared_state = SharedState()
 
     con = ChanCon(0, script, shared_state, args["script"])
-    result_file = con.run()
-
-    # close any drivers, channel 0 includes the shared drivers
-    for d in shared_state.get_drivers(0):
-        if d['obj'].get("close", False):
-            d["obj"]["close"]()
+    try:
+        result_file = con.run()
+    finally:
+        close_drivers(shared_state)
 
     # TODO: publish shutdown
 
+    result = con.record.record_meta_get_result()
+    retcode = 0 if result == ResultAPI.RECORD_RESULT_PASS else 1
     if args["result_scan"]:
         logger.info(f"Running result record scan on {result_file}")
-        scan_result_file(result_file)
+        if scan_result_file(result_file):
+            retcode = 1
 
-    return 0
+    return retcode
 
 
 if __name__ == "__main__":
