@@ -413,7 +413,8 @@ its pins.
   set, is its `play` function, and it has `show_pass_fail` and `jig_reset` functions.
 * `hwdrv_teensy4_prog` programs the firmware into a new Teensy4, with one Teensy4 connected,
   `teensy4_ProgFresh_0.scr`.  `teensy4_Update_0.scr` updates the firmware.
-* The firmware version is checked, a Teensy4 running another version is not used.
+* The firmware version is checked, a Teensy4 running another version is not used, and an error
+  notice names its port, its firmware version and the version the driver needs.
 * Building the firmware, see `public/prism/drivers/teensy4/server/README.md`
 
 
@@ -427,7 +428,8 @@ digital pins, a DUT supply and a battery emulator, see :doc:`BOND <prism_bond>`.
   `A4401_BOND_UPDATE` for `hwdrv_A4401_BOND_update`
 * `hwdrv_A4401_BOND` takes the path of the Pogo board header definition file, and makes one
   channel per BOND, in USB path order.  The firmware version is checked, a BOND running another
-  version is not used.
+  version is not used, and an error notice names its port, its firmware version and the version
+  the driver needs.
 * `hwdrv_A4401_BOND_prog` programs the firmware into a new BOND, `bond_progfresh_0.scr`.
 * `hwdrv_A4401_BOND_update` updates the firmware of BONDs that are already programmed,
   `bond_update_0.scr`.  It accepts any firmware version, and makes one channel per BOND, in USB

@@ -310,6 +310,9 @@ Bug fixes,
   when shared did not report finding more than one printer
 * [BUGFIX] `prism_dev.py` accepted a shared driver (0 channels) with no driver items, which Prism
   rejects
+* [BUGFIX] A BOND or Teensy4 running another firmware version than its driver was only reported
+  as `no BOND found` (or one channel fewer).  An error notice now names the port, the firmware
+  version and the version the driver needs
 
 
 Migration Guide
