@@ -517,11 +517,7 @@ def apply_sub_defaults(script):
     script_text = find_sub_items_replace(json.dumps(script), replacements)
     if script_text is None:
         return None
-    try:
-        script = jstyleson.loads(script_text)
-    except Exception as e:
-        logger.error("script after subs is not valid JSON: {}".format(e))
-        return None
+    script = jstyleson.loads(script_text)
     script.pop("subs", None)
     return script
 

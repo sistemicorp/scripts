@@ -210,6 +210,10 @@ screenshots.
   coverage and Pogo boards (Prism Assistant 0.5.7)
 * `ctx.record.measurement()`: an int value with a float `min`/`max` is checked as a float,
   instead of failing with `INTERNAL_ERROR`
+* `prism_dev.py` exits with 1 when the result is not PASS (or `--result-scan` finds duplicate
+  keys), so it can be used in CI, and `prism_result_scan.py` exits with 1 on duplicate keys.
+  The module teardown, the result file, and each driver's `jig_reset` and `close` now also run
+  when test code raises or the run is stopped with Ctrl-C
 
 Bug fixes,
 
@@ -217,6 +221,10 @@ Bug fixes,
   the script ran, and a later item replaced a `TIMEOUT` or `INTERNAL_ERROR`.  The result now
   keeps the first failing state, a record with no items fails, and the RUID is no longer
   changed when the result is written, so a label printed during the test matches the record
+* [BUGFIX] `prism_dev.py`: with `fail_fast`, a SKIP item ended the run, and an
+  `INTERNAL_ERROR` or `TIMEOUT` item did not stop later modules.  The enabled items that did not
+  run are now recorded as INC, an item that returns without `item_end()`, or calls
+  `item_end([])`, as `INTERNAL_ERROR`, and `self.add_key()` in an item works
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start
@@ -283,6 +291,8 @@ Bug fixes,
 Migration Guide
 ---------------
 
+* `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
+  keys, a CI job that ran them now fails on a failing test.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise
   all station requests are refused.  See :ref:`settings.json <deploy-settings-file>`.
 * `manifest_pw` is no longer used and can be removed from `settings.json`.

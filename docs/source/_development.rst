@@ -206,6 +206,8 @@ The command line help,
             python prism_dev.py --script ./public/prism/scripts/example/pybrd_v0/pybrd_0.scr
             python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
 
+        Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
+
         Sistemi Corporation, copyright, all rights reserved, 2019-2025
 
 
@@ -224,6 +226,15 @@ Notes about the command line development environment,
   script `prism_subs.py`, which needs to be modified per script it is used on.
 
 * the script is linted before it runs, see :ref:`_development:Script Lint`
+* `prism_dev.py` exits with 0 only when the result is PASS (and `--result-scan` finds no
+  duplicate keys), otherwise 1, so it can be used in CI.  `prism_result_scan.py` also exits with
+  1 when it finds duplicate keys.
+* the module teardown (last item) runs, the result file is written, and each driver's
+  `jig_reset` and `close` are called, also when test code raises an exception or the run is
+  stopped with Ctrl-C.  A run stopped by an exception is FAIL.
+* an item that returns without `item_end()`, or calls `item_end([])`, is recorded as
+  INTERNAL_ERROR.  With `fail_fast`, the enabled items that did not run are recorded as INC
+  (incomplete), and a SKIP item does not end the run.
 
 After your script is running in the command line mode, you can try it in the Prism GUI.
 
