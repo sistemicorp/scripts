@@ -357,3 +357,20 @@ def test_apply_sub_defaults_bad_num_default():
     # [Unhappy] a num sub default that is not a number fails, it does not crash
     script = {"subs": {"Max": {"type": "num", "default": "nine"}}, "max": "%%Max"}
     assert prism_dev.apply_sub_defaults(script) is None
+
+
+def test_bullet_limit_matches_prism():
+    """[Edge] prism_dev cut bullets at 50 characters, Prism at 60, a PASS went missing"""
+    shown = []
+    con = types.SimpleNamespace(log_bullet=lambda text, over: shown.append(text))
+    item = test_item.TestItem(con, 0, None)
+    bullet = "adc_cal_hdr_1: 2485 <= 2505 <= 2515 milliVolts :: PASS"
+    item.log_bullet(bullet)
+    item.log_bullet("x" * 70)
+    assert shown == [bullet, "x" * 60]
+    prism = os.path.join(os.path.dirname(__file__), "..", "..", "a08-prismNG", "core",
+                         "test_item.py")
+    if os.path.exists(prism):
+        limit = test_item.TestItem.BULLET_TEXT_MAX_LENGTH
+        with open(prism) as f:
+            assert f"BULLET_TEXT_MAX_LENGTH = {limit}" in f.read()

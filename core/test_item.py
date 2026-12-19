@@ -23,7 +23,7 @@ class EquipmentError(BaseException):
 
 class TestItem(object):
 
-    BULLET_TEXT_MAX_LENGTH = 50
+    BULLET_TEXT_MAX_LENGTH = 60  # the same as Prism (a08 core/test_item.py)
 
     def __init__(self, controller, ch_num, shared_state):
         self.logger = logging.getLogger("SC.{}.{}".format("TestItem", ch_num))
