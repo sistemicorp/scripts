@@ -374,3 +374,31 @@ def test_bullet_limit_matches_prism():
         limit = test_item.TestItem.BULLET_TEXT_MAX_LENGTH
         with open(prism) as f:
             assert f"BULLET_TEXT_MAX_LENGTH = {limit}" in f.read()
+
+
+# ---- --sub KEY=VALUE ---------------------------------------------------------------------------
+
+SUB_SCRIPT = {"subs": {"BondName": {"type": "str", "widget": "textinput",
+                                    "regex": "^[A-Z]{1,3}$"},
+                       "Max": {"type": "num", "default": 2}},
+              "info": {"lot": "%%BondName", "max": "%%Max"}}
+
+
+def test_sub_value_replaces_default():
+    import copy
+    script = prism_dev.apply_sub_defaults(copy.deepcopy(SUB_SCRIPT), {"BondName": "AB", "Max": "5"})
+    assert script["info"] == {"lot": "AB", "max": 5}
+
+
+@pytest.mark.parametrize("values", [{"BondName": "abcd"}, {"Nope": "x"}])
+def test_sub_value_bad_or_unknown(values):
+    """[Unhappy] a --sub value the operator could not type in Prism, or a typo in its name"""
+    import copy
+    assert prism_dev.apply_sub_defaults(copy.deepcopy(SUB_SCRIPT), values) is None
+
+
+@pytest.mark.parametrize("subs, expected", [
+    ([], {}), (["A=1", "B=x=y"], {"A": "1", "B": "x=y"}), (["A"], None), (["=1"], None),
+])
+def test_parse_sub_values(subs, expected):
+    assert prism_dev.parse_sub_values(subs) == expected

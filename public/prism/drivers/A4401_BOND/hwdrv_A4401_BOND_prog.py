@@ -7,9 +7,15 @@ Martin Guthrie
 """
 import os
 import logging
+from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
 
-from public.prism.drivers.A4401_BOND.A4401_BOND import DRIVER_TYPE_PROG
+from public.prism.drivers.A4401_BOND.A4401_BOND import A4401_BOND, DRIVER_TYPE_PROG
+
+# bound here, the tests stand in for A4401_BOND
+NAME_MAX = A4401_BOND.NAME_MAX
+name_settable = A4401_BOND.name_settable
+NAME_ALL = A4401_BOND.NAME_ALL
 DRIVER_TYPE = DRIVER_TYPE_PROG
 
 
@@ -23,7 +29,8 @@ class HWDriver(object):
 
       "config": {
         # drivers: list of code to initialize the test environment, must be specified
-        "drivers": ["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_prog"]
+        "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_prog",
+                     {"name": "<BOND name>"}]]
       },
 
     drivers is a list, so multiple HWDriver can be installed.
@@ -33,6 +40,9 @@ class HWDriver(object):
     the teensy CLI programming utility.
 
     This is only used with script: bond_progfresh_0.scr.
+
+    name is the BOND name PROG040_config writes with the board config, the name the scripts
+    using this BOND give hwdrv_A4401_BOND, see A4401_BOND.bond_config_set().
 
     !! NOTE: Only one Teensy should be connected, multiple Teensys are not supported !!
     !!       The teensy CLI programming utility cannot program a specific USB connected Teensy,
@@ -51,7 +61,7 @@ class HWDriver(object):
     def discover_channels(self, scriptArgs=None):
         """ Determine the number of channels, and populate hw drivers into shared state
 
-        :param scriptArgs: not used
+        :param scriptArgs: {"name": <BOND name to write>}
 
         [ {"id": i,                    # ~slot number of the channel (see Note 1)
            "version": <VERSION>,       # version of the driver
@@ -86,12 +96,23 @@ class HWDriver(object):
         """
         sender = "{}.{}".format(self.SFN, __class__.__name__)  # for debug purposes
 
+        name = scriptArgs.get("name") if isinstance(scriptArgs, dict) else None
+        if not isinstance(scriptArgs, dict) or set(scriptArgs) != {"name"} or \
+                not name_settable(name):
+            msg = (f"HWDriver:{self.SFN}: driver arguments must be {{\"name\": <BOND name>}}, "
+                   f"1 to {NAME_MAX} characters A-Z a-z 0-9 _ - ., not {NAME_ALL}, "
+                   f"got {scriptArgs!r}")
+            self.logger.error(msg)
+            pub_notice(msg, sender=sender, type=NOTICE_TYPE.ERROR)
+            return -1, DRIVER_TYPE, []
+
         # Fake - always report that one Teensy was found.
         # FIXME: could spawn out to `lsusb` to make sure one is there?
         _teensy = {}
         _teensy['id'] = 0
         _teensy['version'] = "0.0"
         _teensy['unique_id'] = "0.0"
+        _teensy['name'] = name
         self.teensys.append(_teensy)
 
         self._num_chan = len(self.teensys)
@@ -122,5 +143,5 @@ if __name__ == '__main__':
     logger.setLevel(logging.INFO)
 
     d = HWDriver()
-    d.discover_channels()
+    d.discover_channels({"name": A4401_BOND.NAME_DEFAULT})
     logger.info("Number channels: {}".format(d.num_channels()))

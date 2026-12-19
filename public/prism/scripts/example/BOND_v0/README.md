@@ -25,9 +25,9 @@ docs (`docs/source/prism_bond.rst`).
 |------|------------|
 | `bond_P00xx.py` | Test code for all the scripts in this folder |
 | `bond_selftest_0.scr` | BOND self test, no Pogo board or DUT connected |
-| `bond_update_0.scr` | Update the firmware of BONDs that are already programmed, any version |
-| `bond_progfresh_0.scr` | Program a new (never programmed) BOND, one BOND on USB, and set its board config |
-| `bond_config_0.scr` | Set the board config (parts fitted) of a BOND that is already programmed |
+| `bond_update_0.scr` | Update the firmware of the BONDs named in the `BondName` field, any version |
+| `bond_progfresh_0.scr` | Program a new (never programmed) BOND, one BOND on USB, and set its board config and name |
+| `bond_config_0.scr` | Set the board config (parts fitted) and name of a BOND that is already programmed |
 | `assets/teensy4_server.ino.hex` (`.elf`) | The BOND firmware that the update/program scripts load |
 | `assets/pogo_hdr_definition._json` | Pogo board pin to BOND header port mapping |
 
@@ -58,7 +58,8 @@ Unit tests for the driver, CLI and HW drivers are in `tests/test_a4401_bond.py`,
   erases the board config) the Teensy is not on USB, press its program button once before
   running the script.  `PROG040_config` then asks which parts are fitted on this BOND
   (the shunts R50 and R27, 200 or 50 mOhm, and the battery emulator), check the board or its BOM.
-  BOND stores the answers as its board config and reboots, and `PROG050_verify` checks that its
+  BOND stores the answers as its board config, with the name in the script driver arguments
+  (`EXAMPLE`), and reboots, and `PROG050_verify` checks that its
   power up self test passes.  See the BOND Board Config section of
   `public/prism/drivers/A4401_BOND/README.md`.  A BOND programmed with the Arduino IDE (see
   `public/prism/drivers/A4401_BOND/server/README.md`) has the default board config, run
@@ -71,7 +72,10 @@ Unit tests for the driver, CLI and HW drivers are in `tests/test_a4401_bond.py`,
 * A BOND that is already programmed: update it with `bond_update_0.scr`.  The Arduino IDE must be
   closed.  No Pogo board or jig is needed.
 
-      ~/git/scripts$ python prism_dev.py --script public/prism/scripts/example/BOND_v0/bond_update_0.scr
+      ~/git/scripts$ python prism_dev.py --script public/prism/scripts/example/BOND_v0/bond_update_0.scr --sub BondName=EXAMPLE
+
+  Only the BONDs with the name in `BondName` are updated (in Prism the operator types it),
+  `BOND_ALL` updates every BOND.  A BOND with firmware before 0.4.0 has no name, it is `EXAMPLE`.
 
   The update passes when `UPD020_verify` reads the new firmware version.  The test scripts refuse a
   BOND that runs a different firmware version than the Python driver, so update every BOND

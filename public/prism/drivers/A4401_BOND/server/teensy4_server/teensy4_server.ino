@@ -234,6 +234,7 @@ static bool _setup(void) {
 
   snprintf(buf, LINE_MAX_LENGTH, "version %s", VERSION);
   oled_print(OLED_LINE_MEM, buf, false);
+  oled_print(OLED_LINE_RPC, bond_name(), false);  // bottom line, until the first RPC
 
   if (!vsys_up) {
     snprintf(buf, LINE_MAX_LENGTH, "no USB-PD V6V %u", v6v_mv);
@@ -373,7 +374,7 @@ void loop(void) {
     bist_voltage, "bist_voltage: Reads internal voltage",
     pd_status, "pd_status: USB-PD (CYPD3176) status, VBUS voltage and current",
     bond_config_get, "bond_config_get: Get the board config (population options)",
-    bond_config_set, "bond_config_set: Set the board config, takes effect at the next boot",
+    bond_config_set, "bond_config_set: Set the board config and name, takes effect at the next boot",
     bond_config_jig_set, "bond_config_jig_set: Set the power up jig closed check, takes effect at the next boot",
 
     // A44BOND APIs

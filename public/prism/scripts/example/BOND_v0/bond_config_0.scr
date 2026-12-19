@@ -6,6 +6,7 @@
 //    self test because of a wrong board config can be fixed.
 // 2) PROG040_config asks which parts are fitted (R50, R27, battery emulator), check the board
 //    or its BOM.  BOND reboots with the new config, PROG050_verify checks its self test passes.
+//    The BOND name is the "name" driver argument (EXAMPLE), it is written with the board config.
 // 3) Can only run once in prism because after the reboot, USB re-enumeration
 //    may cause the Teensy to change ports, and mess up the hwdrv init.
 // 4) The jig does not need to be closed, no Pogo board is needed.
@@ -20,7 +21,7 @@
   },
   "config": {
     "fail_fast": true,
-    "drivers": ["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update"]
+    "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update", {"name": "EXAMPLE"}]]
   },
   "tests": [
     {

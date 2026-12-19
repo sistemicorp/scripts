@@ -102,10 +102,18 @@ arguments.
    | `vbat_shunt_mohm` | R27, INA226 VBAT shunt            | 200 or 50    | 200     |
    | `battemu_fitted`  | battery emulator (VBAT) fitted    | true / false | true    |
    | `jig_check`       | power up jig check (BUTTON1)      | 0, 1 or 2    | 0 (off) |
+   | `name`            | BOND name, not a part             | 1-15 of `A-Z a-z 0-9 _ - .` | `EXAMPLE` |
 
    - A new BOND is asked for its board config when it is programmed: `bond_progfresh_0.scr`
      (item `PROG040_config`) asks the operator which parts are fitted, writes the config and
      reboots BOND.  `bond_config_0.scr` asks again for a BOND that is already programmed.
+   - `name`: `hwdrv_A4401_BOND` only uses the BONDs with the name in its script driver
+     arguments, `{"hdr_def": <file>, "name": <name>}`.  `bond_progfresh_0.scr` and
+     `bond_config_0.scr` write the name in their driver arguments (`{"name": "EXAMPLE"}`),
+     `bond_update_0.scr` updates only the BONDs named in its `BondName` field.  BOND shows its name
+     on the bottom display line at boot, until the first RPC.  `BOND_ALL` in the driver
+     arguments (or `BondName`) means every BOND, it can't be a BOND's name.  Pick a naming
+     scheme, one name per kind of jig, see the BOND docs (BOND Name).
    - The EEPROM is kept across firmware updates.  A full Teensy memory wipe (program button held
      15 s) erases it.
    - An empty EEPROM (a new Teensy, or a BOND programmed before the board config existed) gets
@@ -133,18 +141,20 @@ arguments.
      during setup, and a driver call times out after 20 s (`RPC_TIMEOUT_S`): a script loaded
      while BOND waits for the jig gets `no BOND found`.  Wait for BOND to finish setup (the
      display), then load the script again.
-   - The firmware is `server/teensy4_server/bond_config.*`.  A new option: add a field at the end
-     of `bond_config_t`, bump `BOND_CONFIG_LAYOUT`, and give it a default that is the old
-     behaviour.
+   - The firmware is `server/teensy4_server/bond_config.*`.  A new option: add a field before
+     `checksum` in `bond_config_t`, bump `BOND_CONFIG_LAYOUT`, give it a default that is the old
+     behaviour, and keep the old layout so `bond_config_load()` moves its fields to the new one
+     (as layout 1 to 2, which added `name`: a 0.3.x config keeps its fields, named `EXAMPLE`).
 
    CLI, the config takes effect at the next boot, `bond_config_set` reboots BOND (its USB port can
    change),
 
        $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_get
            ... 'result': {'vbat_shunt_mohm': 50, 'vdut_shunt_mohm': 50, 'battemu_fitted': True,
-                          'jig_check': 0, 'vbat_shunt_cal_mohm': 53.2, 'vdut_shunt_cal_mohm': 50.4}}
+                          'jig_check': 0, 'name': 'EXAMPLE', 'vbat_shunt_cal_mohm': 53.2,
+                          'vdut_shunt_cal_mohm': 50.4}}
        $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_set --vbat-shunt-mohm 50 \
-             --vdut-shunt-mohm 50 --battemu-fitted 1
+             --vdut-shunt-mohm 50 --battemu-fitted 1 --name EXAMPLE
        $ python A4401_BOND_cli.py -p /dev/ttyACM0 bond_config_jig_set --jig-check 1
 
 

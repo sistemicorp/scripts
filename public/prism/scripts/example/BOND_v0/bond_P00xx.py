@@ -46,6 +46,7 @@ class bond_P00xx(TestItem):
         self._teensy_port = None
         self._teensy_usb_path = None
         self._teensy_ports_cache = None
+        self._bond_name = None  # the name PROG040_config writes, from the driver arguments
 
     def PROG000_SETUP(self):
         """ Setup for programming BOND
@@ -61,6 +62,7 @@ class bond_P00xx(TestItem):
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
         driver = drivers[0]
+        self._bond_name = driver["obj"].get("name")
 
         msg = "teensy4: {} {}, chan {}".format(driver, id, self.chan)
         self.logger.info(msg)
@@ -220,6 +222,9 @@ class bond_P00xx(TestItem):
         - BOND builds can have different parts fitted, BOND stores them as its board config,
           and uses them in its power up self test, see A4401_BOND.bond_config_set()
         - the operator checks the board (or its BOM) for each part
+        - the BOND name is the "name" driver argument of the script (hwdrv_A4401_BOND_prog or
+          hwdrv_A4401_BOND_update), the scripts that use this BOND give hwdrv_A4401_BOND the
+          same name
         - writes the config and reboots BOND, PROG050_verify checks BOND passes its self test
         - prompt_timeout: seconds to answer each question
 
@@ -227,6 +232,11 @@ class bond_P00xx(TestItem):
 
         """
         ctx = self.item_start()  # always first line of test
+
+        if self._bond_name is None:
+            self.log_bullet('no "name" driver argument')
+            self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+            return
 
         result = self.expect(self.teensy.bond_config_get())
         current = result['result']
@@ -257,21 +267,27 @@ class bond_P00xx(TestItem):
         battemu_fitted = answer == 0
 
         summary = (f"R50 {vdut_shunt_mohm}, R27 {vbat_shunt_mohm} mOhm, "
-                   f"battemu {fitted[0] if battemu_fitted else fitted[1]}")
+                   f"battemu {fitted[0] if battemu_fitted else fitted[1]}, "
+                   f"name {self._bond_name}")
+        if current.get('name') not in (None, self._bond_name):
+            summary += f" (was {current['name']})"
+
         answer = self._ask(f"Write {summary} ?", ["Write", "Cancel"], None, ctx.item.prompt_timeout)
         if answer != 0:
             self.log_bullet("not written")
             self.item_end(ResultAPI.RECORD_RESULT_FAIL)
             return
 
-        self.expect(self.teensy.bond_config_set(vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted))
+        self.expect(self.teensy.bond_config_set(vbat_shunt_mohm, vdut_shunt_mohm, battemu_fitted,
+                                                self._bond_name))
 
         # battemu as text, a boolean measurement of False is a FAIL
         measurement_results = []
         for name, value, unit in (("vdut_shunt", vdut_shunt_mohm, ResultAPI.UNIT_MILLIOHMS),
                                   ("vbat_shunt", vbat_shunt_mohm, ResultAPI.UNIT_MILLIOHMS),
                                   ("battemu", fitted[0 if battemu_fitted else 1].lower(),
-                                   ResultAPI.UNIT_STRING)):
+                                   ResultAPI.UNIT_STRING),
+                                  ("bond_name", self._bond_name, ResultAPI.UNIT_STRING)):
             _, _result, _bullet = ctx.record.measurement(name, value, unit)
             self.log_bullet(_bullet)
             measurement_results.append(_result)
@@ -321,8 +337,14 @@ class bond_P00xx(TestItem):
                                                ResultAPI.UNIT_STRING)
         self.log_bullet(_bullet)
 
+        # bond_update_0.scr only finds BONDs with the BondName the operator typed
+        _, _, _bullet = ctx.record.measurement("bond_name", driver["obj"]["bond_name"],
+                                               ResultAPI.UNIT_STRING)
+        self.log_bullet(_bullet)
+
         self._teensy_usb_path = driver["obj"]["usb_path"]  # cache for after update reconnect
         self.teensy = driver["obj"]["hwdrv"]
+        self._bond_name = driver["obj"].get("name")  # bond_config_0.scr, see PROG040_config
 
         self.item_end()  # always last line of test
 
@@ -472,6 +494,8 @@ class bond_P00xx(TestItem):
         self.log_bullet(f"config: R50 {config['vdut_shunt_mohm']}, "
                         f"R27 {config['vbat_shunt_mohm']} mOhm, "
                         f"battemu {'fitted' if config['battemu_fitted'] else 'not fitted'}")
+        _, _, _bullet = ctx.record.measurement("bond_name", config['name'], ResultAPI.UNIT_STRING)
+        self.log_bullet(_bullet)
 
         # the shunts BOND calibrated on its self test load, the difference from the
         # config is the board layout (or a wrong config, which fails the self test)
@@ -564,6 +588,9 @@ class bond_P00xx(TestItem):
         self.log_bullet(_bullet)
         self.logger.info("Found teensy4: {} {}, chan {}".format(driver, id, self.chan))
         self.teensy = driver["obj"]["hwdrv"]
+        _, _, _bullet = ctx.record.measurement("bond_name", driver["obj"]["name"],
+                                               ResultAPI.UNIT_STRING)
+        self.log_bullet(_bullet)
 
         self.expect(self.teensy.reset())   # set Teensy to a known good state
 

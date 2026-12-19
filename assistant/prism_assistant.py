@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.8"
+SERVER_VERSION = "0.5.9"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -183,6 +183,18 @@ Rules to follow when helping:
   Without the battery emulator, never plan or write VBAT tests (vbat_set, vbat_read, ...), they
   return "battery emulator not fitted".  Ask the customer which parts their BONDs have, don't
   assume.  See docs/source/prism_bond.rst BOND Board Config.
+- BOND name (BOND firmware 0.4.0): each BOND stores a name, 1 to 15 characters A-Z a-z 0-9 _ - .,
+  default EXAMPLE, shown on its display at boot.  A script only uses the BONDs with the name in
+  its driver arguments, {{"hdr_def": <header definition file>, "name": <BOND name>}}; BOND_ALL
+  means every BOND and is never a BOND's name.  bond_progfresh_0.scr and bond_config_0.scr write
+  the name in their driver arguments, bond_update_0.scr updates the BONDs named in its BondName
+  field.  When a customer starts with BOND, tell them they need a BOND naming scheme before
+  naming any BOND, especially with more than one kind of BOND based jig (or more than one
+  station on a computer): one name per kind of jig, such as <product>-<stage> (P1150-BLT,
+  P1150-FAT), used in every script of that jig.  Never leave a customer's BONDs named EXAMPLE,
+  and never use BOND_ALL in a production test script.  When a script reports "no BOND named X
+  found", the notice lists the names found: rename the BOND with bond_config_0.scr or fix the
+  script's name.  See docs/source/prism_bond.rst BOND Name.
 - BOND supplies on/off: set the voltage, then connect it to the DUT, and disconnect to turn it
   off: VDUT is vdut_set() then vdut_con(True/False), VBAT is vbat_set() then
   iox_vbat_con(True/False).  Never use vdut_en() or iox_vbat_en() in test code, they are low
@@ -366,6 +378,10 @@ Help me use BOND (the Sistemi Bed of Nails tester) for {product}.
    which asks for its board config (the parts fitted); a BOND that fails its self test with
    "check config" on its display needs bond_config_0.scr.  Tell me how to run them with
    `python prism_dev.py --script <path>`.
+   Tell me I need a BOND naming scheme, especially with more than one kind of BOND based jig:
+   ask me for it (suggest one name per kind of jig, such as <product>-<stage>), and use the
+   name in the driver arguments of every script for this jig, see docs/source/prism_bond.rst
+   BOND Name.
 4. Ask me (numbered) which DUT signals connect to which BOND headers and pins, and what each
    signal needs (ADC, DAC, GPO, GPI, DUT supply, battery emulator if fitted).  For each ADC
    signal work out the source impedance of the DUT node, from the schematic or by asking me: 10k

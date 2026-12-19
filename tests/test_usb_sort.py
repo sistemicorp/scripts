@@ -122,8 +122,12 @@ class FakeJig:
     """ stands in for the Teensy4 and A4401_BOND drivers """
     JIG_CLOSE_GPIO = None
 
-    def __init__(self, port, loggerIn=None, header_def_filename=None):
+    def __init__(self, port, loggerIn=None, header_def_filename=None, name=None):
         self.port = port
+        self.config = {"name": name}
+
+    def config_summary(self):
+        return str(self.config)
 
     def init(self, *a, **k):
         return True
@@ -133,6 +137,9 @@ class FakeJig:
 
     def version(self):
         return {"success": True, "result": {"version": "0.0.0"}}
+
+    def bond_config_get(self):
+        return {"success": True, "result": {"name": "EXAMPLE"}}
 
     def unique_id(self):
         return {"success": True, "result": {"unique_id": "uid-" + self.port}}
@@ -172,7 +179,8 @@ def test_teensy4_channel_order(udev, monkeypatch):
 def test_bond_channel_order(udev, monkeypatch):
     monkeypatch.setattr(bond_hwdrv, "A4401_BOND", FakeJig)
     add_teensys(udev)
-    num, _, drivers = bond_hwdrv.HWDriver().discover_channels("hdr._json")
+    num, _, drivers = bond_hwdrv.HWDriver().discover_channels(
+        {"hdr_def": "hdr._json", "name": "EXAMPLE"})
     assert num == 2
     assert ports(drivers) == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM0")]
 
@@ -181,7 +189,7 @@ def test_bond_update_channel_order_matches_bond(udev, monkeypatch):
     """ the update driver must number the BONDs like hwdrv_A4401_BOND """
     monkeypatch.setattr(bond_update_hwdrv, "A4401_BOND", FakeJig)
     add_teensys(udev)
-    num, _, drivers = bond_update_hwdrv.HWDriver().discover_channels()
+    num, _, drivers = bond_update_hwdrv.HWDriver().discover_channels({"target": "EXAMPLE"})
     assert num == 2
     assert ports(drivers) == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM0")]
 

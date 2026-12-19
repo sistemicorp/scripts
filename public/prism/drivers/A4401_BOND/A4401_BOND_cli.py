@@ -157,6 +157,13 @@ def parse_args():
                                  choices=[0, 1],
                                  help='1 if the battery emulator (VBAT) parts are fitted, else 0',
                                  default=None, required=True)
+    bond_config_set.add_argument('--name',
+                                 dest="_name",
+                                 action='store',
+                                 type=str,
+                                 help='BOND name, 1 to 15 characters A-Z a-z 0-9 _ - . (the '
+                                      '"name" driver argument of the scripts using this BOND)',
+                                 default=None, required=True)
     bond_config_jig_set = subp.add_parser(
         'bond_config_jig_set',
         help='write the power up jig check (wait for the jig to open), then reboot BOND')
@@ -593,7 +600,7 @@ def bond_config_set(args):
     logging.info("bond_config_set: {}".format(args))
 
     response = teensy.bond_config_set(args._vbat_shunt_mohm, args._vdut_shunt_mohm,
-                                      bool(args._battemu_fitted))
+                                      bool(args._battemu_fitted), args._name)
     logging.info("{}".format(response))
     if not response["success"]:
         return False
