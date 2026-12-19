@@ -121,6 +121,7 @@ class Teensy4:
         self.port = port
         self.rpc = None
         self._closed_reason = None  # why _call() closed the port, see _call()
+        self.fw_mismatch = None  # firmware version read by init() when it is not my_version
         self._jig_closed_last = None
 
         self.my_version = self._get_version()
@@ -150,6 +151,7 @@ class Teensy4:
             return False
 
         if self.my_version != version_response["result"]["version"]:
+            self.fw_mismatch = version_response["result"]["version"]
             self.logger.error("version does not match, Python: {} Arduino: {}".format(
                 self.my_version, version_response["result"]["version"]))
             return False

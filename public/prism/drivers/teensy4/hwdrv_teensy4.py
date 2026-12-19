@@ -159,6 +159,12 @@ class HWDriver(object):
             if not hwdrv.init():
                 self.logger.error("failed on {}...".format(port))
                 hwdrv.close()
+                if getattr(hwdrv, "fw_mismatch", None):
+                    # without this the operator only sees 'no Teensy found', or one Teensy fewer
+                    pub_notice(f"HWDriver:{self.SFN}: Teensy4 {port} runs firmware "
+                               f"{hwdrv.fw_mismatch}, the driver needs {hwdrv.my_version}, "
+                               "update it with teensy4_Update_0.scr",
+                               sender=sender, type=NOTICE_TYPE.ERROR)
                 continue
 
             answer = hwdrv.unique_id()

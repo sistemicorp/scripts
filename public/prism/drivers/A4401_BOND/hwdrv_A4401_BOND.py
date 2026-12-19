@@ -161,6 +161,12 @@ class HWDriver(object):
             if not hwdrv.init():
                 self.logger.error("failed on {}...".format(port))
                 hwdrv.close()
+                if getattr(hwdrv, "fw_mismatch", None):
+                    # without this the operator only sees 'no BOND found', or one BOND fewer
+                    pub_notice(f"HWDriver:{self.SFN}: BOND {port} runs firmware "
+                               f"{hwdrv.fw_mismatch}, the driver needs {hwdrv.my_version}, "
+                               "update it with bond_update_0.scr",
+                               sender=sender, type=NOTICE_TYPE.ERROR)
                 continue
 
             answer = hwdrv.unique_id()
