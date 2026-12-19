@@ -240,6 +240,8 @@ Bug fixes,
   printer reports an error and 3 when it does not confirm the print, and the print fails.  A
   print helper that timed out (cover open) was left running, holding the printer, and printed
   its label later, it is now stopped
+* [BUGFIX] Channel order by USB path sorted port 10 before port 2 (`teensy4`, `A4401_BOND`,
+  `nrfprog`, `stlinkv3mods`, `segger`, `scanners`), see Migration Guide
 * [BUGFIX] BOND firmware 0.2.4: after `iox_vbat_en(False)`, `vbat_set` failed with
   `set vbat beyond tolerance limit` (the battery emulator was off, VBAT read ~200 mV), and
   it stayed off in every later test, as BOND `reset` did not enable it again.  `reset` (start
@@ -308,6 +310,10 @@ Migration Guide
 
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
+* Channels ordered by USB path (`teensy4`, `A4401_BOND`, `nrfprog`, `stlinkv3mods`, `segger`,
+  `scanners`) compare port numbers as numbers.  A station with a device on USB port 10 or
+  higher, or on bus `usb10` or higher, can get new channel numbers, check the jig labels.
+  Devices on different host controllers keep their order.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise
   all station requests are refused.  See :ref:`settings.json <deploy-settings-file>`.
 * `manifest_pw` is no longer used and can be removed from `settings.json`.

@@ -8,11 +8,36 @@ Martin Guthrie
 import os
 import pyudev
 import logging
+import re
 from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
 
 # import your hardware driver class, and details
 from public.prism.drivers.scanners.Scanners import Scanner, VERSION, DRIVER_TYPE, PLAY_POLL_SEC
+
+
+# Channel order by USB path, kept in this driver so the driver folder stands alone.
+# A plain string sort puts port 10 before port 2 ('1-10' < '1-2', '1-3.10' < '1-3.2').  The text
+# up to the USB bus ('.../usb1') compares as text, so devices on different host controllers keep
+# the order of a string sort, the rest compares its numbers as numbers.
+_USB_BUS = re.compile(r"/usb(\d+)(/|$)")
+_USB_NUMBERS = re.compile(r"(\d+)")
+
+
+def usb_path_sort_key(path):
+    """ Sort key for a USB device path (pyudev device.device_path), port 2 before port 10
+
+    :param path: <str> for example /devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3.2/..., None or ''
+                 sorts first
+    :return: key, (text up to the USB bus number, [text, number, text, ...])
+    """
+    path = path or ""
+    m = _USB_BUS.search(path)
+    if not m:
+        return path, []
+    split = m.start(1)
+    parts = _USB_NUMBERS.split(path[split:])
+    return path[:split], [int(p) if i % 2 else p for i, p in enumerate(parts)]
 
 # Information:
 # USB devices are found with pyudev, see https://pyudev.readthedocs.io
@@ -77,7 +102,7 @@ class HWDriver(object):
             if any(m in manufacturer for m in self.SCANNER_MANUFACTURERS):
                 self.logger.info("{}: {}".format(manufacturer, device.device_path))
                 found.append(device.device_path)
-        return sorted(found)
+        return sorted(found, key=usb_path_sort_key)
 
     def discover_channels(self):
         """ Determine the number of channels, and populate hw drivers into shared state

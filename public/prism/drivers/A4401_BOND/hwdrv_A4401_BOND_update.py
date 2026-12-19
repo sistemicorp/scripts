@@ -11,7 +11,7 @@ from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
 
 from public.prism.drivers.A4401_BOND.A4401_BOND import A4401_BOND, DRIVER_TYPE_UPDATE
-from public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND import teensy_ports
+from public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND import teensy_ports, usb_path_sort_key
 
 DRIVER_TYPE = DRIVER_TYPE_UPDATE
 
@@ -108,7 +108,7 @@ class HWDriver(object):
             return -1, DRIVER_TYPE, []
 
         # sort based on USB path, slot 0, 1, 2, etc
-        self.teensys = sorted(self.teensys, key=lambda d: d['usb_path'])
+        self.teensys = sorted(self.teensys, key=lambda d: usb_path_sort_key(d['usb_path']))
         for idx, t in enumerate(self.teensys):
             t["id"] = idx
 
