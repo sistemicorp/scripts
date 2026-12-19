@@ -310,6 +310,8 @@ Bug fixes,
   when shared did not report finding more than one printer
 * [BUGFIX] `prism_dev.py` accepted a shared driver (0 channels) with no driver items, which Prism
   rejects
+* [BUGFIX] `prism_dev.py` cut test item bullets at 50 characters, Prism at 60, so a long
+  measurement bullet lost its PASS/FAIL in `prism_dev.py` only
 * [BUGFIX] `A4401_BOND` and `teensy4` calls waited forever for a board that stayed on USB but
   stopped answering.  A call now times out (BOND 20 s, Teensy4 10 s), and the board's port is
   closed until the script is loaded again
