@@ -19,7 +19,11 @@ and faster.  The downside is that for each API you add, you need to add it to th
     - The CLI uses `pogo_hdr_definition._json` in this folder for the header pin definitions.
     - The CLI inits BOND every time it is called, because between CLI runs it can't keep state.
       Use `-n` to skip sending the header definition to BOND (the file is still read for pin lookups).
-    - The CLI exits with 0 on success and 1 on failure.
+    - The CLI exits with 0 on success and 1 on failure, and with 2 when no command is given.
+    - A call that gets no answer within `RPC_TIMEOUT_S` (20 s, `read_adc` adds its sampling time)
+      fails and closes the port, so a late answer is not read as the answer to the next call.
+      Later calls fail with `not connected, <port> closed after <call> timed out`, there is no
+      reconnect: check BOND, then open the driver again (in Prism, load the script again).
     - BOND calibrates the battery emulator at power up. `bond_batt_emu_cal` repeats it.
     - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set` and `reboot`
       only connect (no firmware version check, no init), so they also work on a BOND that failed

@@ -252,6 +252,8 @@ Each Pogo board has a header definition file, which sets how each header pin is 
   example `{"mode": "ADC,GPO", "port": "6,9"}`.
 * ADC and DAC ranges are 0-10000 mV.  Each header has one GPO high level (`gpo_mv`) and one GPI
   threshold (`gpi_mv`).
+* A header number, or a pin number within a header, listed twice is an error.  Before, the
+  earlier entry was silently dropped.
 * HDR1 pin 1 is an adjustable LDO output (600-3900 mV), set with `bond_ldo_set`.
 * The file is checked when the driver loads, an invalid file fails the script `Validate`.
 * Different DUTs use different Pogo boards, each with its own file.
