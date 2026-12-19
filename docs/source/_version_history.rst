@@ -218,6 +218,8 @@ screenshots.
   devices seen at or after a time) and `address=` (only that device), as a UUID is usually the
   same for every unit and the listener is shared by all channels.  The `prod_v0` BLE example
   uses `since=`, and its item timeout (30 s) now covers its 20 s poll
+* `nrfprog` and `stlinkv3mods` stop the programmer tool after `timeout_s` (default 60 s), the
+  call returns return code 124.  A hung `nrfjprog` or `STM32_Programmer_CLI` held the channel
 
 Bug fixes,
 
