@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw, ImageFont
 import qrcode
 import re
 import os
+import signal
 import subprocess
 import base64
 import pyudev
@@ -37,6 +38,10 @@ DRIVER_TYPE = "Brother_QL"
 # However, only the following has been tested in Prism, add or replace with your specific printer,
 BROTHER_QL_MODELS = ["QL-700"]
 RENAMED_ARGS = {"only_one": "shared"}
+
+# Exit codes of brother_ql/brother_ql_print.py when the label was not printed
+PRINT_EXIT_ERROR = 2            # the printer reported an error, like no media or cover open
+PRINT_EXIT_NOT_CONFIRMED = 3    # "Printing completed" was not received from the printer
 
 # Information:
 # USB devices are found with pyudev, see https://pyudev.readthedocs.io
@@ -195,6 +200,24 @@ class BrotherQL(object):
             file.write(str.decode("utf-8"))
             file.close()
 
+    def _stop(self, proc):
+        """ Stop a helper process that timed out, and its children
+        - the helper runs in its own process group (start_new_session), the create step runs
+          through a shell, so the whole group is stopped
+        - a print helper left running keeps the printer open, and prints its label later,
+          for example when a printer cover that was open is closed
+        """
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass  # already exited
+        except OSError as e:
+            self.logger.error("stop pid %s: %s", proc.pid, e)
+        try:
+            proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.logger.error("pid %s did not exit", proc.pid)
+
     def _print_label(self, img_path):
         brother_ql = os.path.abspath(self.DRIVER_PATH + "/brother_ql")
 
@@ -208,12 +231,14 @@ class BrotherQL(object):
                 cwd='.',
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                shell=True
+                shell=True,
+                start_new_session=True
             )
             l_out, l_err = l_bin.communicate(timeout=30)
 
         except subprocess.TimeoutExpired:
             self.logger.exception("Timeout while creating label.bin")
+            self._stop(l_bin)
             return False
 
         except Exception:
@@ -241,12 +266,15 @@ class BrotherQL(object):
                 print_cmd,
                 cwd='.',
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE
+                stderr=subprocess.PIPE,
+                start_new_session=True
             )
             p_out, p_err = printing.communicate(timeout=30)
 
         except subprocess.TimeoutExpired:
+            # the printer did not take the label, for example the cover is open
             self.logger.exception("Timeout while printing label")
+            self._stop(printing)
             return False
 
         except Exception:
@@ -259,7 +287,10 @@ class BrotherQL(object):
         self._log_filtered_stderr("print stderr", p_err)
 
         if printing.returncode:
-            self.logger.error("printing.returncode: {}".format(printing.returncode))
+            reason = {PRINT_EXIT_ERROR: ", the printer reported an error",
+                      PRINT_EXIT_NOT_CONFIRMED: ", the printer did not confirm the print"}
+            self.logger.error("printing.returncode: {}{}".format(
+                printing.returncode, reason.get(printing.returncode, "")))
             return False
 
         self.logger.info("printed successfully")
