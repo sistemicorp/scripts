@@ -1,7 +1,12 @@
-"""Tests for public/prism/ResultBaseKeysV1.py add_key() and measurement() limits and fail=.
+"""Tests for public/prism/ResultBaseKeysV1.py add_key() and measurement() limits and fail=,
+and the result record in core/resultBaseClass.py.
 
 Run from the scripts repo root: python -m pytest tests
 """
+import json
+
+import pytest
+
 from public.prism.api import ResultAPI
 from public.prism.ResultBaseKeysV1 import ResultBaseKeysV1
 
@@ -147,8 +152,31 @@ def test_measurement_one_sided_force_fail_and_types():
     r = make_record()
     _, result, _ = r.measurement("i", 1.0, ResultAPI.UNIT_MILLIAMPS, max=5, force_fail=True)
     assert result == ResultAPI.RECORD_RESULT_FAIL
-    # [Unhappy] an int value with a float limit is still a type mismatch
-    success, result, _ = r.measurement("n", 3, ResultAPI.UNIT_INT, max=5.0)
+    # [Unhappy] a str value with a limit is still a type mismatch
+    success, result, _ = r.measurement("n", "3", ResultAPI.UNIT_STRING, max=5.0)
+    assert not success and result == ResultAPI.RECORD_RESULT_INTERNAL_ERROR
+
+
+def test_measurement_int_value_float_limits():
+    # [Edge] a reading of 0.0 that a JSON encoder sent as 0 is checked as a float
+    r = make_record()
+    success, result, bullet = r.measurement("ima", 0, ResultAPI.UNIT_MILLIAMPS, 5.0, 50.0)
+    assert success and result == ResultAPI.RECORD_RESULT_FAIL
+    m = r.record_item_get()["measurements"][-1]
+    assert (m["min"], m["value"], m["max"]) == ("5", "0", "50")
+    assert bullet == "ima: 5 <= 0 <= 50 milliAmps :: FAIL"
+
+    success, result, _ = r.measurement("ima2", 10, ResultAPI.UNIT_MILLIAMPS, max=50.0)
+    assert success and result == ResultAPI.RECORD_RESULT_PASS
+    # int limits with an int value stay an int check
+    success, result, _ = r.measurement("n", 3, ResultAPI.UNIT_INT, max=5)
+    assert success and result == ResultAPI.RECORD_RESULT_PASS
+
+
+def test_measurement_bool_value_float_limits():
+    # [Unhappy] a bool is not promoted, a bool with limits is a type mismatch
+    r = make_record()
+    success, result, _ = r.measurement("b", True, ResultAPI.UNIT_BOOLEAN, max=5.0)
     assert not success and result == ResultAPI.RECORD_RESULT_INTERNAL_ERROR
 
 
@@ -157,3 +185,68 @@ def test_measurement_two_sided_unchanged():
     _, result, bullet = r.measurement("v3", 3.3, ResultAPI.UNIT_VOLTS, 3.0, 3.6)
     assert result == ResultAPI.RECORD_RESULT_PASS
     assert bullet == "v3: 3 <= 3.3 <= 3.6 Volts :: PASS"
+
+
+# ---- result record (core/resultBaseClass.py) ----------------------------------------------
+
+def record_items(r, results):
+    """ record one item per result, as the runner does """
+    for i, result in enumerate(results):
+        r.record_item_create("TST{:03}".format(i))
+        r.record_test_set_result(result)
+        r.record_item_end()
+
+
+@pytest.mark.parametrize("results, meta", [
+    ([ResultAPI.RECORD_RESULT_PASS, ResultAPI.RECORD_RESULT_SKIP], ResultAPI.RECORD_RESULT_PASS),
+    ([ResultAPI.RECORD_RESULT_SKIP], ResultAPI.RECORD_RESULT_SKIP),
+    ([ResultAPI.RECORD_RESULT_SKIP, ResultAPI.RECORD_RESULT_PASS], ResultAPI.RECORD_RESULT_PASS),
+    ([ResultAPI.RECORD_RESULT_FAIL, ResultAPI.RECORD_RESULT_PASS], ResultAPI.RECORD_RESULT_FAIL),
+    # an equipment error or timeout is kept, a later passing item does not clear it
+    ([ResultAPI.RECORD_RESULT_INTERNAL_ERROR, ResultAPI.RECORD_RESULT_PASS],
+     ResultAPI.RECORD_RESULT_INTERNAL_ERROR),
+    ([ResultAPI.RECORD_RESULT_TIMEOUT, ResultAPI.RECORD_RESULT_FAIL],
+     ResultAPI.RECORD_RESULT_TIMEOUT),
+])
+def test_meta_result_while_running(results, meta):
+    r = ResultBaseKeysV1(0, script_filename="test.scr")
+    record_items(r, results)
+    assert r.record_meta_get_result() == meta
+
+
+@pytest.mark.parametrize("results, meta", [
+    ([ResultAPI.RECORD_RESULT_PASS, ResultAPI.RECORD_RESULT_SKIP,
+      ResultAPI.RECORD_RESULT_DISABLED], ResultAPI.RECORD_RESULT_PASS),
+    ([ResultAPI.RECORD_RESULT_PASS, ResultAPI.RECORD_RESULT_INCOMPLETE],
+     ResultAPI.RECORD_RESULT_FAIL),
+    ([ResultAPI.RECORD_RESULT_PASS, "NOT_A_RESULT"], ResultAPI.RECORD_RESULT_FAIL),
+    # [Edge] no items recorded is not a PASS
+    ([], ResultAPI.RECORD_RESULT_FAIL),
+])
+def test_meta_fini(results, meta):
+    r = ResultBaseKeysV1(0, script_filename="test.scr")
+    r.record_record_meta_init()
+    record_items(r, results)
+    r.record_record_meta_fini()
+    assert r.record_meta_get_result() == meta
+
+
+def test_publish_keeps_ruid(tmp_path, monkeypatch):
+    # the RUID read during the test (e.g. for a label) is the RUID of the saved record
+    monkeypatch.chdir(tmp_path)
+    r = ResultBaseKeysV1(0, script_filename="test.scr")
+    ruid = r.get_ruid()
+    assert r.record_publish() == "result_{}.json".format(ruid)
+    assert r.get_ruid() == ruid
+    with open("result_{}.json".format(ruid)) as f:
+        assert json.load(f)["result"]["meta"]["ruid"] == ruid
+
+
+def test_meta_duration():
+    r = ResultBaseKeysV1(0, script_filename="test.scr")
+    assert r.record_meta_get_duration() is None
+    # [Edge] isoformat() has no fraction when the microseconds are 0
+    r.record_record_meta_set({"start": "2026-01-02T03:04:05", "end": "2026-01-02T03:04:06.500000"})
+    assert r.record_meta_get_duration() == 1.5
+    r.record_record_meta_set({"end": ""})
+    assert r.record_meta_get_duration() is None
