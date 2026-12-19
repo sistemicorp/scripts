@@ -123,9 +123,12 @@ arguments.
      the calibrated shunts as `vdut_shunt_cal_mohm` and `vbat_shunt_cal_mohm`.  The loaded
      current must be within 10% (at least 1 mA) of the expected current before the calibration.
    - Power up jig check (`jig_check`): the self test connects VDUT and VBAT, which a Pogo board
-     may wire to the DUT.  With 1 (BUTTON1 high is jig closed) or 2 (BUTTON1 low is jig closed), a
-     jig that is closed at power up shows `SETUP:OPEN JIG` and setup waits up to 30 s for it to
-     open.  Still closed, setup fails with `setup_fail_code` 4096: open the jig and restart BOND.
+     may wire to the DUT.  With 1 (the jig switch, BUTTON1, reads 1 when the jig is closed) or 2
+     (it reads 0 when the jig is closed), a jig that is closed at power up shows `SETUP:OPEN JIG`
+     and setup waits up to 30 s for it to open.  Still closed, setup fails with `setup_fail_code`
+     4096: open the jig and restart BOND.  Check the switch first with
+     `read_gpio --pin-number 6`, jig open and closed.  The wrong value treats an open jig as
+     closed: `SETUP:OPEN JIG` with the jig open, and setup goes on only when the jig is closed.
      Set it with `bond_config_jig_set`, `bond_config_set` keeps it.  BOND does not answer on USB
      during setup, and a driver call times out after 20 s (`RPC_TIMEOUT_S`): a script loaded
      while BOND waits for the jig gets `no BOND found`.  Wait for BOND to finish setup (the

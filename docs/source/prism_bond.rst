@@ -77,8 +77,10 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
   board may wire to the DUT.  With the jig check on, a jig that is closed at power up shows
   `SETUP:OPEN JIG`, and BOND waits up to 30 s for it to open before the self test.  Still
   closed, setup fails (`setup_fail_code` 4096): open the jig and restart BOND.  It is off by
-  default, set it with the BOND CLI `bond_config_jig_set --jig-check <0|1|2>` (1 when the jig
-  switch reads high closed, 2 when it reads low closed).  While BOND waits it does not answer,
+  default, set it with the BOND CLI `bond_config_jig_set --jig-check <0|1|2>`: 1 when the jig
+  switch (BUTTON1) reads 1 with the jig closed, 2 when it reads 0 with the jig closed.  Check
+  with the BOND CLI `read_gpio --pin-number 6`, jig open and closed, first.  The wrong value treats
+  an open jig as closed: `SETUP:OPEN JIG` with the jig open.  While BOND waits it does not answer,
   a script loaded then fails with `no BOND found`: wait for BOND's display, load it again.
 * The self test also calibrates the current measurement of VDUT and VBAT on its 200 Ohm load, as
   the board layout adds to the 50 mOhm sense resistors.  `bond_update_0.scr` and
