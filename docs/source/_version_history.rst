@@ -214,6 +214,10 @@ screenshots.
   keys), so it can be used in CI, and `prism_result_scan.py` exits with 1 on duplicate keys.
   The module teardown, the result file, and each driver's `jig_reset` and `close` now also run
   when test code raises or the run is stopped with Ctrl-C
+* `ble_listener` 0.3.0: devices are kept per address, and `is_uid_present()` takes `since=` (only
+  devices seen at or after a time) and `address=` (only that device), as a UUID is usually the
+  same for every unit and the listener is shared by all channels.  The `prod_v0` BLE example
+  uses `since=`, and its item timeout (30 s) now covers its 20 s poll
 
 Bug fixes,
 
