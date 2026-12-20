@@ -242,6 +242,9 @@ Notes about the command line development environment,
 
 After your script is running in the command line mode, you can try it in the Prism GUI.
 
+`prism_dev.py` is for developing scripts.  To run a finished script without the GUI with the real
+Prism, and store or upload its results, see :doc:`Headless Mode <prism_headless>`.
+
 
 Script Lint
 ===========

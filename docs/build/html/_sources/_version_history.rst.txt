@@ -94,6 +94,10 @@ screenshots.
   see :ref:`Timeouts and Aborts <prism_programs:Timeouts and Aborts>`
 * A test item still running after its timeout is forced to stop, and Prism shows a notice
   if it does not respond.  Prism no longer hangs on restart or exit while an item is stuck.
+* Headless mode, `prism_run.pyc` in the Prism Docker image runs a script, or uploads the stored
+  results, with no web page or login, for CI or when other software starts the tests, see
+  :doc:`Headless Mode <prism_headless>`.  The Prism Assistant suggests it when a GUI is not needed
+  (Prism Assistant 0.6.0)
 * Barcode scanner counting example, see :doc:`Barcode Count Example <prism_barcode_count>`
 * A HW driver can set `play_poll_sec` to call its `play` function more often than once a second,
   see :doc:`Drivers <prism_drivers>`

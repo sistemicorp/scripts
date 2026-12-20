@@ -1,0 +1,215 @@
+Headless Mode
+#############
+
+Headless mode runs a finished script in the Prism Docker image from the command line, with no web
+page or login.  Use it when a GUI is not needed or wanted, for example,
+
+* in CI, to test each firmware build on real hardware
+* when other software starts the tests, such as a line controller or an MES
+* for a long unattended test, such as a burn in
+
+Use the Prism GUI when an operator runs the tests, or answers prompts.
+Use `prism_dev.py` to develop a script, see :ref:`_development:Command Line Development`.
+
+.. contents::
+   :local:
+
+
+Run a Script
+************
+
+From the folder that has your `public` folder,
+
+::
+
+    docker run --rm \
+        --hostname=$(hostname) \
+        -v $(pwd)/public:/app/public \
+        sistemicorp/prismng \
+        python prism_run.pyc \
+        --script public/prism/scripts/example/headless_v0/headless_0.scr \
+        --sub Serial=SN0001
+
+* ``--script`` is the path inside `public`, starting with ``public/``
+* ``--sub Key=Value`` sets a script sub, repeat it for each sub
+* ``--operator <name>`` is the operator in the result record, `headless` if not given
+* ``--hostname`` keeps the computer's name in the results, otherwise it is a random container id
+
+The script runs the same way as in the GUI: the same drivers, timeouts, `fail_fast` and teardown.
+Every channel runs once, and closing a jig does not start a test.
+
+The channel logs and the result file names are printed.  Each result is stored in
+`public/result/prism/stage`, and is not sent to Lente until you `Upload the Results`_.
+
+Do not run headless mode while another Prism is running on the same computer, they would share the
+hardware and the result files.
+
+
+Subs
+====
+
+The rules are the same as on the Test Configuration page, see :ref:`prism_scripts:subs`,
+
+* a `select` sub must be given, with one of its `choices`
+* a `textinput` sub that is not given uses its `default`, if it has one
+* a value must match the sub's `regex`, and be a number if its `type` is `num`
+
+A missing, invalid or unknown sub is an error, and the script does not run.
+
+
+Operator Prompts
+================
+
+Nobody is there to answer ``self.input_button()`` or ``self.input_textbox()``.
+A test item that calls one ends at once as `INTERNAL_ERROR`, the teardown item runs, and the result
+is a fail.
+
+Pass the values the test needs, such as a serial number, with ``--sub``.
+
+
+Item Timeout
+============
+
+Each test item has 10 seconds to finish.  Set ``"timeout"`` on the items that run longer, see
+:ref:`prism_scripts:tests`,
+
+::
+
+    {"id": "TST100_burn_in", "enable": true, "timeout": 3600 },
+
+Prism cannot interrupt an external command.  Give the command its own timeout, shorter than the
+item's.
+
+
+Stopping a Run
+==============
+
+Ctrl-C or ``docker stop`` aborts the test.  The teardown item has 5 seconds to run, and the result
+is a fail.  ``docker stop`` only waits 10 seconds by default, use ``docker stop -t 20``.
+
+
+Upload the Results
+******************
+
+Send all the stored results to Lente, without running a script,
+
+::
+
+    docker run --rm \
+        --hostname=$(hostname) \
+        -e LENTEIP=192.168.0.10 \
+        -v $(pwd)/public:/app/public \
+        sistemicorp/prismng \
+        python prism_run.pyc --upload
+
+It prints how many results were sent and how many are left.  Results that are left stay stored,
+run the command again to retry.
+
+`prism_lente_pw` in `settings.json` must match Lente, as for any Prism.
+
+
+Exit Codes
+**********
+
+.. list-table::
+   :header-rows: 1
+   :widths: 10 45 45
+
+   * - Code
+     - ``--script``
+     - ``--upload``
+   * - 0
+     - All channels passed
+     - Everything uploaded
+   * - 1
+     - A channel failed
+     - 1 to 250 is the number of files left, 250 also means more
+   * - 2
+     - Could not run: bad script, sub or driver, or the result could not be stored
+     - (2 files left)
+   * - 254
+     - Wrong command line arguments
+     - Wrong command line arguments
+   * - 255
+     -
+     - Lente could not be reached
+
+Docker uses 125, 126 and 127 when it can't start the container.  Check your CI's log for
+``sent <n>, left <n>`` if an upload exits with one of these.
+
+
+Use in CI
+*********
+
+For example, a CI job on the computer with the hardware,
+
+::
+
+    PRISM="docker run --rm --hostname=$(hostname) -v $(pwd)/public:/app/public"
+
+    $PRISM --device=/dev/ttyACM0 sistemicorp/prismng \
+        python prism_run.pyc --script public/prism/scripts/P1/P1_CI.scr --sub Build=1234
+    RESULT=$?
+
+    $PRISM -e LENTEIP=192.168.0.10 sistemicorp/prismng python prism_run.pyc --upload \
+        || echo "results not uploaded, will retry on the next run"
+
+    exit $RESULT
+
+Upload after a failed test too, so Lente has every result.  A Lente that is down does not fail the
+test.
+
+The container needs a `public` folder with the scripts package, `settings.json` and, if you have
+one, the license.  A checkout of your scripts repo has them.  A new Prism station without scripts
+must be started once in the normal way to get them from Lente.
+
+
+Devices
+*******
+
+`prism.sh` gives Prism all the devices of the computer.  In CI, give the container only the devices
+the script uses,
+
+::
+
+    --device=/dev/ttyACM0               # a serial port
+    --device=/dev/bus/usb/001/004       # one USB device, see lsusb
+    --device=/dev/snd --group-add audio # sound
+
+The number of a USB device changes when it is plugged in again.  Some drivers also find their
+hardware through `udev`, or the hardware restarts and gets a new device during the test, such as
+when programming a Teensy4.  If a driver does not find its hardware this way, use the options that
+`prism.sh` uses: ``--privileged -v /dev:/dev``.
+
+
+Add Your Own Tools
+******************
+
+If your test runs a command that is not in the Prism image, build an image on top of it,
+
+::
+
+    FROM sistemicorp/prismng
+    RUN apt-get update \
+        && apt-get install -y --no-install-recommends openocd \
+        && rm -rf /var/lib/apt/lists/*
+
+and use your image name in the ``docker run`` commands,
+
+::
+
+    docker build -t my-prism .
+
+Use a version tag in ``FROM`` to hold the version of Prism, see
+:ref:`Docker Images <_deployment:Prism/Lente Docker Images>`.  Rebuild your image when you update
+Prism.
+
+
+Example
+*******
+
+`public/prism/scripts/example/headless_v0` runs an external command, reads its output and records
+measurements.  The command, `dut_tool.py`, stands in for a vendor's tool.  It uses the `fake`
+driver, so no hardware is needed.
+
+It also runs in the GUI, where `Serial` is entered on the Test Configuration page.

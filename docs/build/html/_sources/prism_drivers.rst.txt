@@ -495,3 +495,4 @@ to test firmware in CI.  There is no hardware, a named pipe per channel takes th
   for the pipes.  `channels` defaults to 1.
 * Run `prism_play_cli.py` to start a channel, see `public/prism/drivers/prism_play/README.md`
   and `README_github_prism_ci.md`.
+* To run a test in CI without a running Prism, see :doc:`Headless Mode <prism_headless>`.

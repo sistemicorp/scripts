@@ -123,6 +123,10 @@ stations, so only stations need to reach Lente.  Actions expire after 2 minutes.
 see <a class="reference internal" href="prism_programs.html#timeouts-and-aborts"><span class="std std-ref">Timeouts and Aborts</span></a></p></li>
 <li><p>A test item still running after its timeout is forced to stop, and Prism shows a notice
 if it does not respond.  Prism no longer hangs on restart or exit while an item is stuck.</p></li>
+<li><p>Headless mode, <cite>prism_run.pyc</cite> in the Prism Docker image runs a script, or uploads the stored
+results, with no web page or login, for CI or when other software starts the tests, see
+<a class="reference internal" href="prism_headless.html"><span class="doc">Headless Mode</span></a>.  The Prism Assistant suggests it when a GUI is not needed
+(Prism Assistant 0.6.0)</p></li>
 <li><p>Barcode scanner counting example, see <a class="reference internal" href="prism_barcode_count.html"><span class="doc">Barcode Count Example</span></a></p></li>
 <li><p>A HW driver can set <cite>play_poll_sec</cite> to call its <cite>play</cite> function more often than once a second,
 see <a class="reference internal" href="prism_drivers.html"><span class="doc">Drivers</span></a></p></li>
