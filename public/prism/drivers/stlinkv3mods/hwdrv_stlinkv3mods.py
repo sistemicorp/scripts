@@ -14,6 +14,8 @@ from core.sys_log import pub_notice
 
 from public.prism.drivers.stlinkv3mods.STLINK import STLINKprog, DRIVER_TYPE, cli_version
 
+# Prism refuses a claim held by another loaded script, the probe is not held open between calls
+CLAIM_PREFIX = "stlink:"
 
 # Channel order by USB path, kept in this driver so the driver folder stands alone.
 # A plain string sort puts port 10 before port 2 ('1-10' < '1-2', '1-3.10' < '1-3.2').  The text
@@ -161,6 +163,7 @@ class HWDriver(object):
                     _stlink['show_pass_fail'] = None
                     _stlink['show_msg'] = None
                     _stlink['unique_id'] = sn
+                    _stlink['claim'] = CLAIM_PREFIX + sn
                     _stlink['usb_path'] = device.device_path
                     _stlink['version'] = self.VERSION
 

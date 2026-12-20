@@ -236,6 +236,14 @@ This section sets required variables that Prism uses to drive the test script.
     that particular function.  What happens then is a cascade of failed tests which might obscure the root failure.
   * If tests are mutually exclusive, it may be advantageous to set ``fail_fast`` to `false`.
 
+``exclusive``
+
+* optional, default `false`.  When `true`, the script loads only when no other script is
+  loaded, and no other script loads while it is loaded
+* set it on a script that reprograms or reboots the jig controller, like the Teensy
+  programming and update examples.  A reboot could restart a jig another script is testing
+* See :ref:`prism_drivers:Hardware in Use`
+
 ``drivers``
 
 * this is a list of ``drivers`` to start when the script it loaded

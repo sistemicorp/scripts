@@ -27,10 +27,12 @@
 ## teensy4_v0
 * Various Teensy4 scripts and examples.
 * Teensy4 information can be found here: https://www.pjrc.com/store/teensy41.html
+* The ProgFresh and Update scripts set `"exclusive": true`, no other script may be loaded
 
 ## BOND
 * Example Bed of Nails Design, a Sistemi open source Board Level Tester (BLT)
 * BOND is based on the Teensy4
+* The progfresh, update and config scripts set `"exclusive": true`, they reboot the BOND
 
 ## brother_v0
 * Example

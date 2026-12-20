@@ -67,6 +67,8 @@ Per the code documentation, `discover_channels` must return a dictionary with pr
            "show_pass_fail": jig_led   # function for indicating pass/fail (like LED)
            "show_msg": jig_display     # function for indicating test status (like display)
 
+           "claim": <str>              # identifies the device, see Hardware in Use
+
            # not part of the required block
            "unique_id": <unique_id>,   # unique id of the hardware (for tracking purposes)
            ...
@@ -143,6 +145,40 @@ released when the item fails, times out or is aborted::
 
 Keep the time the lock is held short, the other channels wait for it.  A test that holds
 a shared instrument for a long time makes the jigs take turns.
+
+`shared_lock()` is global to Prism.  When more than one script is loaded (see `Hardware in
+Use`_), the channels of every script wait on the same name.  Use the same name only for a
+resource that is really shared, Prism does not check the names.
+
+* `input_textbox()` uses the name `__textbox_input__`, so one text prompt is open at a time
+  across all the scripts.  A barcode scanner types into the focused window.
+* The time spent waiting for a lock counts against the item `timeout`.
+* When a script exits, the locks its channels still hold are released, and a notice names
+  them.  A lock held by a channel stuck in a blocked call stays held.
+* `shared_lock()` does not reach `prism_run.py`, which is a separate program.
+
+
+Hardware in Use
+~~~~~~~~~~~~~~~
+
+Prism can run more than one script at the same time, up to `max_runners` in `settings.json`
+(see :ref:`settings.json <deploy-settings-file>`).  A script takes all the hardware its drivers
+find, so a second script must find other hardware, or it fails to load.
+
+* A driver that holds its device open, like a serial port, opens it exclusively, see
+  `Teensy Ports in Use`_.
+* A driver that does not hold its device open between calls, like a programmer run by a CLI
+  tool, sets `claim` in each of its items.  `claim` is a string that identifies the device,
+  such as its serial number.  Prism refuses to load a script whose driver claims a device
+  another loaded script has claimed, the notice is `hardware <claim> is in use by another
+  script`.  The claims are released when the script exits.
+* A shared driver (0 channels) is not claimed, use `shared_lock()`, see `Locking Shared
+  Equipment`_.
+* A script that must be the only one loaded, for example one that reprograms the jig
+  controller, sets `"exclusive": true` in its `config`, see :ref:`prism_scripts:config`.
+* `nrfprog` and `stlinkv3mods` claim their probes.  `segger`, `nrfprog` and `stlinkv3mods`
+  have no name to select a probe by, so the first script takes every probe.  Two scripts using
+  the same kind of probe can't be loaded together.
 
 
 Slot Number
@@ -482,6 +518,7 @@ a Nordic nRF DK.
 * Driver type: `NRFJPROG`, the probe serial number is the `unique_id`
 * One channel per probe, in USB path order.  The serial number selects the probe for
   `nrfjprog`.
+* Each probe is claimed as `jlink:<serial>`, see `Hardware in Use`_.
 * The nRF Command Line Tools are installed on each station, see the note above and
   `public/prism/drivers/nrfprog/README.md`.
 * `nrfjprog` is stopped after `timeout_s` (default 60 s, `NRFProg(timeout_s=)` or per call
@@ -497,6 +534,7 @@ STLINK-V3MODS.
 
 * Driver type: `STLINKV3MODS`, the probe serial number is the `unique_id`
 * One channel per probe, in USB path order.  A probe that fails the version check is skipped.
+* Each probe is claimed as `stlink:<serial>`, see `Hardware in Use`_.
 * STM32CubeProgrammer is installed on each station, see the note above and
   `public/prism/drivers/stlinkv3mods/README.md`.
 * `STM32_Programmer_CLI` is stopped after `timeout_s` (default 60 s, `STLINKprog(timeout_s=)`

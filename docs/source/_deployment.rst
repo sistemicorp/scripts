@@ -252,6 +252,9 @@ Settings.JSON File
 * `site_key` must be set, and must be the same on every computer in the deployment.  It encrypts
   the scripts package, the manifest, travellers and results.  It must be at least 16
   characters, and the demo value only works with `"demo": true`.  Generate a key with `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`.
+* `max_runners` is the number of scripts that can be loaded at the same time, each in its own
+  test portal.  The default is 1.  Set it above 1 only when Lente and the scripts package
+  support it.
 * To check `site_key`, each Prism/Lente logs a `site_key fingerprint` at startup, which is the same
   on every computer when the keys match.  The fingerprint does not reveal the key.  The Lente
   Station Manager `Site Key` column shows `Mismatch` or `Not set` in red, and a station with a
@@ -267,6 +270,10 @@ Settings.JSON File
           // turn on demo mode.  Creates test user accounts, ...
           // remove line, or set to false to disable demo mode
           "demo": true,
+
+          // Number of test scripts that can be loaded at the same time, default 1
+          // - each script needs its own hardware, see the Drivers page, Hardware in Use
+          "max_runners": 1,
 
           // On startup optionally specify to load a traveller
           //"load_traveller": "public/traveller/traveller_TZ6T.pdf",
