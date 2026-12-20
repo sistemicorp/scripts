@@ -101,7 +101,7 @@ class HWDriver(object):
 
     Finds attached Teensy4s running the Prism simpleRPC server (see teensy_ports()),
     one channel per Teensy4, in USB path order.  A Teensy4 that fails init() or
-    unique_id() is skipped.
+    unique_id() is skipped, and so is a port in use by another script or program.
     """
     SFN = os.path.basename(__file__)
     VERSION = "0.0.1"
@@ -150,6 +150,7 @@ class HWDriver(object):
         """
         sender = "{}.{}".format(self.SFN, __class__.__name__)  # for debug purposes
 
+        ports_in_use = []  # ports open in another script or program, for the notice
         port_candidates = teensy_ports()
         self.logger.info("Serial Ports to look for Teensy {}".format(port_candidates))
 
@@ -157,8 +158,12 @@ class HWDriver(object):
             self.logger.info("Trying teensy at {}...".format(port))
             hwdrv = Teensy4(port, loggerIn=logging.getLogger("teensy.try"))
             if not hwdrv.init():
-                self.logger.error("failed on {}...".format(port))
                 hwdrv.close()
+                if getattr(hwdrv, "port_in_use", False):
+                    self.logger.info(f"skipped {port}, it is in use")
+                    ports_in_use.append(port)
+                    continue
+                self.logger.error("failed on {}...".format(port))
                 if getattr(hwdrv, "fw_mismatch", None):
                     # without this the operator only sees 'no Teensy found', or one Teensy fewer
                     pub_notice(f"HWDriver:{self.SFN}: Teensy4 {port} runs firmware "
@@ -190,8 +195,10 @@ class HWDriver(object):
 
         self._num_chan = len(self.teensys)
         if self._num_chan == 0:
-            pub_notice("HWDriver:{}: no Teensy found".format(self.SFN), sender=sender,
-                       type=NOTICE_TYPE.ERROR)
+            msg = f"HWDriver:{self.SFN}: no Teensy found"
+            if ports_in_use:
+                msg += f", in use by another script or program: {', '.join(ports_in_use)}"
+            pub_notice(msg, sender=sender, type=NOTICE_TYPE.ERROR)
             return -1, DRIVER_TYPE, []
 
         # sort based on USB path, slot 0, 1, 2, etc

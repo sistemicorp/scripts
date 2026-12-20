@@ -111,8 +111,9 @@ class HWDriver(object):
     BONDs with another name are left alone, they can belong to another station or another
     kind of jig on the same computer.  A BOND that fails init() or unique_id() is skipped.
     The BOND name is set with bond_progfresh_0.scr or bond_config_0.scr, see
-    A4401_BOND.bond_config_set().  The name BOND_ALL (A4401_BOND.NAME_ALL) uses every BOND,
-    whatever its name, for example to self test all the attached BONDs.
+    A4401_BOND.bond_config_set().  A port in use by another script or program is skipped.
+    The name BOND_ALL (A4401_BOND.NAME_ALL) uses every BOND, whatever its name, for example to
+    self test all the attached BONDs.
     """
     SFN = os.path.basename(__file__)
     VERSION = "0.0.1"
@@ -174,6 +175,7 @@ class HWDriver(object):
         hdr_def, name = scriptArgs["hdr_def"], scriptArgs["name"]
 
         other_names = []  # BONDs found with another name, for the notice when none match
+        ports_in_use = []  # ports open in another script or program, for the notice
         port_candidates = teensy_ports()
         self.logger.info("Serial Ports to look for Teensy {}".format(port_candidates))
         for port, usb_path in port_candidates:
@@ -185,6 +187,10 @@ class HWDriver(object):
                                name=name)
             if not hwdrv.init():
                 hwdrv.close()
+                if getattr(hwdrv, "port_in_use", False):
+                    self.logger.info(f"skipped {port}, it is in use")
+                    ports_in_use.append(port)
+                    continue
                 if getattr(hwdrv, "name_mismatch", None):
                     self.logger.info(f"skipped BOND {port}, looking for {name}, "
                                      f"{hwdrv.config_summary()}")
@@ -228,6 +234,8 @@ class HWDriver(object):
             msg = f"HWDriver:{self.SFN}: no BOND named {name} found"
             if other_names:
                 msg += f", found BONDs named {', '.join(sorted(set(other_names)))}"
+            if ports_in_use:
+                msg += f", in use by another script or program: {', '.join(ports_in_use)}"
             pub_notice(msg, sender=sender, type=NOTICE_TYPE.ERROR)
             return -1, DRIVER_TYPE, []
 

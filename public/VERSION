@@ -1,4 +1,4 @@
-prev_commit=3bf60e9dd90487e4822204d3c0e0117be6a75fdf
-date=2026-12-20 11:44:57 -0500
-branch=master
-version=0.9-181
+prev_commit=443877afeab4114f428e43cb76b564b87635c8e8
+date=2026-12-20 15:23:16 -0500
+branch=exclusive-serial-ports
+version=0.9-182

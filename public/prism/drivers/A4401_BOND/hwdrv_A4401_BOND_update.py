@@ -57,6 +57,7 @@ class HWDriver(object):
     firmware version.  The firmware version is NOT checked, so a BOND running an older
     (or newer) firmware is found and can be updated.  No header definition file is
     used, the jig does not need to be closed, and the BOND self test is not run.
+    A port in use by another script or program is skipped.
     UPD020_verify checks the new firmware with the full driver init.
     """
     SFN = os.path.basename(__file__)
@@ -111,6 +112,7 @@ class HWDriver(object):
         name = scriptArgs.get("name")
         target = scriptArgs.get("target")
         other_names = []  # BONDs found with another name than target
+        ports_in_use = []  # ports open in another script or program, for the notice
 
         port_candidates = teensy_ports()
         self.logger.info("Serial Ports to look for Teensy {}".format(port_candidates))
@@ -118,8 +120,12 @@ class HWDriver(object):
             self.logger.info(f"Trying teensy at {port}")
             hwdrv = A4401_BOND(port, loggerIn=logging.getLogger("teensy.try"))
             if not hwdrv.connect():
-                self.logger.error("failed on {}...".format(port))
                 hwdrv.close()
+                if getattr(hwdrv, "port_in_use", False):
+                    self.logger.info(f"skipped {port}, it is in use")
+                    ports_in_use.append(port)
+                    continue
+                self.logger.error("failed on {}...".format(port))
                 continue
 
             version = hwdrv.version()
@@ -161,6 +167,8 @@ class HWDriver(object):
                 msg = f"HWDriver:{self.SFN}: no BOND named {target} found"
                 if other_names:
                     msg += f", found BONDs named {', '.join(sorted(set(other_names)))}"
+            if ports_in_use:
+                msg += f", in use by another script or program: {', '.join(ports_in_use)}"
             pub_notice(msg, sender=sender, type=NOTICE_TYPE.ERROR)
             return -1, DRIVER_TYPE, []
 

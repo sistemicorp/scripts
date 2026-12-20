@@ -17,7 +17,8 @@ def serial_ports():
             :raises EnvironmentError:
                 On unsupported or unknown platforms
             :returns:
-                A list of the serial ports available on the system
+                A list of the serial ports available on the system, without the ports
+                that a Prism driver has open
         """
     if sys.platform.startswith('win'):
         ports = ['COM%s' % (i + 1) for i in range(256)]
@@ -32,7 +33,8 @@ def serial_ports():
     result = []
     for port in ports:
         try:
-            s = serial.Serial(port)
+            # exclusive, so a port a driver has open is not disturbed
+            s = serial.Serial(port, exclusive=True)
             s.close()
             result.append(port)
         except (OSError, serial.SerialException):

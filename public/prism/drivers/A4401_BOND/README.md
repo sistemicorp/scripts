@@ -24,6 +24,9 @@ and faster.  The downside is that for each API you add, you need to add it to th
       fails and closes the port, so a late answer is not read as the answer to the next call.
       Later calls fail with `not connected, <port> closed after <call> timed out`, there is no
       reconnect: check BOND, then open the driver again (in Prism, load the script again).
+    - The driver locks the serial port while it is open. The CLI fails with `<port> is in use by
+      another script or program` while Prism has a script loaded on that BOND, and Prism skips
+      a BOND that the CLI is using.
     - BOND calibrates the battery emulator at power up. `bond_batt_emu_cal` repeats it.
     - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set`,
       `bond_config_jig_set` and `reboot`

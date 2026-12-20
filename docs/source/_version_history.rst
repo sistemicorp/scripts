@@ -94,6 +94,10 @@ screenshots.
   see :ref:`Timeouts and Aborts <prism_programs:Timeouts and Aborts>`
 * A test item still running after its timeout is forced to stop, and Prism shows a notice
   if it does not respond.  Prism no longer hangs on restart or exit while an item is stuck.
+* Headless mode, `prism_run.pyc` in the Prism Docker image runs a script, or uploads the stored
+  results, with no web page or login, for CI or when other software starts the tests, see
+  :doc:`Headless Mode <prism_headless>`.  The Prism Assistant suggests it when a GUI is not needed
+  (Prism Assistant 0.6.0)
 * Barcode scanner counting example, see :doc:`Barcode Count Example <prism_barcode_count>`
 * A HW driver can set `play_poll_sec` to call its `play` function more often than once a second,
   see :doc:`Drivers <prism_drivers>`
@@ -208,6 +212,17 @@ screenshots.
   closed jig to open before its self test connects VDUT and VBAT, off by default.  Built with
   Teensy core 1.62.0.  The Prism Assistant knows the VDUT limit and the latched fault (Prism
   Assistant 0.5.8).  Update each BOND with `bond_update_0.scr`, see Migration Guide
+* BOND name (BOND firmware 0.4.0): each BOND stores a name (1 to 15 characters,
+  `A-Z a-z 0-9 _ - .`, default `EXAMPLE`) with its board config, and shows it on the bottom
+  display line at boot.  `hwdrv_A4401_BOND` takes `{"hdr_def": <file>, "name": <name>}` and only
+  uses the BONDs with that name, `BOND_ALL` uses every BOND.  `bond_progfresh_0.scr` and
+  `bond_config_0.scr` write the name in their driver arguments, `bond_update_0.scr` updates the
+  BONDs named in its `BondName` field (or `BOND_ALL`).  `bond_config_set` takes the name (CLI
+  `--name`).  See :ref:`prism_bond:BOND Name`.  The Prism Assistant asks for a BOND naming
+  scheme (Prism Assistant 0.5.9).  Update each BOND with `bond_update_0.scr`, see Migration Guide
+* `prism_dev.py --sub KEY=VALUE` gives a script sub its value, instead of its default
+* Script linter: warns about an ``items`` list with only one item, use a SETUP and a TEARDOWN
+  item, see :ref:`_development:Script Lint`
 * BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
   `public/prism/drivers/A4401_BOND`, so you can change it for your product, and a change to
   Sistemi's BOND driver can't break them.  Take Sistemi's BOND commits into your copy one at a
@@ -305,6 +320,8 @@ Bug fixes,
   out.  Prism now refuses a script sync while a user is logged in.
 * [BUGFIX] Logging out of Prism left the Script Runner loaded, which blocked syncs.  Logging out
   now exits the Script Runner, once any running tests finish.
+* [BUGFIX] Prism logged out an operator who was watching a long test.  The idle timeout now starts
+  when the test ends.
 * [BUGFIX] Prism allowed a second user to log in from another browser
 * [BUGFIX] A Prism browser closed without logging out blocked other browsers from logging in
   until the idle timeout.  Closing the browser now logs out, and a login can take over the
@@ -335,6 +352,11 @@ Bug fixes,
 * [BUGFIX] A BOND or Teensy4 running another firmware version than its driver was only reported
   as `no BOND found` (or one channel fewer).  An error notice now names the port, the firmware
   version and the version the driver needs
+* [BUGFIX] Loading a BOND or Teensy4 script opened the ports of BONDs and Teensy4s that another
+  program was testing with, and the two read each other's answers.  The `A4401_BOND` and `teensy4`
+  drivers now lock their port, and skip a port in use, see
+  :ref:`prism_drivers:Teensy Ports in Use`
+* [BUGFIX] `teensy4_Update_0.scr` left the Teensy4's port open after the update
 
 
 Migration Guide
@@ -354,6 +376,17 @@ Migration Guide
   running 0.3.0.  Take the BOND commit into your copy of the BOND driver, see
   :ref:`prism_bond:Your Copy of the BOND Driver`.  A DUT that draws more than ~1.5 A from VDUT,
   or more than the limit for 50 ms, now has VDUT disconnected.
+* BOND firmware 0.4.0 (BOND name): update each BOND with `bond_update_0.scr`, type `EXAMPLE`
+  (or `BOND_ALL`) in `BondName`, a BOND before 0.4.0 has no name and counts as `EXAMPLE`.  It
+  keeps its board config and is named `EXAMPLE`.  Pick a BOND naming scheme, one name per kind of
+  jig, name each BOND with `bond_config_0.scr` (set the name in its driver arguments).  Change the
+  `hwdrv_A4401_BOND` driver argument in your scripts from the header definition file path to
+  `{"hdr_def": <path>, "name": <BOND name>}`, the path alone fails to load.  Take the BOND
+  commit into your copy of the BOND driver.
+* Take the serial port lock commit into your copies of the BOND and Teensy4 drivers, a copy
+  without it can still disturb a running test.  In a copy of `teensy4_P00xx.py`, also take the
+  `UPD020_verify` and `PROG030_verify` changes, otherwise the Teensy4 can be reported as in use
+  after an update.
 * A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
   twice now fails the script `Validate`, remove the extra entry.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise

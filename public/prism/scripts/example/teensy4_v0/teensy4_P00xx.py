@@ -12,7 +12,6 @@ import subprocess
 import os
 import pyudev
 
-from public.prism.drivers.common.list_serial import serial_ports
 from public.prism.drivers.teensy4.Teensy4 import Teensy4
 from public.prism.drivers.teensy4.hwdrv_teensy4 import teensy_ports
 
@@ -165,23 +164,20 @@ class teensy4_P00xx(TestItem):
         self.sleep(ctx.item.delay)
         self.log_bullet("done wait")
 
-        port_candidates = serial_ports()
+        port_candidates = teensy_ports()
         self.logger.info("Serial Ports to look for Teensy {}".format(port_candidates))
 
         found_teensy = False
-        for port in port_candidates:
-            if "ttyACM" not in port:  # this does not work on Windows as only see "COM#"
-                self.logger.info("skipping port {}...".format(port))
-                continue
-
+        for port, _usb_path in port_candidates:
             self.logger.info("Trying teensy at {}...".format(port))
 
-            # create an instance of Teensy()
-            _teensy = Teensy4(port, loggerIn=logging.getLogger("teensy.try"))
-            success = _teensy.init()
+            # create an instance of Teensy(), PROG990_TEARDOWN closes it
+            self.teensy = Teensy4(port, loggerIn=logging.getLogger("teensy.try"))
+            success = self.teensy.init()
             if not success:
                 self.log_bullet("Failed init")
                 self.logger.error("failed on {}...".format(port))
+                self.teensy.close()
 
             else:
                 self.log_bullet("Found teensy")
@@ -193,19 +189,19 @@ class teensy4_P00xx(TestItem):
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
 
-        result = self.expect(_teensy.unique_id())
+        result = self.expect(self.teensy.unique_id())
 
         unique_id = result['result']['unique_id']
         _, _, _bullet = ctx.record.measurement("teensy4_id", unique_id, ResultAPI.UNIT_STRING)
         self.log_bullet(_bullet)
 
-        result = self.expect(_teensy.version())
+        result = self.expect(self.teensy.version())
 
         version = result['result']['version']
         _, _, _bullet = ctx.record.measurement("teensy4_version", version, ResultAPI.UNIT_STRING)
         self.log_bullet(_bullet)
 
-        _teensy.close()
+        self.teensy.close()
         self.item_end()  # always last line of test
 
     def UPD000_SETUP(self):
@@ -360,8 +356,8 @@ class teensy4_P00xx(TestItem):
 
         self.logger.info("Trying teensy at {}...".format(port))
 
-        # (re)create an instance of Teensy()
-        self.teensy = Teensy4(port, loggerIn=logging.getLogger("teensy.try"))
+        # the same instance, so Prism closes the port when it closes the driver
+        self.teensy.set_port(port)
         success = self.teensy.init()
         if not success:
             self.log_bullet("Failed init")
@@ -384,6 +380,18 @@ class teensy4_P00xx(TestItem):
         self.log_bullet(_bullet)
 
         self.log_bullet("! ONLY RUN ONCE !")
+        self.item_end()  # always last line of test
+
+    def PROG990_TEARDOWN(self):
+        """ teardown for programming Teensy
+
+        {"id": "PROG990_TEARDOWN",      "enable": true },
+
+        """
+        ctx = self.item_start()  # always first line of test
+        if self.teensy is not None:
+            self.teensy.close()  # a second close does nothing
+
         self.item_end()  # always last line of test
 
     def PROG800_usb_tree(self):
