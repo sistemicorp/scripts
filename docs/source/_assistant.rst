@@ -10,6 +10,8 @@ It can help you,
 
 * migrate to a new Prism/Lente version, for example `0.8` to `0.9`
 * write test scripts and Python test code, and lint them
+* run scripts without the GUI, in CI or from other software, see
+  :doc:`Headless Mode <prism_headless>`
 * use :doc:`BOND <prism_bond>`
 * add test equipment to a jig, one per jig or shared by the jigs, see :doc:`Drivers <prism_drivers>`
 * lay out your test plan and test stages
@@ -83,6 +85,8 @@ example `/mcp__prism-assistant__migrate_version`,
   responses and to `fail=` for measurement fail messages, see
   :ref:`prism_programs:Test Equipment Errors`, :ref:`prism_programs:DUT Command Errors` and
   :ref:`prism_programs:Binning Failures`
+* `run_headless` - run a script without the GUI, in CI or from other software, see
+  :doc:`Headless Mode <prism_headless>`
 * `use_bond` - check the BOND is programmed with its board config (the parts fitted), design
   the Pogo board from the template, set up BOND and its Pogo board header definition
 * `analyze_coverage` - analyse which faults the test detects on each part of a PCBA, see
@@ -118,6 +122,8 @@ assistant,
 * lints any script or test code it writes or changes
 * writes scripts as a list of tests with their limits, that a technician can change without a
   programmer, and keeps the test code simple, see :ref:`prism_scripts:Script Design`
+* suggests :doc:`Headless Mode <prism_headless>` when a GUI is not needed or wanted, and the Prism
+  GUI when an operator runs the tests
 * analyses test coverage per part (Short, Open, Value) and per IC pin (Short, Open), and only
   counts a fault as covered when it moves a measurement outside the limits
 * records the serial number of each piece of test equipment in the results, see

@@ -18,7 +18,7 @@ import prism_assistant  # noqa: E402
 TOOLS = {"list_docs", "read_doc", "search_docs", "read_file", "list_scripts", "lint_script",
          "check_settings", "list_drivers", "python_api", "repo_status"}
 PROMPTS = {"migrate_version", "write_test_script", "review_test_script", "migrate_test_code",
-           "use_bond",
+           "use_bond", "run_headless",
            "add_equipment", "plan_test_stages", "analyze_coverage",
            "plan_traceability", "plan_deployment", "setup_prism_computer"}
 
@@ -107,6 +107,16 @@ def test_adc_source_impedance_in_instructions_and_prompts():
         async def go(c, name=name):
             return await c.get_prompt(name, {})
         assert "voltage buffer" in run(go).messages[0].content.text
+
+
+def test_headless_in_instructions_and_prompts():
+    assert "prism_headless.rst" in prism_assistant.INSTRUCTIONS
+    # [Edge] the GUI stays the choice when there is an operator
+    assert "Don't suggest it when an operator" in prism_assistant.INSTRUCTIONS
+    for name in ("run_headless", "write_test_script", "plan_deployment"):
+        async def go(c, name=name):
+            return await c.get_prompt(name, {})
+        assert "prism_headless.rst" in run(go).messages[0].content.text
 
 
 def test_script_prompts_read_script_design():

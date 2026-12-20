@@ -11,6 +11,12 @@
 * These examples use the "fake" HWDRV, which sets the number of channels
   * As an experiment, edit the driver (./public/prism/drivers/fake/fake.py) and change NUM_CHANNELS up to 4
 
+## headless_v0
+* Runs an external command, reads its output and records measurements
+* No operator prompts, so it can run without the GUI, see Headless Mode in the documentation
+  * `python prism_run.pyc --script public/prism/scripts/example/headless_v0/headless_0.scr --sub Serial=SN0001`
+* Uses the "fake" HWDRV, no hardware is needed
+
 ## dso_v0
 * example connecting to an Agilent DSO7104B using the VISA modules, on USB or Ethernet
   * one scope shared by all channels (`{"shared": true}`), or one scope per channel
