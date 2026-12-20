@@ -217,6 +217,9 @@ Notes about the command line development environment,
 * parallel, multi-threaded, multiple test jigs are not supported
 
   * script is run as a single thread - cannot test parallelism
+  * only channel 0 runs, the first device by USB path.  The drivers find every attached device,
+    the others are not tested, and a warning is logged.  For example, to update several BONDs
+    with `bond_update_0.scr`, run it once per BOND name
   * however your code will run multiple jigs in parallel within the Prism GUI
 
 * Results are NOT sent to the Lente Server, however a local Result file with the results

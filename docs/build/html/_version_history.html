@@ -252,6 +252,8 @@ scheme (Prism Assistant 0.5.9).  Update each BOND with <cite>bond_update_0.scr</
 <li><p>BOND firmware 0.4.1: the first call from Prism after a good setup shows the BOND name on the
 top display line, in place of <cite>SETUP:COMPLETE</cite>.  Update each BOND with <cite>bond_update_0.scr</cite></p></li>
 <li><p><cite>prism_dev.py –sub KEY=VALUE</cite> gives a script sub its value, instead of its default</p></li>
+<li><p><cite>prism_dev.py</cite> logs a warning when the drivers find more than one channel, it only runs
+channel 0 (the first device by USB path)</p></li>
 <li><p>Script linter: warns about an <code class="docutils literal notranslate"><span class="pre">items</span></code> list with only one item, use a SETUP and a TEARDOWN
 item, see <a class="reference internal" href="_development.html#script-lint"><span class="std std-ref">Script Lint</span></a></p></li>
 <li><p>BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside

@@ -118,8 +118,9 @@ and test code, see the example’s <cite>README.md</cite>.  The <cite>BOND</cite
 firmware version, to the firmware in the example’s <cite>assets</cite> folder.  The operator types the name of
 the BONDs to update in the <cite>BondName</cite> field (a script substitution), only those BONDs are
 updated, <cite>BOND_ALL</cite> updates every BOND.  A BOND with firmware before 0.4.0 has no name, it
-counts as <cite>EXAMPLE</cite>.  With <cite>prism_dev.py</cite>, give the name with <cite>–sub BondName=&lt;name&gt;</cite>.  A BOND running another
-version than the BOND driver is refused by the other scripts, with an error notice such as
+counts as <cite>EXAMPLE</cite>.  With <cite>prism_dev.py</cite>, give the name with <cite>–sub BondName=&lt;name&gt;</cite>.
+<cite>prism_dev.py</cite> only runs channel 0 (the first BOND by USB path), so with more than one BOND
+attached run it once per BOND name.  A BOND running another version than the BOND driver is refused by the other scripts, with an error notice such as
 <cite>BOND /dev/ttyACM2 runs firmware 0.2.0, the driver needs 0.3.0</cite>, so update it first.  No Pogo board
 is needed and the jig does not need to be closed.  The item <cite>UPD020_verify</cite> passes only when the
 BOND runs the new firmware.  Run it only once per Prism start, as the BOND’s USB port can change

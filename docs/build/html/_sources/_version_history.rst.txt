@@ -223,6 +223,8 @@ screenshots.
 * BOND firmware 0.4.1: the first call from Prism after a good setup shows the BOND name on the
   top display line, in place of `SETUP:COMPLETE`.  Update each BOND with `bond_update_0.scr`
 * `prism_dev.py --sub KEY=VALUE` gives a script sub its value, instead of its default
+* `prism_dev.py` logs a warning when the drivers find more than one channel, it only runs
+  channel 0 (the first device by USB path)
 * Script linter: warns about an ``items`` list with only one item, use a SETUP and a TEARDOWN
   item, see :ref:`_development:Script Lint`
 * BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside

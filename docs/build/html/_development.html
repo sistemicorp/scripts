@@ -246,6 +246,9 @@ Sistemi Corporation, copyright, all rights reserved, 2019-2025
 <li><p>parallel, multi-threaded, multiple test jigs are not supported</p>
 <ul>
 <li><p>script is run as a single thread - cannot test parallelism</p></li>
+<li><p>only channel 0 runs, the first device by USB path.  The drivers find every attached device,
+the others are not tested, and a warning is logged.  For example, to update several BONDs
+with <cite>bond_update_0.scr</cite>, run it once per BOND name</p></li>
 <li><p>however your code will run multiple jigs in parallel within the Prism GUI</p></li>
 </ul>
 </li>
