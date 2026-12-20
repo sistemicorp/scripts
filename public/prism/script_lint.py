@@ -39,6 +39,10 @@ INNER_SUB_KEYS = ("val", "type")
 INFO_FIELDS = {"product": 32, "bom": 32, "lot": 16, "location": 128}
 INFO_OPTIONAL_FIELDS = {"config": 16}
 
+# config may carry other fields for the test code, ctx.config.<field>
+CONFIG_KEYS = ("fail_fast", "exclusive", "drivers")
+CONFIG_BOOL_KEYS = ("fail_fast", "exclusive")
+
 # items may carry other fields for the test code, ctx.item.<field>
 ITEM_KEYS = ("id", "enable", "timeout", "args", "fail")
 TYPO_CUTOFF = 0.8  # difflib ratio of an item field to a Prism item key
@@ -136,8 +140,14 @@ def _lint_config(script, out):
     if not isinstance(config, dict):
         out.append(Finding(LEVEL_ERROR, "config", "section missing or not an object"))
         return
-    if not isinstance(config.get("fail_fast", True), bool):
-        out.append(Finding(LEVEL_ERROR, "config.fail_fast", "must be true or false"))
+    for k in CONFIG_BOOL_KEYS:
+        if not isinstance(config.get(k, False), bool):
+            out.append(Finding(LEVEL_ERROR, "config." + k, "must be true or false"))
+    for k in config:
+        close = difflib.get_close_matches(k, CONFIG_KEYS, 1, TYPO_CUTOFF)
+        if k not in CONFIG_KEYS and close:
+            out.append(Finding(LEVEL_WARN, "config",
+                               "field {} looks like a typo of {}".format(k, close[0])))
     drivers = config.get("drivers")
     if not isinstance(drivers, list) or not drivers:
         out.append(Finding(LEVEL_ERROR, "config.drivers", "must be a non-empty list"))

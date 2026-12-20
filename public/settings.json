@@ -6,6 +6,10 @@
   // remove line, or set to false to disable demo mode
   "demo": true,
 
+  // Number of test scripts that can be loaded at the same time, default 1
+  // - each script needs its own hardware, see the Drivers page, Hardware in Use
+  "max_runners": 1,
+
   // On startup optionally specify to load a traveller
   //"load_traveller": "public/traveller/traveller_TZ6T.pdf",
   //"load_user": "operator@here.com",

@@ -332,6 +332,24 @@ def test_drivers(lint, drivers, expect):
     assert expect in _msgs(errors(lint(script=script)))
 
 
+@pytest.mark.parametrize("config, expect, level", [
+    ({"exclusive": "yes"}, "must be true or false", "ERROR"),  # [Unhappy] string exclusive
+    ({"fail_fast": 1}, "must be true or false", "ERROR"),  # [Unhappy]
+    ({"exclusve": True}, "field exclusve looks like a typo of exclusive", "WARN"),  # [Unhappy]
+])
+def test_config_fields(lint, config, expect, level):
+    script = copy.deepcopy(SCRIPT)
+    script["config"].update(config)
+    assert [f.level for f in lint(script=script) if f.msg == expect] == [level]
+
+
+def test_config_exclusive_and_custom_fields_are_accepted(lint):
+    # [Edge] exclusive set, and a field for the code, read as ctx.config.<field>
+    script = copy.deepcopy(SCRIPT)
+    script["config"].update({"exclusive": True, "fw_file": "fw.hex"})
+    assert lint(script=script) == []
+
+
 # === subs ===================================================================
 
 SUBS = {

@@ -21,6 +21,8 @@
   },
   "config": {
     "fail_fast": true,
+    // reprograms or reboots the Teensy, no other script may be loaded
+    "exclusive": true,
     "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update", {"name": "EXAMPLE"}]]
   },
   "tests": [

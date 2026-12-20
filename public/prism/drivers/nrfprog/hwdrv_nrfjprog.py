@@ -14,6 +14,8 @@ from core.sys_log import pub_notice
 
 from public.prism.drivers.nrfprog.NRFProg import NRFProg, DRIVER_TYPE, cli_version
 
+# Prism refuses a claim held by another loaded script, the probe is not held open between calls
+CLAIM_PREFIX = "jlink:"
 
 # Channel order by USB path, kept in this driver so the driver folder stands alone.
 # A plain string sort puts port 10 before port 2 ('1-10' < '1-2', '1-3.10' < '1-3.2').  The text
@@ -150,6 +152,7 @@ class HWDriver(object):
                         _segger['show_pass_fail'] = None
                         _segger['show_msg'] = None
                         _segger['unique_id'] = sn
+                        _segger['claim'] = CLAIM_PREFIX + sn
                         _segger['usb_path'] = device.device_path
                         _segger['version'] = self.VERSION
                         self.seggers.append(_segger)

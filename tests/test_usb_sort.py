@@ -1,5 +1,5 @@
 """Tests for usb_path_sort_key(), a copy in each driver that numbers its channels by USB
-path, and the channel order of those drivers.
+path, the channel order of those drivers, and the claims of the probe drivers.
 
 Run from the scripts repo root: python -m pytest tests
 No hardware is used, the pyudev scan is replaced with a fake list.
@@ -234,3 +234,45 @@ def test_scanners_order(udev):
     udev += [FakeDevice(PORT_10, attributes={"manufacturer": b"Datalogic"}),
              FakeDevice(PORT_2, attributes={"manufacturer": b"Datalogic"})]
     assert scanners_hwdrv.HWDriver().find_scanners() == [PORT_2, PORT_10]
+
+
+# ---- probe claims -----------------------------------------------------------------------------
+# Prism refuses a claim held by another loaded script, see a08-prismNG
+# tests/core/functional/test_runners_share_station.py.  These check the claims it gets.
+
+def discover_stlinks(udev, monkeypatch, serials):
+    monkeypatch.setattr(stlink_hwdrv, "cli_version", lambda: (True, "2.22.0"))
+    monkeypatch.setattr(STLINKprog, "version",
+                        lambda self: subprocess.CompletedProcess([], 0, "", ""))
+    udev[:] = [FakeDevice(p, attributes=stlink_attributes(sn)) for p, sn in serials]
+    return stlink_hwdrv.HWDriver().discover_channels()[2]
+
+
+def discover_jlinks(udev, monkeypatch, serials):
+    monkeypatch.setattr(nrfjprog_hwdrv, "cli_version", lambda: (True, "nrfjprog 10"))
+    udev[:] = [FakeDevice(p, attributes={"manufacturer": b"SEGGER", "serial": sn})
+               for p, sn in serials]
+    return nrfjprog_hwdrv.HWDriver().discover_channels()[2]
+
+
+PROBE_SERIALS = [(PORT_2, b"000683000002"), (PORT_10, b"000683000010")]
+
+
+@pytest.mark.parametrize("discover, claims", [
+    (discover_stlinks, ["stlink:000683000002", "stlink:000683000010"]),
+    (discover_jlinks, ["jlink:683000002", "jlink:683000010"]),
+], ids=["stlinkv3mods", "nrfjprog"])
+def test_probe_claims(udev, monkeypatch, discover, claims):
+    """ each probe is claimed by its serial number, as the CLI tool selects it """
+    drivers = discover(udev, monkeypatch, PROBE_SERIALS)
+    assert [d["claim"] for d in drivers] == claims
+
+
+@pytest.mark.parametrize("discover", [discover_stlinks, discover_jlinks],
+                         ids=["stlinkv3mods", "nrfjprog"])
+def test_second_script_gets_the_same_claim(udev, monkeypatch, discover):
+    """ [Unhappy] a second script finds the probe a running script uses: the claim is the same,
+    so Prism refuses it, where a USB path could change when the probe is plugged in again """
+    first = discover(udev, monkeypatch, [(PORT_2, b"000683000002")])
+    second = discover(udev, monkeypatch, [(PORT_10, b"000683000002")])
+    assert first[0]["claim"] == second[0]["claim"]
