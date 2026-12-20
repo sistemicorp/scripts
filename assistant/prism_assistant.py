@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.5.9"
+SERVER_VERSION = "0.6.0"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -216,6 +216,15 @@ Rules to follow when helping:
   And for a DUT protocol library with its own reply format and an `if not r[...]:` block after
   each DUT command that ends the item FAIL: the library moves to the driver dict and the
   blocks to self.expect(), except for the commands a fault on the board can stop.
+- Headless mode: prism_run.pyc in the Prism Docker image runs a finished script from the command
+  line, with no web page or login.  Offer it as an option when a GUI is not needed or wanted:
+  CI, tests started by other software (a line controller, an MES), or a long unattended test.
+  Don't suggest it when an operator runs the tests, answers prompts or starts them by closing
+  the jig: that is the Prism GUI.  prism_dev.py is for developing a script, not for production or
+  CI results.  A headless script has no input_button/input_textbox (the item ends
+  INTERNAL_ERROR): values such as the serial number are subs, given with --sub Key=Value.  Set
+  "timeout" on items longer than 10 seconds.  Results are only stored, a separate --upload run
+  sends them to Lente.  See docs/source/prism_headless.rst.
 - Prefer small, reviewable changes to the customer's files, and explain what each change does.
 - Number your questions so the customer can answer them easily.
 """
@@ -244,7 +253,9 @@ Help me write a Prism test script and its Python test code for {product}, test s
    at public/prism/scripts/example/prod_v0 (prod_0.scr, tst00xx.py) for the test item APIs.
 2. Use python_api for test_item and record to check each API you use.
 3. Ask me (numbered) what the stage tests, which instruments and drivers it uses
-   (list_drivers), the limits, and how the unit serial number is found.  Ask for my key slot
+   (list_drivers), the limits, and how the unit serial number is found.  Ask if an operator
+   runs it in the Prism GUI, or if it runs without one (CI, other software); without one, write
+   it for headless mode, see docs/source/prism_headless.rst.  Ask for my key slot
    table, and look at my other scripts for the slots and key names they use.
 4. Propose the file names and folder (see docs/source/_prodplan.rst Naming Proposal), then
    write the .scr and .py with a setup item first and a teardown item last.  The setup item
@@ -271,7 +282,25 @@ Help me write a Prism test script and its Python test code for {product}, test s
    self.log_bullet()?  Are there placeholder measurements, or docstrings and comments that
    don't match the code?  Fix it if not.
 7. Run lint_script on the new script and fix every ERROR.  Tell me how to run it with
-   `python prism_dev.py --script <path>`.
+   `python prism_dev.py --script <path>`, and for headless mode the prism_run.pyc command.
+"""
+
+PROMPT_HEADLESS = """\
+Help me run {script} in headless mode, without the Prism GUI.
+
+1. Read docs/source/prism_headless.rst, and look at
+   public/prism/scripts/example/headless_v0 (headless_0.scr, tst_cmd.py).
+2. Ask me (numbered) what starts the test (CI, other software, a person), if an operator is at
+   the jig, which computer has the hardware, and if the results go to a Lente.  If an operator
+   has to answer prompts or close the jig to start each test, tell me the Prism GUI fits better.
+3. Read the script and each test module it runs, and run lint_script on it.  List what must
+   change: each input_button/input_textbox (make it a sub), each item that can run longer than
+   its timeout, and each external command without its own timeout shorter than the item's.
+4. List the script's subs, and which ones I must give with --sub.
+5. Give me the docker run command, with only the devices its drivers need (list_drivers), and
+   a Dockerfile on top of the Prism image if the test runs tools that are not in it.
+6. Give me the --upload command if I have a Lente, and the steps for my CI: keep the test's exit
+   code, and upload after a failed test too.  Explain the exit codes.
 """
 
 PROMPT_REVIEW_SCRIPT = """\
@@ -452,6 +481,8 @@ Help me plan and install my Prism/Lente deployment.
    _security.rst and the IP Addressing section of _prodplan.rst.
 2. Ask me (numbered) how many production lines, test stations and factories I have, whether
    results must reach a cloud or head office Lente, and whether the LAN has internet access.
+   Ask if any tests run without an operator, they can use headless mode instead of the Prism
+   GUI, see docs/source/prism_headless.rst.
 3. Propose the computers, the Lente hierarchy, IP addresses, image tags, and which settings
    are the same on every computer (site_key, prism_lente_pw).
 4. Give me the install steps for Lente, then for each Prism, and use check_settings on my
@@ -598,6 +629,11 @@ def create_server():
     def review_test_script(script: str = "my script") -> str:
         """Review a script and its test code: readable list of tests, simple code, traceability."""
         return PROMPT_REVIEW_SCRIPT.format(script=script)
+
+    @mcp.prompt(title="Run a script without the GUI")
+    def run_headless(script: str = "my script") -> str:
+        """Run a script in headless mode: in CI, or started by other software."""
+        return PROMPT_HEADLESS.format(script=script)
 
     @mcp.prompt(title="Move test code to self.expect() and fail=")
     def migrate_test_code(path: str = "public/prism/scripts") -> str:
