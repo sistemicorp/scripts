@@ -249,6 +249,8 @@ uses the BONDs with that name, <cite>BOND_ALL</cite> uses every BOND.  <cite>bon
 BONDs named in its <cite>BondName</cite> field (or <cite>BOND_ALL</cite>).  <cite>bond_config_set</cite> takes the name (CLI
 <cite>–name</cite>).  See <a class="reference internal" href="prism_bond.html#bond-name"><span class="std std-ref">BOND Name</span></a>.  The Prism Assistant asks for a BOND naming
 scheme (Prism Assistant 0.5.9).  Update each BOND with <cite>bond_update_0.scr</cite>, see Migration Guide</p></li>
+<li><p>BOND firmware 0.4.1: the first call from Prism after a good setup shows the BOND name on the
+top display line, in place of <cite>SETUP:COMPLETE</cite>.  Update each BOND with <cite>bond_update_0.scr</cite></p></li>
 <li><p><cite>prism_dev.py –sub KEY=VALUE</cite> gives a script sub its value, instead of its default</p></li>
 <li><p>Script linter: warns about an <code class="docutils literal notranslate"><span class="pre">items</span></code> list with only one item, use a SETUP and a TEARDOWN
 item, see <a class="reference internal" href="_development.html#script-lint"><span class="std std-ref">Script Lint</span></a></p></li>
@@ -381,6 +383,11 @@ dropped the earlier entry, it is now an error</p></li>
 <li><p>[BUGFIX] A BOND or Teensy4 running another firmware version than its driver was only reported
 as <cite>no BOND found</cite> (or one channel fewer).  An error notice now names the port, the firmware
 version and the version the driver needs</p></li>
+<li><p>[BUGFIX] Loading a BOND or Teensy4 script opened the ports of BONDs and Teensy4s that another
+program was testing with, and the two read each other’s answers.  The <cite>A4401_BOND</cite> and <cite>teensy4</cite>
+drivers now lock their port, and skip a port in use, see
+<a class="reference internal" href="prism_drivers.html#teensy-ports-in-use"><span class="std std-ref">Teensy Ports in Use</span></a></p></li>
+<li><p>[BUGFIX] <cite>teensy4_Update_0.scr</cite> left the Teensy4’s port open after the update</p></li>
 </ul>
 <section id="migration-guide">
 <h3>Migration Guide<a class="headerlink" href="#migration-guide" title="Link to this heading">¶</a></h3>
@@ -406,6 +413,12 @@ jig, name each BOND with <cite>bond_config_0.scr</cite> (set the name in its dri
 <cite>hwdrv_A4401_BOND</cite> driver argument in your scripts from the header definition file path to
 <cite>{“hdr_def”: &lt;path&gt;, “name”: &lt;BOND name&gt;}</cite>, the path alone fails to load.  Take the BOND
 commit into your copy of the BOND driver.</p></li>
+<li><p>BOND firmware 0.4.1: update each BOND with <cite>bond_update_0.scr</cite>, the driver refuses a BOND
+running 0.4.0.</p></li>
+<li><p>Take the serial port lock commit into your copies of the BOND and Teensy4 drivers, a copy
+without it can still disturb a running test.  In a copy of <cite>teensy4_P00xx.py</cite>, also take the
+<cite>UPD020_verify</cite> and <cite>PROG030_verify</cite> changes, otherwise the Teensy4 can be reported as in use
+after an update.</p></li>
 <li><p>A BOND header definition file (<cite>pogo_hdr_definition._json</cite>) with a header or pin number listed
 twice now fails the script <cite>Validate</cite>, remove the extra entry.</p></li>
 <li><p><cite>prism_lente_pw</cite> (and <cite>lente_lente_pw</cite>) must now be set in <cite>settings.json</cite>, otherwise

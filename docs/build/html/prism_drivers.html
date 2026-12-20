@@ -433,6 +433,7 @@ notice names its port, its firmware version and the version the driver needs.</p
 time) returns an error and closes the Teensy4’s port, so a late answer is not read as the answer
 to a later call.  Every later call returns <cite>not connected, &lt;port&gt; closed after &lt;call&gt; timed
 out</cite>: check the Teensy4, then load the script again.  Before, the call waited forever.</p></li>
+<li><p>The port is locked while the driver has it open, see <a class="reference internal" href="#teensy-ports-in-use">Teensy Ports in Use</a>.</p></li>
 <li><p>Building the firmware, see <cite>public/prism/drivers/teensy4/server/README.md</cite></p></li>
 </ul>
 </section>
@@ -459,7 +460,29 @@ every BOND), or
 sampling time) returns an error and closes the BOND’s port, as for <cite>teensy4</cite> above.  Every later
 call returns <cite>not connected, &lt;port&gt; closed after &lt;call&gt; timed out</cite>: check the BOND, then load
 the script again.</p></li>
+<li><p>The port is locked while the driver has it open, see <a class="reference internal" href="#teensy-ports-in-use">Teensy Ports in Use</a>.</p></li>
 <li><p>Setup and pin rules, see <cite>public/prism/drivers/A4401_BOND/README.md</cite></p></li>
+</ul>
+</section>
+<section id="teensy-ports-in-use">
+<h3>Teensy Ports in Use<a class="headerlink" href="#teensy-ports-in-use" title="Link to this heading">¶</a></h3>
+<p><cite>A4401_BOND</cite> and <cite>teensy4</cite> lock the serial port (pyserial <cite>exclusive</cite>) from when they open it until
+they close it.  This stops a second script or program, for example <cite>prism_run.py</cite> beside the Prism
+GUI, from reading the answers of a running test.</p>
+<ul class="simple">
+<li><p>Both drivers look for their hardware on every Teensy port.  A port in use is skipped, and
+the log names it.</p></li>
+<li><p>When no hardware is left, the error notice also lists the ports in use, for example <cite>no BOND
+named JIG2 found, in use by another script or program: /dev/ttyACM0</cite>.  The name of a BOND in use
+can’t be read, so it may be another BOND.</p></li>
+<li><p>A driver looking for its hardware holds each port for a few seconds.  Two programs that load a
+script at the same time can each find a port in use, load the script again.</p></li>
+<li><p>The lock only works when both sides ask for it.  Your own code that opens a Teensy port must
+use <cite>serial.Serial(port, exclusive=True)</cite>, and a copy of a driver made before this change must
+take the change.</p></li>
+<li><p>The lock belongs to the device file.  A container started with <cite>–device=/dev/ttyACM0</cite> has its
+own device file, so don’t count on the lock between it and other programs.  <cite>prism.sh</cite> uses
+the host’s <cite>/dev</cite>.</p></li>
 </ul>
 </section>
 <section id="nrfprog">
