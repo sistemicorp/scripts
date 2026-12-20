@@ -57,8 +57,9 @@ Getting Started
 firmware version, to the firmware in the example's `assets` folder.  The operator types the name of
 the BONDs to update in the `BondName` field (a script substitution), only those BONDs are
 updated, `BOND_ALL` updates every BOND.  A BOND with firmware before 0.4.0 has no name, it
-counts as `EXAMPLE`.  With `prism_dev.py`, give the name with `--sub BondName=<name>`.  A BOND running another
-version than the BOND driver is refused by the other scripts, with an error notice such as
+counts as `EXAMPLE`.  With `prism_dev.py`, give the name with `--sub BondName=<name>`.
+`prism_dev.py` only runs channel 0 (the first BOND by USB path), so with more than one BOND
+attached run it once per BOND name.  A BOND running another version than the BOND driver is refused by the other scripts, with an error notice such as
 `BOND /dev/ttyACM2 runs firmware 0.2.0, the driver needs 0.3.0`, so update it first.  No Pogo board
 is needed and the jig does not need to be closed.  The item `UPD020_verify` passes only when the
 BOND runs the new firmware.  Run it only once per Prism start, as the BOND's USB port can change
@@ -106,7 +107,8 @@ kinds of jig, can be on the same computer, and a script never takes over a BOND 
   name, for example to self test (`bond_selftest_0.scr`) or update (`bond_update_0.scr`) all
   BONDs at once.
 * BOND shows its name on the bottom line of its display at boot, until the first call from
-  Prism.
+  Prism.  After a good setup the top line shows `SETUP:COMPLETE`, the first call from Prism
+  replaces it with the name, which then stays on the top line (BOND firmware 0.4.1).
 * A BOND with no name set (new, or updated from a firmware before 0.4.0) is `EXAMPLE`.  The
   example scripts use `EXAMPLE`.
 * `bond_progfresh_0.scr` and `bond_config_0.scr` write the name in their driver arguments with
