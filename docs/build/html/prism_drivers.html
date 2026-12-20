@@ -93,6 +93,8 @@ path can be used to synchronize the two lists.  This is done in the examples pro
 <span class="sd">       &quot;show_pass_fail&quot;: jig_led   # function for indicating pass/fail (like LED)</span>
 <span class="sd">       &quot;show_msg&quot;: jig_display     # function for indicating test status (like display)</span>
 
+<span class="sd">       &quot;claim&quot;: &lt;str&gt;              # identifies the device, see Hardware in Use</span>
+
 <span class="sd">       # not part of the required block</span>
 <span class="sd">       &quot;unique_id&quot;: &lt;unique_id&gt;,   # unique id of the hardware (for tracking purposes)</span>
 <span class="sd">       ...</span>
@@ -163,6 +165,39 @@ released when the item fails, times out or is aborted:</p>
 </div>
 <p>Keep the time the lock is held short, the other channels wait for it.  A test that holds
 a shared instrument for a long time makes the jigs take turns.</p>
+<p><cite>shared_lock()</cite> is global to Prism.  When more than one script is loaded (see <a class="reference internal" href="#hardware-in-use">Hardware in
+Use</a>), the channels of every script wait on the same name.  Use the same name only for a
+resource that is really shared, Prism does not check the names.</p>
+<ul class="simple">
+<li><p><cite>input_textbox()</cite> uses the name <cite>__textbox_input__</cite>, so one text prompt is open at a time
+across all the scripts.  A barcode scanner types into the focused window.</p></li>
+<li><p>The time spent waiting for a lock counts against the item <cite>timeout</cite>.</p></li>
+<li><p>When a script exits, the locks its channels still hold are released, and a notice names
+them.  A lock held by a channel stuck in a blocked call stays held.</p></li>
+<li><p><cite>shared_lock()</cite> does not reach <cite>prism_run.py</cite>, which is a separate program.</p></li>
+</ul>
+</section>
+<section id="hardware-in-use">
+<h3>Hardware in Use<a class="headerlink" href="#hardware-in-use" title="Link to this heading">¶</a></h3>
+<p>Prism can run more than one script at the same time, up to <cite>max_runners</cite> in <cite>settings.json</cite>
+(see <a class="reference internal" href="_deployment.html#deploy-settings-file"><span class="std std-ref">settings.json</span></a>).  A script takes all the hardware its drivers
+find, so a second script must find other hardware, or it fails to load.</p>
+<ul class="simple">
+<li><p>A driver that holds its device open, like a serial port, opens it exclusively, see
+<a class="reference internal" href="#teensy-ports-in-use">Teensy Ports in Use</a>.</p></li>
+<li><p>A driver that does not hold its device open between calls, like a programmer run by a CLI
+tool, sets <cite>claim</cite> in each of its items.  <cite>claim</cite> is a string that identifies the device,
+such as its serial number.  Prism refuses to load a script whose driver claims a device
+another loaded script has claimed, the notice is <cite>hardware &lt;claim&gt; is in use by another
+script</cite>.  The claims are released when the script exits.</p></li>
+<li><p>A shared driver (0 channels) is not claimed, use <cite>shared_lock()</cite>, see <a class="reference internal" href="#locking-shared-equipment">Locking Shared
+Equipment</a>.</p></li>
+<li><p>A script that must be the only one loaded, for example one that reprograms the jig
+controller, sets <cite>“exclusive”: true</cite> in its <cite>config</cite>, see <a class="reference internal" href="prism_scripts.html#config"><span class="std std-ref">config</span></a>.</p></li>
+<li><p><cite>nrfprog</cite> and <cite>stlinkv3mods</cite> claim their probes.  <cite>segger</cite>, <cite>nrfprog</cite> and <cite>stlinkv3mods</cite>
+have no name to select a probe by, so the first script takes every probe.  Two scripts using
+the same kind of probe can’t be loaded together.</p></li>
+</ul>
 </section>
 </section>
 <section id="slot-number">
@@ -493,6 +528,7 @@ a Nordic nRF DK.</p>
 <li><p>Driver type: <cite>NRFJPROG</cite>, the probe serial number is the <cite>unique_id</cite></p></li>
 <li><p>One channel per probe, in USB path order.  The serial number selects the probe for
 <cite>nrfjprog</cite>.</p></li>
+<li><p>Each probe is claimed as <cite>jlink:&lt;serial&gt;</cite>, see <a class="reference internal" href="#hardware-in-use">Hardware in Use</a>.</p></li>
 <li><p>The nRF Command Line Tools are installed on each station, see the note above and
 <cite>public/prism/drivers/nrfprog/README.md</cite>.</p></li>
 <li><p><cite>nrfjprog</cite> is stopped after <cite>timeout_s</cite> (default 60 s, <cite>NRFProg(timeout_s=)</cite> or per call
@@ -507,6 +543,7 @@ STLINK-V3MODS.</p>
 <ul class="simple">
 <li><p>Driver type: <cite>STLINKV3MODS</cite>, the probe serial number is the <cite>unique_id</cite></p></li>
 <li><p>One channel per probe, in USB path order.  A probe that fails the version check is skipped.</p></li>
+<li><p>Each probe is claimed as <cite>stlink:&lt;serial&gt;</cite>, see <a class="reference internal" href="#hardware-in-use">Hardware in Use</a>.</p></li>
 <li><p>STM32CubeProgrammer is installed on each station, see the note above and
 <cite>public/prism/drivers/stlinkv3mods/README.md</cite>.</p></li>
 <li><p><cite>STM32_Programmer_CLI</cite> is stopped after <cite>timeout_s</cite> (default 60 s, <cite>STLINKprog(timeout_s=)</cite>

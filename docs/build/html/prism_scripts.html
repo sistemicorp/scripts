@@ -258,6 +258,14 @@ that particular function.  What happens then is a cascade of failed tests which 
 </ul>
 </li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">exclusive</span></code></p>
+<ul class="simple">
+<li><p>optional, default <cite>false</cite>.  When <cite>true</cite>, the script loads only when no other script is
+loaded, and no other script loads while it is loaded</p></li>
+<li><p>set it on a script that reprograms or reboots the jig controller, like the Teensy
+programming and update examples.  A reboot could restart a jig another script is testing</p></li>
+<li><p>See <a class="reference internal" href="prism_drivers.html#hardware-in-use"><span class="std std-ref">Hardware in Use</span></a></p></li>
+</ul>
 <p><code class="docutils literal notranslate"><span class="pre">drivers</span></code></p>
 <ul class="simple">
 <li><p>this is a list of <code class="docutils literal notranslate"><span class="pre">drivers</span></code> to start when the script it loaded</p></li>
