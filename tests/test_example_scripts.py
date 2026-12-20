@@ -66,6 +66,69 @@ def test_teensy4_update_no_match_is_none(monkeypatch):
     assert item._find_matching_ttyACM_from_usb_path(before) is None
 
 
+# ---- teensy4_v0: no port is left open, an open port is locked ---------------------------------
+
+class FakeTeensy:
+    """Teensy4 driver stand-in, init fails on port 'bad'"""
+
+    def __init__(self, port, loggerIn=None):
+        self.port = port
+        self.is_open = False
+
+    def set_port(self, port):
+        self.port = port
+
+    def init(self):
+        self.is_open = True  # a failed init can leave the port open
+        return self.port != "bad"
+
+    def close(self):
+        self.is_open = False
+
+    def unique_id(self):
+        return {"success": True, "result": {"unique_id": "uid"}}
+
+    def version(self):
+        return {"success": True, "result": {"version": "0.1.0"}}
+
+
+def test_teensy4_update_reconnects_with_the_driver_instance(monkeypatch):
+    """[Unhappy] a second Teensy4 instance was made, Prism only closes the driver's instance,
+    so the port stayed locked and the next script could not use the Teensy"""
+    usb_path = "/devices/usb1/1-2/1-2:1.0/tty/ttyACM"
+    monkeypatch.setattr(teensy4_example, "teensy_ports", lambda: [("/dev/ttyACM1", usb_path + "1")])
+    driver = FakeTeensy("/dev/ttyACM0")
+    item = make_item(teensy4_example.teensy4_P00xx, driver, delay=0)
+    item._teensy_usb_path = usb_path + "0"
+    item.UPD020_verify()
+    assert item.ended == [None]
+    assert item.teensy is driver and driver.port == "/dev/ttyACM1" and driver.is_open
+
+
+@pytest.mark.parametrize("port, ended", [
+    ("/dev/ttyACM0", None),
+    ("bad", ResultAPI.RECORD_RESULT_INTERNAL_ERROR),  # [Unhappy] the port was left open
+])
+def test_teensy4_prog_verify_closes_the_port(monkeypatch, port, ended):
+    monkeypatch.setattr(teensy4_example, "teensy_ports", lambda: [(port, "/usb1")])
+    monkeypatch.setattr(teensy4_example, "Teensy4", FakeTeensy)
+    item = make_item(teensy4_example.teensy4_P00xx, None, delay=0)
+    item.PROG030_verify()
+    assert item.ended == [ended]
+    assert not item.teensy.is_open
+
+
+def test_teensy4_prog_teardown():
+    """[Edge] the teardown closes a port left open by a failed item, or has nothing to close"""
+    driver = FakeTeensy("/dev/ttyACM0")
+    driver.init()
+    for teensy in (driver, None):
+        item = make_item(teensy4_example.teensy4_P00xx, teensy)
+        item.PROG990_TEARDOWN()
+        assert item.ended == [None]
+    assert not driver.is_open
+
+
 # ---- BOND_v0 self test: VBAT/VDUT with the self test load -------------------------------------
 
 class FakeSelftestBond:

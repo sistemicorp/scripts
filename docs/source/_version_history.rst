@@ -352,6 +352,11 @@ Bug fixes,
 * [BUGFIX] A BOND or Teensy4 running another firmware version than its driver was only reported
   as `no BOND found` (or one channel fewer).  An error notice now names the port, the firmware
   version and the version the driver needs
+* [BUGFIX] Loading a BOND or Teensy4 script opened the ports of BONDs and Teensy4s that another
+  program was testing with, and the two read each other's answers.  The `A4401_BOND` and `teensy4`
+  drivers now lock their port, and skip a port in use, see
+  :ref:`prism_drivers:Teensy Ports in Use`
+* [BUGFIX] `teensy4_Update_0.scr` left the Teensy4's port open after the update
 
 
 Migration Guide
@@ -378,6 +383,10 @@ Migration Guide
   `hwdrv_A4401_BOND` driver argument in your scripts from the header definition file path to
   `{"hdr_def": <path>, "name": <BOND name>}`, the path alone fails to load.  Take the BOND
   commit into your copy of the BOND driver.
+* Take the serial port lock commit into your copies of the BOND and Teensy4 drivers, a copy
+  without it can still disturb a running test.  In a copy of `teensy4_P00xx.py`, also take the
+  `UPD020_verify` and `PROG030_verify` changes, otherwise the Teensy4 can be reported as in use
+  after an update.
 * A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
   twice now fails the script `Validate`, remove the extra entry.
 * `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise

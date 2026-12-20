@@ -5,6 +5,7 @@ Sistemi Corporation, copyright, all rights reserved, 2021-2026
 Owen Li, Martin Guthrie
 
 """
+import errno
 import os
 import json
 import threading
@@ -22,6 +23,10 @@ except ImportError:
 
 
 DRIVER_TYPE = "TEENSY4"
+
+
+class PortInUseError(SerialException):
+    """ The serial port is locked by another script or program """
 
 
 def _raise_on_short_read(connection):
@@ -46,19 +51,26 @@ def _open_rpc(port, timeout_s):
     """ Open a simpleRPC Interface whose reads time out
     - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
       for a board that stays on USB but stops answering
+    - the port is locked (exclusive) until it is closed.  The lock only stops programs that
+      also ask for it, so everything that opens a Teensy port must open it exclusive
 
     :param port: serial port
     :param timeout_s: read timeout in seconds
     :return: simple_rpc Interface
+    :raises PortInUseError: another script or program has the port open
     """
     rpc = Interface(port, autoconnect=False)
     rpc._connection.timeout = timeout_s
+    rpc._connection.exclusive = True
     _raise_on_short_read(rpc._connection)
     try:
         rpc.open()
 
-    except Exception:
+    except Exception as e:
         rpc._connection.close()
+        # simple_rpc raises a plain IOError, the pyserial error is its context
+        if getattr(e.__context__, "errno", None) == errno.EWOULDBLOCK:
+            raise PortInUseError(f"{port} is in use by another script or program") from e
         raise
 
     return rpc
@@ -121,6 +133,7 @@ class Teensy4:
         self.port = port
         self.rpc = None
         self._closed_reason = None  # why _call() closed the port, see _call()
+        self.port_in_use = False  # the last connect() failed, the port is in use elsewhere
         self.fw_mismatch = None  # firmware version read by init() when it is not my_version
         self._jig_closed_last = None
 
@@ -136,14 +149,8 @@ class Teensy4:
         """
         self.logger.info("attempting to install Teensy on port {}".format(self.port))
 
-        if self.rpc is None:
-            try:
-                self.rpc = _open_rpc(self.port, self.RPC_TIMEOUT_S)
-                self._closed_reason = None
-
-            except Exception as e:
-                self.logger.error(e)
-                return False
+        if not self.connect():
+            return False
 
         version_response = self.version()
         if not version_response["success"]:
@@ -164,6 +171,31 @@ class Teensy4:
 
         # finally, all is well
         self.logger.info("Installed Teensy on port {}".format(self.port))
+        return True
+
+    def connect(self):
+        """ Open the simpleRPC connection only, no version check and no setup
+
+        :return: <True/False> whether the connection is open, port_in_use tells a port that is
+                 open in another script or program from other failures
+        """
+        if self.rpc is not None:
+            return True
+
+        self.port_in_use = False
+        try:
+            self.rpc = _open_rpc(self.port, self.RPC_TIMEOUT_S)
+            self._closed_reason = None
+
+        except PortInUseError as e:
+            self.logger.error(e)
+            self.port_in_use = True
+            return False
+
+        except Exception as e:
+            self.logger.error(e)
+            return False
+
         return True
 
     def close(self):

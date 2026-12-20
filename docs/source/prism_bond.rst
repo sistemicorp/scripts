@@ -118,6 +118,9 @@ kinds of jig, can be on the same computer, and a script never takes over a BOND 
 * The script of a jig gives the name with the header definition file, see
   `Header Definition File`_.  When no BOND has the name, the error notice lists the names found,
   for example `no BOND named P1150-BLT found, found BONDs named EXAMPLE`.
+* A BOND in use by another script or program is skipped, its name can't be read.  When no BOND is
+  left, the notice lists the ports in use, see
+  :ref:`prism_drivers:Teensy Ports in Use`.
 * The BOND CLI shows the name with `bond_config_get`, and sets it with `bond_config_set --name`.
 
 
@@ -394,4 +397,5 @@ Command Line
     python A4401_BOND_cli.py --help
 
 Stop Prism, or close the script in Prism, before using the CLI, only one program can use the
-BOND serial port at a time.
+BOND serial port at a time.  Otherwise the CLI fails with `<port> is in use by another script or
+program`.

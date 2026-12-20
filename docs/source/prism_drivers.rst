@@ -419,6 +419,7 @@ its pins.
   time) returns an error and closes the Teensy4's port, so a late answer is not read as the answer
   to a later call.  Every later call returns `not connected, <port> closed after <call> timed
   out`: check the Teensy4, then load the script again.  Before, the call waited forever.
+* The port is locked while the driver has it open, see `Teensy Ports in Use`_.
 * Building the firmware, see `public/prism/drivers/teensy4/server/README.md`
 
 
@@ -446,7 +447,30 @@ digital pins, a DUT supply and a battery emulator, see :doc:`BOND <prism_bond>`.
   sampling time) returns an error and closes the BOND's port, as for `teensy4` above.  Every later
   call returns `not connected, <port> closed after <call> timed out`: check the BOND, then load
   the script again.
+* The port is locked while the driver has it open, see `Teensy Ports in Use`_.
 * Setup and pin rules, see `public/prism/drivers/A4401_BOND/README.md`
+
+
+Teensy Ports in Use
+~~~~~~~~~~~~~~~~~~~
+
+`A4401_BOND` and `teensy4` lock the serial port (pyserial `exclusive`) from when they open it until
+they close it.  This stops a second script or program, for example `prism_run.py` beside the Prism
+GUI, from reading the answers of a running test.
+
+* Both drivers look for their hardware on every Teensy port.  A port in use is skipped, and
+  the log names it.
+* When no hardware is left, the error notice also lists the ports in use, for example `no BOND
+  named JIG2 found, in use by another script or program: /dev/ttyACM0`.  The name of a BOND in use
+  can't be read, so it may be another BOND.
+* A driver looking for its hardware holds each port for a few seconds.  Two programs that load a
+  script at the same time can each find a port in use, load the script again.
+* The lock only works when both sides ask for it.  Your own code that opens a Teensy port must
+  use `serial.Serial(port, exclusive=True)`, and a copy of a driver made before this change must
+  take the change.
+* The lock belongs to the device file.  A container started with `--device=/dev/ttyACM0` has its
+  own device file, so don't count on the lock between it and other programs.  `prism.sh` uses
+  the host's `/dev`.
 
 
 nrfprog
