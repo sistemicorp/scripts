@@ -37,6 +37,7 @@
 #include "bond_selftest.h"
 #include "bond_config.h"
 #include "bond_spi.h"
+#include "rpc_helpers.h"
 #include "src/oled/bond_oled.h"
 
 // setup_fail_code bit numbers, see status()
@@ -321,6 +322,7 @@ void setup(void) {
   if (setup_ok) {
     _blink(2, BLINK_MS);  // let people know we started, 2 fast blinks
     iox_set(IOX_PORT_LED_YELLOW, false);
+    rpc_show_name_on_first_call();  // SETUP:COMPLETE until the first RPC
   } else {
     // On error, the RED LED is on and the Teensy LED blinks the fail code (slower)
     iox_set(IOX_PORT_LED_RED, true);

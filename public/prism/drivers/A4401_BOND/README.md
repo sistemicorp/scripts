@@ -114,7 +114,8 @@ arguments.
      arguments, `{"hdr_def": <file>, "name": <name>}`.  `bond_progfresh_0.scr` and
      `bond_config_0.scr` write the name in their driver arguments (`{"name": "EXAMPLE"}`),
      `bond_update_0.scr` updates only the BONDs named in its `BondName` field.  BOND shows its name
-     on the bottom display line at boot, until the first RPC.  `BOND_ALL` in the driver
+     on the bottom display line at boot, until the first RPC.  The first RPC after a good setup
+     shows the name on the top display line, in place of `SETUP:COMPLETE` (firmware 0.4.1).  `BOND_ALL` in the driver
      arguments (or `BondName`) means every BOND, it can't be a BOND's name.  Pick a naming
      scheme, one name per kind of jig, see the BOND docs (BOND Name).
    - The EEPROM is kept across firmware updates.  A full Teensy memory wipe (program button held

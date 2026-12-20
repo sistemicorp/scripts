@@ -220,6 +220,8 @@ screenshots.
   BONDs named in its `BondName` field (or `BOND_ALL`).  `bond_config_set` takes the name (CLI
   `--name`).  See :ref:`prism_bond:BOND Name`.  The Prism Assistant asks for a BOND naming
   scheme (Prism Assistant 0.5.9).  Update each BOND with `bond_update_0.scr`, see Migration Guide
+* BOND firmware 0.4.1: the first call from Prism after a good setup shows the BOND name on the
+  top display line, in place of `SETUP:COMPLETE`.  Update each BOND with `bond_update_0.scr`
 * `prism_dev.py --sub KEY=VALUE` gives a script sub its value, instead of its default
 * Script linter: warns about an ``items`` list with only one item, use a SETUP and a TEARDOWN
   item, see :ref:`_development:Script Lint`
@@ -383,6 +385,8 @@ Migration Guide
   `hwdrv_A4401_BOND` driver argument in your scripts from the header definition file path to
   `{"hdr_def": <path>, "name": <BOND name>}`, the path alone fails to load.  Take the BOND
   commit into your copy of the BOND driver.
+* BOND firmware 0.4.1: update each BOND with `bond_update_0.scr`, the driver refuses a BOND
+  running 0.4.0.
 * Take the serial port lock commit into your copies of the BOND and Teensy4 drivers, a copy
   without it can still disturb a running test.  In a copy of `teensy4_P00xx.py`, also take the
   `UPD020_verify` and `PROG030_verify` changes, otherwise the Teensy4 can be reported as in use
