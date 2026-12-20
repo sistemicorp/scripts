@@ -303,6 +303,9 @@ class ChanCon(object):
         if self.num_channels < 1:
             self.logger.error("Invalid number of channels, must be >0")
             raise ValueError('Invalid number of channels')
+        if self.num_channels > 1:
+            self.logger.warning("{} channels found, prism_dev runs channel 0 only, the others "
+                                "are not tested".format(self.num_channels))
 
         if play is not None and callable(play):
             _play = False

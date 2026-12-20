@@ -15,7 +15,9 @@
 //    updated, the others are left alone.  BOND shows its name on the bottom display line at
 //    boot.  A BOND with firmware before 0.4.0 has no name, it is EXAMPLE (its name after the
 //    update).  BOND_ALL updates every BOND.  The update keeps the BOND name and board config.
-//    With prism_dev.py give the name with --sub BondName=<name>.
+//    With prism_dev.py give the name with --sub BondName=<name>.  prism_dev.py only runs
+//    channel 0 (the first BOND by USB path), so with more than one BOND attached run it once
+//    per BOND name.
 //
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 {
