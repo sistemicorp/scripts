@@ -14,6 +14,9 @@
  *
  *  rpc_begin(__func__, false) keeps the call off the display, for frequently polled RPCs.
  *
+ *  After rpc_show_name_on_first_call(), the first RPC replaces the top display line
+ *  (SETUP:COMPLETE) with the BOND name.
+ *
  *  There is one response document, so an RPC function must never call another
  *  RPC function. Call the module's internal (non RPC) function instead.
  */
@@ -27,3 +30,4 @@
 JsonDocument &rpc_begin(const char *method, bool show = true);
 String rpc_response(JsonDocument &doc);
 String rpc_error(JsonDocument &doc, const char *error);
+void rpc_show_name_on_first_call(void);
