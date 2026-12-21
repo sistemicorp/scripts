@@ -98,6 +98,9 @@ screenshots.
   results, with no web page or login, for CI or when other software starts the tests, see
   :doc:`Headless Mode <prism_headless>`.  The Prism Assistant suggests it when a GUI is not needed
   (Prism Assistant 0.6.0)
+* REST API, a program on the same computer or LAN can start a loaded script, exchange JSON with it
+  and read its result, with the new `rest` driver.  It is off until `rest_api_token` is set in
+  `settings.json`.  See :ref:`prism_drivers:rest`.
 * Barcode scanner counting example, see :doc:`Barcode Count Example <prism_barcode_count>`
 * A HW driver can set `play_poll_sec` to call its `play` function more often than once a second,
   see :doc:`Drivers <prism_drivers>`
@@ -366,6 +369,8 @@ Bug fixes,
 Migration Guide
 ---------------
 
+* The `prism_play` driver is removed, use the `rest` driver, see :ref:`prism_drivers:rest`.
+  `prism_play_cli.py` is replaced by `prism_rest_cli.py`.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
 * `stlinkv3mods`: the probe serial number (`unique_id`, `serial_num`, recorded as `stlink_sn`

@@ -305,6 +305,8 @@ characters, and the demo value only works with <cite>“demo”: true</cite>.  G
 <li><p><cite>max_runners</cite> is the number of scripts that can be loaded at the same time, each in its own
 test portal.  The default is 1.  Set it above 1 only when Lente and the scripts package
 support it.</p></li>
+<li><p><cite>rest_api_token</cite> turns on the REST API of a Prism, which is off by default, see
+<a class="reference internal" href="prism_drivers.html#rest"><span class="std std-ref">rest</span></a>.  Set it only on stations that need it.</p></li>
 <li><p>To check <cite>site_key</cite>, each Prism/Lente logs a <cite>site_key fingerprint</cite> at startup, which is the same
 on every computer when the keys match.  The fingerprint does not reveal the key.  The Lente
 Station Manager <cite>Site Key</cite> column shows <cite>Mismatch</cite> or <cite>Not set</cite> in red, and a station with a
@@ -351,6 +353,12 @@ different key shows a <cite>site_key does not match Lente</cite> notice.</p></li
 
   // Prism/Lente internal connection password
   &quot;prism_lente_pw&quot;: &quot;mysecret1&quot;,
+
+  // REST API, lets a program on the LAN start scripts that use the rest driver
+  // - off unless this token is set, at least 16 characters, clients send it with each request
+  // - a different value than the other passwords, generate one with
+  //   python3 -c &quot;import secrets; print(secrets.token_urlsafe(24))&quot;
+  //&quot;rest_api_token&quot;: &quot;&quot;,
 
   // Manifest (enable/disable) checking
   // Validates &quot;public/prism&quot; contents (sent by Lente)

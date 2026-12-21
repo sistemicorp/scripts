@@ -339,10 +339,10 @@ is the <cite>type</cite> to use with <cite>self.shared_state.get_drivers(self.ch
 <td><p>per jig</p></td>
 <td><p><cite>stlinkv3mods</cite></p></td>
 </tr>
-<tr class="row-odd"><td><p><cite>prism_play</cite></p></td>
-<td><p>none, command line start</p></td>
+<tr class="row-odd"><td><p><cite>rest</cite></p></td>
+<td><p>none, start and JSON from other programs</p></td>
 <td><p>one per channel (argument)</p></td>
-<td><p><cite>prod_v0/githubci_0.scr</cite></p></td>
+<td><p><cite>rest_v0</cite>, <cite>prod_v0/githubci_0.scr</cite></p></td>
 </tr>
 </tbody>
 </table>
@@ -555,17 +555,41 @@ own string, <cite>[“-c”, “port=SWD”, “-w”, &lt;file&gt;]</cite>.  A 
 leading zeros, as the probe reports it.</p></li>
 </ul>
 </section>
-<section id="prism-play">
-<h3>prism_play<a class="headerlink" href="#prism-play" title="Link to this heading">¶</a></h3>
-<p>Starts a test from the command line instead of a jig, for example from a GitHub Actions runner
-to test firmware in CI.  There is no hardware, a named pipe per channel takes the play command.</p>
+<section id="rest">
+<h3>rest<a class="headerlink" href="#rest" title="Link to this heading">¶</a></h3>
+<p>Lets a program on the same computer or LAN start a loaded script, send it JSON while it runs,
+and read its result.  For example another machine on the line, or a GitHub Actions runner that
+tests firmware in CI.  There is no hardware, Prism has the web server.</p>
 <ul class="simple">
-<li><p>Driver type: <cite>PrismPlay</cite></p></li>
-<li><p><cite>{“work_dir”: &lt;path&gt;, “channels”: &lt;#&gt;}</cite> - <cite>work_dir</cite> is required, the folder under <cite>public</cite>
-for the pipes.  <cite>channels</cite> defaults to 1.</p></li>
-<li><p>Run <cite>prism_play_cli.py</cite> to start a channel, see <cite>public/prism/drivers/prism_play/README.md</cite>
-and <cite>README_github_prism_ci.md</cite>.</p></li>
+<li><p>Driver type: <cite>REST</cite></p></li>
+<li><p><cite>{“name”: &lt;str&gt;, “channels”: &lt;#&gt;}</cite> - <cite>name</cite> is required, clients use it as the target.
+<cite>channels</cite> is 1 to 8, default 1, the same as the script’s other drivers.</p></li>
+<li><p>The API is off until <cite>rest_api_token</cite> is set in <a class="reference internal" href="_deployment.html#deploy-settings-file"><span class="std std-ref">settings.json</span></a>.
+With plain HTTP the token can be read on the network, so <cite>use_https</cite> is recommended.</p></li>
+<li><p>Each target is claimed as <cite>rest:&lt;name&gt;</cite>, see <a class="reference internal" href="#hardware-in-use">Hardware in Use</a>.</p></li>
+<li><p>Clients use HTTP, or the command line client <cite>prism_rest_cli.py</cite>.  See
+<cite>public/prism/drivers/rest/README.md</cite> for both, and <cite>README_github_prism_ci.md</cite> for GitHub.</p></li>
 <li><p>To run a test in CI without a running Prism, see <a class="reference internal" href="prism_headless.html"><span class="doc">Headless Mode</span></a>.</p></li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Prism does not check that starting is safe, or which jigs hold a DUT.  The client is
+responsible for that.</p>
+</div>
+<p>In the test code,</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest</span><span class="o">.</span><span class="n">get_play_data</span><span class="p">()</span>        <span class="c1"># the data sent with the start, or None</span>
+<span class="n">msg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest</span><span class="o">.</span><span class="n">get_message</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">aborted</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">aborted</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">msg</span><span class="p">[</span><span class="s2">&quot;success&quot;</span><span class="p">]:</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">log_bullet</span><span class="p">(</span><span class="s2">&quot;Got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">msg</span><span class="p">[</span><span class="s2">&quot;data&quot;</span><span class="p">]))</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">rest</span><span class="o">.</span><span class="n">set_result</span><span class="p">({</span><span class="s2">&quot;rssi&quot;</span><span class="p">:</span> <span class="o">-</span><span class="mi">61</span><span class="p">})</span>      <span class="c1"># the client reads this</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>The queue holds 100 messages.  When it is full the oldest is dropped, and when the run ends
+it is cleared.  Both are in the Prism log.</p></li>
+<li><p>Data and messages are not added to the result record, use <cite>add_key()</cite> or a measurement.</p></li>
+<li><p><cite>prism_dev.py</cite> and headless mode have no REST API.  The script runs, <cite>get_play_data()</cite> returns
+<cite>None</cite> and <cite>get_message()</cite> times out.</p></li>
 </ul>
 </section>
 </section>

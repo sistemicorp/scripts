@@ -127,6 +127,9 @@ if it does not respond.  Prism no longer hangs on restart or exit while an item 
 results, with no web page or login, for CI or when other software starts the tests, see
 <a class="reference internal" href="prism_headless.html"><span class="doc">Headless Mode</span></a>.  The Prism Assistant suggests it when a GUI is not needed
 (Prism Assistant 0.6.0)</p></li>
+<li><p>REST API, a program on the same computer or LAN can start a loaded script, exchange JSON with it
+and read its result, with the new <cite>rest</cite> driver.  It is off until <cite>rest_api_token</cite> is set in
+<cite>settings.json</cite>.  See <a class="reference internal" href="prism_drivers.html#rest"><span class="std std-ref">rest</span></a>.</p></li>
 <li><p>Barcode scanner counting example, see <a class="reference internal" href="prism_barcode_count.html"><span class="doc">Barcode Count Example</span></a></p></li>
 <li><p>A HW driver can set <cite>play_poll_sec</cite> to call its <cite>play</cite> function more often than once a second,
 see <a class="reference internal" href="prism_drivers.html"><span class="doc">Drivers</span></a></p></li>
@@ -394,6 +397,8 @@ drivers now lock their port, and skip a port in use, see
 <section id="migration-guide">
 <h3>Migration Guide<a class="headerlink" href="#migration-guide" title="Link to this heading">¶</a></h3>
 <ul class="simple">
+<li><p>The <cite>prism_play</cite> driver is removed, use the <cite>rest</cite> driver, see <a class="reference internal" href="prism_drivers.html#rest"><span class="std std-ref">rest</span></a>.
+<cite>prism_play_cli.py</cite> is replaced by <cite>prism_rest_cli.py</cite>.</p></li>
 <li><p><cite>prism_dev.py</cite> and <cite>prism_result_scan.py</cite> now exit with 1 on a failed result or duplicate
 keys, a CI job that ran them now fails on a failing test.</p></li>
 <li><p><cite>stlinkv3mods</cite>: the probe serial number (<cite>unique_id</cite>, <cite>serial_num</cite>, recorded as <cite>stlink_sn</cite>
