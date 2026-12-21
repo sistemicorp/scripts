@@ -43,16 +43,23 @@ Log into your Google Cloud Account.
 
 Create an instance VM and use a Ubuntu 24.04 Minimum image.
 
-Traffic to/from the GCP node needs to be allowed by the Firewall,
+Do not open port 6595 to the internet.
+Python Prism stations and users reach the cloud Lente over a VPN, such as GCP Cloud VPN or
+WireGuard, and the Firewall allows port 6595 only from the VPN address range,
 
 ::
 
     VPC Network -> Firewall Rules
-    Name            Type	Targets	        Filters	                Protocols / ports	    Action	Priority	Network
-    lente-ingress   Ingress Apply to all    IP ranges: 0.0.0.0/0    tcp:6595    Allow   1000        default
+    Name            Type	Targets	        Filters	                        Protocols / ports	    Action	Priority	Network
+    lente-ingress   Ingress Apply to all    IP ranges: <your VPN range>     tcp:6595    Allow   1000        default
 
-**The above Firewall rules allow connection to Lente from any external IP.  You should instead limit access to Lente
-to your domain for extra security.**
+**Never use the IP range 0.0.0.0/0 for Lente.**
+That allows connections from any address on the internet.
+
+Turn on `use_https`, see :ref:`https`, so passwords and results are encrypted on the VPN too.
+
+Browser stations reach Lente over the internet through a proxy instead,
+see :ref:`lente-proxy`.
 
 Open an SSH to the VM and install Docker Engine following
 https://docs.docker.com/engine/install/ubuntu/ ("Install using the apt repository").
@@ -81,3 +88,73 @@ Run the Lente start script
 
     cd ~/git/scripts/public
     ./lente.sh --restart=always start
+
+
+.. _lente-proxy:
+
+Public Lente Behind a Proxy
+===========================
+
+Browser stations reach Lente over the internet through a reverse proxy.
+The proxy passes on only the station ping and result upload.
+Python Prism stations and the Lente web pages stay on the LAN or VPN.
+
+::
+
+    Browser stations --> CDN --> proxy (80, 443) --> Lente --> Postgres
+    Python Prism     --> LAN or VPN -------------> Lente :6595
+    Lente web pages  --> LAN or VPN -------------> Lente :6595
+
+The files are in ``public/proxy/``.
+``proxy.sh`` runs the proxy, Lente and Postgres in Docker, and gets the certificate
+from Let's Encrypt.
+
+You need,
+
+* A domain name for Lente, for example ``lente.example.com``, served through a CDN that
+  passes ports 80 and 443 to the VM.
+* The origins of your browser station apps, for example ``https://app1.example.com``.
+* Firewall rules that allow ports 80 and 443 only from the CDN's address ranges, and port
+  6595 only from the VPN.
+  Use the cloud Firewall, as a firewall on the VM (ufw) does not limit ports that Docker
+  opens.
+
+Install Docker and clone `scripts` as above, but do not start Lente with ``lente.sh``.
+Then,
+
+::
+
+    cd ~/git/scripts/public/proxy
+    ./proxy.sh setup
+    ./proxy.sh start
+    ./proxy.sh status
+
+``setup`` asks for the domain, an email for Let's Encrypt, the station app origins, the VPN
+address for Python Prism, and the CDN's address ranges.
+It makes the site certificate if there is none, see :ref:`https`.
+It lists the :ref:`settings.json <deploy-settings-file>` values to change, for example
+``use_https`` on, ``demo`` off, and ``"postgres"`` as the Postgres ``ip``.
+
+* Station app origins may have wildcards, like ``https://*.example.com`` or
+  ``https://app[1-9].example.com``.
+  ``setup`` refuses an origin that would match other people's domains, like ``https://*.com``.
+* To change a setting, run ``./proxy.sh setup`` again, or edit ``.env``, then
+  ``./proxy.sh start``.
+* To update, run ``./proxy.sh update`` then ``./proxy.sh start``.
+* The Let's Encrypt certificate renews by itself.
+* The results database is in the Docker volume ``lente_postgres_data``.
+  Its password is taken from ``settings.json`` when the database is first made.
+* A Lente at a factory can send its results to this Lente, with ``result_server_url`` set
+  to ``https://lente.example.com``.
+
+From a computer outside the VPN, check that only the station paths answer.
+Every line should say PASS.
+
+::
+
+    ./check_exposed.sh --server <VM address> --cdn-only \
+        https://lente.example.com https://app1.example.com
+
+To try the setup on a LAN first, without a domain or CDN, use ``./proxy.sh setup --test``.
+It makes a self-signed certificate, so check with
+``./check_exposed.sh --insecure --resolve <address> ...``.

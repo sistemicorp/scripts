@@ -49,6 +49,7 @@
 <li><p><a class="reference internal" href="#gcp" id="id1">GCP</a></p>
 <ul>
 <li><p><a class="reference internal" href="#lente-postgres-on-instance-vm" id="id2">Lente/Postgres On Instance VM</a></p></li>
+<li><p><a class="reference internal" href="#public-lente-behind-a-proxy" id="id3">Public Lente Behind a Proxy</a></p></li>
 </ul>
 </li>
 </ul>
@@ -78,14 +79,19 @@ approach is to use Postgres as a separate resource from the VM running Lente.</p
 <h3><a class="toc-backref" href="#id2" role="doc-backlink">Lente/Postgres On Instance VM</a><a class="headerlink" href="#lente-postgres-on-instance-vm" title="Link to this heading">¶</a></h3>
 <p>Log into your Google Cloud Account.</p>
 <p>Create an instance VM and use a Ubuntu 24.04 Minimum image.</p>
-<p>Traffic to/from the GCP node needs to be allowed by the Firewall,</p>
+<p>Do not open port 6595 to the internet.
+Python Prism stations and users reach the cloud Lente over a VPN, such as GCP Cloud VPN or
+WireGuard, and the Firewall allows port 6595 only from the VPN address range,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">VPC</span> <span class="n">Network</span> <span class="o">-&gt;</span> <span class="n">Firewall</span> <span class="n">Rules</span>
-<span class="n">Name</span>            <span class="n">Type</span>        <span class="n">Targets</span>         <span class="n">Filters</span>                 <span class="n">Protocols</span> <span class="o">/</span> <span class="n">ports</span>           <span class="n">Action</span>      <span class="n">Priority</span>        <span class="n">Network</span>
-<span class="n">lente</span><span class="o">-</span><span class="n">ingress</span>   <span class="n">Ingress</span> <span class="n">Apply</span> <span class="n">to</span> <span class="nb">all</span>    <span class="n">IP</span> <span class="n">ranges</span><span class="p">:</span> <span class="mf">0.0.0.0</span><span class="o">/</span><span class="mi">0</span>    <span class="n">tcp</span><span class="p">:</span><span class="mi">6595</span>    <span class="n">Allow</span>   <span class="mi">1000</span>        <span class="n">default</span>
+<span class="n">Name</span>            <span class="n">Type</span>        <span class="n">Targets</span>         <span class="n">Filters</span>                         <span class="n">Protocols</span> <span class="o">/</span> <span class="n">ports</span>           <span class="n">Action</span>      <span class="n">Priority</span>        <span class="n">Network</span>
+<span class="n">lente</span><span class="o">-</span><span class="n">ingress</span>   <span class="n">Ingress</span> <span class="n">Apply</span> <span class="n">to</span> <span class="nb">all</span>    <span class="n">IP</span> <span class="n">ranges</span><span class="p">:</span> <span class="o">&lt;</span><span class="n">your</span> <span class="n">VPN</span> <span class="nb">range</span><span class="o">&gt;</span>     <span class="n">tcp</span><span class="p">:</span><span class="mi">6595</span>    <span class="n">Allow</span>   <span class="mi">1000</span>        <span class="n">default</span>
 </pre></div>
 </div>
-<p><strong>The above Firewall rules allow connection to Lente from any external IP.  You should instead limit access to Lente
-to your domain for extra security.</strong></p>
+<p><strong>Never use the IP range 0.0.0.0/0 for Lente.</strong>
+That allows connections from any address on the internet.</p>
+<p>Turn on <cite>use_https</cite>, see <a class="reference internal" href="_security.html#https"><span class="std std-ref">HTTPS and SSL Certificates</span></a>, so passwords and results are encrypted on the VPN too.</p>
+<p>Browser stations reach Lente over the internet through a proxy instead,
+see <a class="reference internal" href="#lente-proxy"><span class="std std-ref">Public Lente Behind a Proxy</span></a>.</p>
 <p>Open an SSH to the VM and install Docker Engine following
 <a class="reference external" href="https://docs.docker.com/engine/install/ubuntu/">https://docs.docker.com/engine/install/ubuntu/</a> (“Install using the apt repository”).
 Then allow your user to run Docker, and reboot,</p>
@@ -105,6 +111,65 @@ Run these commands to install <cite>scripts</cite>,</p>
 <span class="o">./</span><span class="n">lente</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">restart</span><span class="o">=</span><span class="n">always</span> <span class="n">start</span>
 </pre></div>
 </div>
+</section>
+<section id="public-lente-behind-a-proxy">
+<span id="lente-proxy"></span><h3><a class="toc-backref" href="#id3" role="doc-backlink">Public Lente Behind a Proxy</a><a class="headerlink" href="#public-lente-behind-a-proxy" title="Link to this heading">¶</a></h3>
+<p>Browser stations reach Lente over the internet through a reverse proxy.
+The proxy passes on only the station ping and result upload.
+Python Prism stations and the Lente web pages stay on the LAN or VPN.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Browser</span> <span class="n">stations</span> <span class="o">--&gt;</span> <span class="n">CDN</span> <span class="o">--&gt;</span> <span class="n">proxy</span> <span class="p">(</span><span class="mi">80</span><span class="p">,</span> <span class="mi">443</span><span class="p">)</span> <span class="o">--&gt;</span> <span class="n">Lente</span> <span class="o">--&gt;</span> <span class="n">Postgres</span>
+<span class="n">Python</span> <span class="n">Prism</span>     <span class="o">--&gt;</span> <span class="n">LAN</span> <span class="ow">or</span> <span class="n">VPN</span> <span class="o">-------------&gt;</span> <span class="n">Lente</span> <span class="p">:</span><span class="mi">6595</span>
+<span class="n">Lente</span> <span class="n">web</span> <span class="n">pages</span>  <span class="o">--&gt;</span> <span class="n">LAN</span> <span class="ow">or</span> <span class="n">VPN</span> <span class="o">-------------&gt;</span> <span class="n">Lente</span> <span class="p">:</span><span class="mi">6595</span>
+</pre></div>
+</div>
+<p>The files are in <code class="docutils literal notranslate"><span class="pre">public/proxy/</span></code>.
+<code class="docutils literal notranslate"><span class="pre">proxy.sh</span></code> runs the proxy, Lente and Postgres in Docker, and gets the certificate
+from Let’s Encrypt.</p>
+<p>You need,</p>
+<ul class="simple">
+<li><p>A domain name for Lente, for example <code class="docutils literal notranslate"><span class="pre">lente.example.com</span></code>, served through a CDN that
+passes ports 80 and 443 to the VM.</p></li>
+<li><p>The origins of your browser station apps, for example <code class="docutils literal notranslate"><span class="pre">https://app1.example.com</span></code>.</p></li>
+<li><p>Firewall rules that allow ports 80 and 443 only from the CDN’s address ranges, and port
+6595 only from the VPN.
+Use the cloud Firewall, as a firewall on the VM (ufw) does not limit ports that Docker
+opens.</p></li>
+</ul>
+<p>Install Docker and clone <cite>scripts</cite> as above, but do not start Lente with <code class="docutils literal notranslate"><span class="pre">lente.sh</span></code>.
+Then,</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">cd</span> <span class="o">~/</span><span class="n">git</span><span class="o">/</span><span class="n">scripts</span><span class="o">/</span><span class="n">public</span><span class="o">/</span><span class="n">proxy</span>
+<span class="o">./</span><span class="n">proxy</span><span class="o">.</span><span class="n">sh</span> <span class="n">setup</span>
+<span class="o">./</span><span class="n">proxy</span><span class="o">.</span><span class="n">sh</span> <span class="n">start</span>
+<span class="o">./</span><span class="n">proxy</span><span class="o">.</span><span class="n">sh</span> <span class="n">status</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">setup</span></code> asks for the domain, an email for Let’s Encrypt, the station app origins, the VPN
+address for Python Prism, and the CDN’s address ranges.
+It makes the site certificate if there is none, see <a class="reference internal" href="_security.html#https"><span class="std std-ref">HTTPS and SSL Certificates</span></a>.
+It lists the <a class="reference internal" href="_deployment.html#deploy-settings-file"><span class="std std-ref">settings.json</span></a> values to change, for example
+<code class="docutils literal notranslate"><span class="pre">use_https</span></code> on, <code class="docutils literal notranslate"><span class="pre">demo</span></code> off, and <code class="docutils literal notranslate"><span class="pre">&quot;postgres&quot;</span></code> as the Postgres <code class="docutils literal notranslate"><span class="pre">ip</span></code>.</p>
+<ul class="simple">
+<li><p>Station app origins may have wildcards, like <code class="docutils literal notranslate"><span class="pre">https://*.example.com</span></code> or
+<code class="docutils literal notranslate"><span class="pre">https://app[1-9].example.com</span></code>.
+<code class="docutils literal notranslate"><span class="pre">setup</span></code> refuses an origin that would match other people’s domains, like <code class="docutils literal notranslate"><span class="pre">https://*.com</span></code>.</p></li>
+<li><p>To change a setting, run <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">setup</span></code> again, or edit <code class="docutils literal notranslate"><span class="pre">.env</span></code>, then
+<code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">start</span></code>.</p></li>
+<li><p>To update, run <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">update</span></code> then <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">start</span></code>.</p></li>
+<li><p>The Let’s Encrypt certificate renews by itself.</p></li>
+<li><p>The results database is in the Docker volume <code class="docutils literal notranslate"><span class="pre">lente_postgres_data</span></code>.
+Its password is taken from <code class="docutils literal notranslate"><span class="pre">settings.json</span></code> when the database is first made.</p></li>
+<li><p>A Lente at a factory can send its results to this Lente, with <code class="docutils literal notranslate"><span class="pre">result_server_url</span></code> set
+to <code class="docutils literal notranslate"><span class="pre">https://lente.example.com</span></code>.</p></li>
+</ul>
+<p>From a computer outside the VPN, check that only the station paths answer.
+Every line should say PASS.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">./</span><span class="n">check_exposed</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">server</span> <span class="o">&lt;</span><span class="n">VM</span> <span class="n">address</span><span class="o">&gt;</span> <span class="o">--</span><span class="n">cdn</span><span class="o">-</span><span class="n">only</span> \
+    <span class="n">https</span><span class="p">:</span><span class="o">//</span><span class="n">lente</span><span class="o">.</span><span class="n">example</span><span class="o">.</span><span class="n">com</span> <span class="n">https</span><span class="p">:</span><span class="o">//</span><span class="n">app1</span><span class="o">.</span><span class="n">example</span><span class="o">.</span><span class="n">com</span>
+</pre></div>
+</div>
+<p>To try the setup on a LAN first, without a domain or CDN, use <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">setup</span> <span class="pre">--test</span></code>.
+It makes a self-signed certificate, so check with
+<code class="docutils literal notranslate"><span class="pre">./check_exposed.sh</span> <span class="pre">--insecure</span> <span class="pre">--resolve</span> <span class="pre">&lt;address&gt;</span> <span class="pre">...</span></code>.</p>
 </section>
 </section>
 </section>
