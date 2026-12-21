@@ -43,16 +43,20 @@ Log into your Google Cloud Account.
 
 Create an instance VM and use a Ubuntu 24.04 Minimum image.
 
-Traffic to/from the GCP node needs to be allowed by the Firewall,
+Do not open Lente to the internet.
+Stations and users reach the cloud Lente over a VPN, such as GCP Cloud VPN or WireGuard,
+and the Firewall allows port 6595 only from the VPN address range,
 
 ::
 
     VPC Network -> Firewall Rules
-    Name            Type	Targets	        Filters	                Protocols / ports	    Action	Priority	Network
-    lente-ingress   Ingress Apply to all    IP ranges: 0.0.0.0/0    tcp:6595    Allow   1000        default
+    Name            Type	Targets	        Filters	                        Protocols / ports	    Action	Priority	Network
+    lente-ingress   Ingress Apply to all    IP ranges: <your VPN range>     tcp:6595    Allow   1000        default
 
-**The above Firewall rules allow connection to Lente from any external IP.  You should instead limit access to Lente
-to your domain for extra security.**
+**Never use the IP range 0.0.0.0/0 for Lente.**
+That allows connections from any address on the internet.
+
+Turn on `use_https`, see :ref:`https`, so passwords and results are encrypted on the VPN too.
 
 Open an SSH to the VM and install Docker Engine following
 https://docs.docker.com/engine/install/ubuntu/ ("Install using the apt repository").
