@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Checks from outside that a Lente behind the proxy answers only the station paths.
+# Needs only bash and curl, so it can run from any computer.
+set -uo pipefail
+
+usage () {
+  echo "Usage: check_exposed.sh [flags] <url> <origin>"
+  echo ""
+  echo "  url      Public address of Lente, e.g. https://lente.example.com"
+  echo "  origin   An allowed station app origin, e.g. https://app1.example.com"
+  echo ""
+  echo "  --server <ip>  Also check the server at this address: Lente and Postgres ports"
+  echo "                 closed, and no answer when asked by address."
+  echo "  --cdn-only     With --server, also check the server does not answer the url"
+  echo "                 directly, only through the CDN."
+  echo "  --resolve <ip> Connect to this address for the url, e.g. 127.0.0.1 for --test."
+  echo "  --insecure     Accept a self-signed certificate, for setup --test."
+  echo ""
+}
+
+PING=/result/resultbasekeysv1/ping
+UPLOAD=/result/resultbasekeysv1
+OTHER_ORIGIN=https://not-allowed.invalid
+TOO_LARGE=10000000000  # bytes, more than any PROXY_MAX_BODY
+TIMEOUT_S=10
+NO_REPLY=000           # curl's code when nothing came back
+PRIVATE_PORTS="6595 5432"
+
+server="" cdn_only=0 curl_opts=()
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --server)   server=$2; shift 2 ;;
+    --cdn-only) cdn_only=1; shift ;;
+    --resolve)  resolve=$2; shift 2 ;;
+    --insecure) curl_opts+=(--insecure); shift ;;
+    -h|--help)  usage; exit 0 ;;
+    *)          break ;;
+  esac
+done
+if [[ $# -ne 2 ]]; then
+  usage
+  exit 2
+fi
+url=${1%/} origin=$2
+host=${url#https://}
+host=${host%%/*}
+[[ -n ${resolve:-} ]] && curl_opts+=(--resolve "$host:443:$resolve")
+
+failed=0
+headers=$(mktemp)
+trap 'rm -f "$headers"' EXIT
+
+pass () { echo "PASS  $1"; }
+fail () { echo "FAIL  $1: $2"; failed=1; }
+
+# expect "name" METHOD path status cors [curl args]
+#   cors: allow = sends origin, its CORS header must come back
+#         deny  = sends another origin, no CORS header may come back
+#         -     = not checked
+expect () {
+  local name=$1 method=$2 path=$3 want=$4 cors=$5 send=$origin code acao
+  shift 5
+  [[ $cors == deny ]] && send=$OTHER_ORIGIN
+  code=$(curl -s -o /dev/null -D "$headers" -w '%{http_code}' --max-time "$TIMEOUT_S" \
+      "${curl_opts[@]}" -X "$method" -H "Origin: $send" "$@" "$url$path")
+  acao=$(grep -i '^access-control-allow-origin:' "$headers" | cut -d' ' -f2- | tr -d '\r')
+  if [[ $code != "$want" ]]; then
+    fail "$name" "got $code, want $want"
+  elif [[ $cors == allow && $acao != "$origin" ]]; then
+    fail "$name" "no CORS header for $origin"
+  elif [[ $cors == deny && -n $acao ]]; then
+    fail "$name" "CORS header for $OTHER_ORIGIN"
+  else
+    pass "$name"
+  fi
+}
+
+PREFLIGHT=(-H "Access-Control-Request-Method: POST")
+
+echo "Station paths answer, with CORS headers on errors too"
+expect "preflight, allowed origin"   OPTIONS "$PING"   204 allow "${PREFLIGHT[@]}"
+expect "preflight, other origin"     OPTIONS "$PING"   204 deny  "${PREFLIGHT[@]}"
+expect "upload preflight"            OPTIONS "$UPLOAD" 204 allow "${PREFLIGHT[@]}"
+expect "ping without password"       POST "$PING"      403 allow
+expect "ping, other origin"          POST "$PING"      403 deny
+expect "upload without password"     POST "$UPLOAD"    403 allow \
+    -F "file=@/dev/null;filename=check.json"
+expect "upload too large"            POST "$UPLOAD"    413 allow --http1.1 \
+    -H "Content-Length: $TOO_LARGE" --data-binary x
+
+echo "Nothing else answers"
+expect "ping by GET"                 GET "$PING"       405 -
+expect "upload by GET"               GET "$UPLOAD"     405 -
+for path in / /docs /openapi.json /serverScripts /prism.sh /health /login /_nicegui/ \
+    "$PING/" "$UPLOAD/x" /RESULT/resultbasekeysv1/ping; do
+  expect "hidden $path"              GET "$path"       404 -
+done
+expect "hidden by .."                GET "$PING/../../../serverScripts" 404 - --path-as-is
+
+server_header=$(grep -i '^server:' "$headers" | tr -d '\r')
+if [[ $server_header =~ [0-9] ]]; then
+  fail "server version hidden" "$server_header"
+else
+  pass "server version hidden"
+fi
+
+if [[ -n $server ]]; then
+  echo "Server $server"
+  for port in $PRIVATE_PORTS; do
+    if timeout "$TIMEOUT_S" bash -c "</dev/tcp/$server/$port" 2> /dev/null; then
+      fail "port $port closed" "it is open"
+    else
+      pass "port $port closed"
+    fi
+  done
+  for scheme in http https; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT_S" --insecure \
+        "$scheme://$server/")
+    [[ $code == "$NO_REPLY" ]] && pass "no reply by address, $scheme" \
+        || fail "no reply by address, $scheme" "got $code"
+  done
+  if [[ $cdn_only == 1 ]]; then
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT_S" --insecure \
+        --resolve "$host:443:$server" -X POST "$url$PING")
+    [[ $code == "$NO_REPLY" ]] && pass "only through the CDN" \
+        || fail "only through the CDN" "the server answered $code directly"
+  fi
+fi
+
+if [[ $failed == 0 ]]; then
+  echo "All checks passed"
+else
+  echo "Some checks FAILED"
+fi
+exit $failed
