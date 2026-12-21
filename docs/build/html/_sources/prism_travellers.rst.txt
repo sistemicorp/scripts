@@ -70,6 +70,7 @@ Auto Load Traveller
 
 The :ref:`settings.json <deploy-settings-file>` can specify a traveller that is automatically loaded when
 Prism boots up and the indicated user logs in.
+This lets a Prism computer boot into a test with no setup.
 
 ::
 
@@ -79,4 +80,13 @@ Prism boots up and the indicated user logs in.
 
 
 This feature can be used to create a User account that runs a Traveller.
+
+The traveller loads the first time ``load_user`` opens the Scan Traveller page after Prism starts,
+and the page then shows its Test Portal.
+It loads once per Prism start: after the operator exits the script, scan a traveller or restart Prism.
+
+The traveller does not load while a Critical health check is reported, or while ``max_runners`` scripts
+are loaded.
+A ``load_traveller`` without a ``load_user``, or a traveller PDF that is missing or can't be read, is
+reported in the System Log.
 

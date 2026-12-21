@@ -92,13 +92,21 @@ For example see <cite>public/prism/scripts/example/prod_v0/prod_0.scr</cite>,</p
 <section id="auto-load-traveller">
 <h2>Auto Load Traveller<a class="headerlink" href="#auto-load-traveller" title="Link to this heading">¶</a></h2>
 <p>The <a class="reference internal" href="_deployment.html#deploy-settings-file"><span class="std std-ref">settings.json</span></a> can specify a traveller that is automatically loaded when
-Prism boots up and the indicated user logs in.</p>
+Prism boots up and the indicated user logs in.
+This lets a Prism computer boot into a test with no setup.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">//</span> <span class="n">On</span> <span class="n">startup</span> <span class="n">optionally</span> <span class="n">specify</span> <span class="n">to</span> <span class="n">load</span> <span class="n">a</span> <span class="n">traveller</span>
 <span class="o">//</span><span class="s2">&quot;load_traveller&quot;</span><span class="p">:</span> <span class="s2">&quot;public/traveller/traveller_TZ6T.pdf&quot;</span><span class="p">,</span>
 <span class="o">//</span><span class="s2">&quot;load_user&quot;</span><span class="p">:</span> <span class="s2">&quot;operator@here.com&quot;</span><span class="p">,</span>
 </pre></div>
 </div>
 <p>This feature can be used to create a User account that runs a Traveller.</p>
+<p>The traveller loads the first time <code class="docutils literal notranslate"><span class="pre">load_user</span></code> opens the Scan Traveller page after Prism starts,
+and the page then shows its Test Portal.
+It loads once per Prism start: after the operator exits the script, scan a traveller or restart Prism.</p>
+<p>The traveller does not load while a Critical health check is reported, or while <code class="docutils literal notranslate"><span class="pre">max_runners</span></code> scripts
+are loaded.
+A <code class="docutils literal notranslate"><span class="pre">load_traveller</span></code> without a <code class="docutils literal notranslate"><span class="pre">load_user</span></code>, or a traveller PDF that is missing or can’t be read, is
+reported in the System Log.</p>
 </section>
 </section>
 
