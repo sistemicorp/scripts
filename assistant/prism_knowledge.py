@@ -66,11 +66,13 @@ API_ALIASES = {
 
 # settings.json checks
 SECRET_KEYS = ("prism_lente_pw", "lente_lente_pw", "site_key", "manifest_pw",
-               "result_encrypt_pw")
+               "result_encrypt_pw", "rest_api_token")
 EXAMPLE_PASSWORDS = {"prism_lente_pw": "mysecret1", "lente_lente_pw": "mysecret3"}
 EXAMPLE_POSTGRES_PW = "qwerty"
 SITE_KEY_DEMO = "demo-site-key-change-me"
 SITE_KEY_MIN_LEN = 16
+REST_TOKEN_KEY = "rest_api_token"
+REST_TOKEN_MIN_LEN = 16
 OBSOLETE_KEYS = {
     "manifest_pw": "no longer used since 0.9, remove it",
     "result_encrypt_pw": "replaced by site_key in 0.9, remove it",
@@ -438,6 +440,10 @@ def check_settings(path=None, role=None, root=None):
         add(LEVEL_ERROR, f"site_key must be at least {SITE_KEY_MIN_LEN} characters")
     else:
         add(LEVEL_OK, "site_key is set (it must be the same on every computer)")
+
+    token = s.get(REST_TOKEN_KEY)
+    if token and (not isinstance(token, str) or len(token) < REST_TOKEN_MIN_LEN):
+        add(LEVEL_ERROR, f"{REST_TOKEN_KEY} must be at least {REST_TOKEN_MIN_LEN} characters")
 
     if demo:
         add(LEVEL_WARN, "\"demo\": true, the demo users exist, turn it off for production")

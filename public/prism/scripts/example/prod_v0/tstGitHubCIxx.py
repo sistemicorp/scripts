@@ -6,10 +6,11 @@ Andrew Oaks
 
 """
 import logging
+import os
 from core.test_item import TestItem
 from public.prism.api import ResultAPI
 
-from public.prism.drivers.prism_play.prism_play import PrismPlay
+from public.prism.drivers.rest.Rest import DRIVER_TYPE
 
 
 # file and class name must match
@@ -22,30 +23,29 @@ class tstGitHubCIxx(TestItem):
         super().__init__(controller, chan, shared_state)
         self.logger = logging.getLogger("tst00xx.{}".format(self.chan))
 
-        self.hw_prism_play = None
+        self.rest = None
+        self.start_data = {}
 
     def TST000_SETUP(self):
-        """  Setup up for testing
-        - main purpose is to get a local handle to the connected hardware
-        - store the ID of the hardware for tracking purposes
+        """  Get the REST driver, and the data the GitHub workflow sent with the start,
+        {"artifact": <path in public>, "commit": <hash>}
 
             {"id": "TST000_SETUP",           "enable": true },
 
         """
         ctx = self.item_start()  # always first line of test
-        _result = ResultAPI.RECORD_RESULT_INCOMPLETE
 
-        drivers = self.shared_state.get_drivers(self.chan, type=PrismPlay.DRIVER_TYPE)
-        self.logger.info(drivers)  # review this output to see HW attributes
-        self.hw_prism_play = drivers[0]["obj"]["hwdrv"]
+        drivers = self.shared_state.get_drivers(self.chan, type=DRIVER_TYPE)
+        self.rest = drivers[0]["obj"]["hwdrv"]
 
-        if not self.hw_prism_play.get_play_received():
-            self.log_bullet("ERROR: Prism play command not received")
+        data = self.rest.get_play_data()
+        if not isinstance(data, dict):
+            self.log_bullet("ERROR: not started by the GitHub workflow")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
+        self.start_data = data
 
-        _result = ResultAPI.RECORD_RESULT_PASS
-        self.item_end(_result)  # always last line of test
+        self.item_end(ResultAPI.RECORD_RESULT_PASS)  # always last line of test
 
     def TST990_TEARDOWN(self):
         """  Always called at the end of testing
@@ -64,42 +64,39 @@ class tstGitHubCIxx(TestItem):
         self.item_end(ResultAPI.RECORD_RESULT_PASS)  # always last line of test
 
     def TST010_key_add(self):
-        """ Example of adding a GitHub reference key to the test record for tracking purposes
-
-        Content/order of the references is determined by the developer.  In this example
-        $GITHUB_WORKFLOW_SHA is passed as the first reference.
+        """ Example of adding the commit hash to the test record for tracking purposes
 
         {"id": "TST010_key_add",         "enable": true },
         """
         ctx = self.item_start()   # always first line of test
 
-        github_refs = self.hw_prism_play.get_references()
-        if not github_refs:
-            self.logger.error("ERROR: References not passed in play command")
+        commit = self.start_data.get("commit")
+        if not commit:
+            self.logger.error("no commit in the start data")
             self.log_bullet("ERROR: GitHub integration")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
 
-        self.log_bullet(f"Commit hash: {github_refs[0]}")
-        ctx.record.add_key(
-            "commit_hash", github_refs[0], slot=self.KEY_SLOT_COMMIT_HASH
-        )
+        self.log_bullet(f"Commit hash: {commit}")
+        ctx.record.add_key("commit_hash", commit, slot=self.KEY_SLOT_COMMIT_HASH)
 
         self.item_end(ResultAPI.RECORD_RESULT_PASS)  # always last line of test
 
     def TST020_use_artifact(self):
         """  Example of using the artifact downloaded from GitHub in a test
 
-            {"id": "TST020_use_artifact",           "enable": true },
+            {"id": "TST020_use_artifact", "enable": true, "artifact_dir": "public/actions-runner"},
 
         """
         ctx = self.item_start()  # always first line of test
         _result = ResultAPI.RECORD_RESULT_INCOMPLETE
 
-        artifact_path = self.hw_prism_play.get_artifact_path()
-        self.log_bullet(f"Artifact: {artifact_path}")
-        if not artifact_path:
-            self.logger.error("ERROR: Artifact path not passed in play command")
+        artifact_dir = os.path.realpath(ctx.item.artifact_dir)
+        artifact_path = os.path.realpath(
+            os.path.join("public", str(self.start_data.get("artifact", ""))))
+        self.log_bullet(f"Artifact: {os.path.basename(artifact_path)}")
+        if not artifact_path.startswith(artifact_dir + os.sep):
+            self.logger.error(f"artifact {artifact_path} is not in {artifact_dir}")
             self.log_bullet("ERROR: GitHub integration")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return

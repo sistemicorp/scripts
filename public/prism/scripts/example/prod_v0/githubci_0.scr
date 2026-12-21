@@ -1,4 +1,5 @@
-// Example: Shows integration of GitHub Workflow with Prism using the PrismPlay driver
+// Example: Shows integration of GitHub Workflow with Prism using the rest driver,
+//          see public/prism/drivers/rest/README_github_prism_ci.md
 {
   "info": {
     // info is captured in the result record and can be searched/filtered in dB
@@ -13,8 +14,7 @@
     // fail_fast: if true (default), testing will stop on first failed test
     "fail_fast": true,
     // list of driver code to initialize the test environment, must be specified
-    "drivers": [["public.prism.drivers.prism_play.hwdrv_prism_play",
-                  {"work_dir": "actions-runner", "channels": 1}]]
+    "drivers": [["public.prism.drivers.rest.hwdrv_rest", {"name": "FW_CI", "channels": 1}]]
   },
   "tests": [
     {
@@ -27,7 +27,8 @@
       "items": [
         {"id": "TST000_SETUP",        "enable": true },
         {"id": "TST010_key_add",      "enable": true},
-        {"id": "TST020_use_artifact", "enable": true},
+        // artifact_dir: the artifact must be in this folder
+        {"id": "TST020_use_artifact", "enable": true, "artifact_dir": "public/actions-runner"},
 
         // always called, no matter if test fails above
         {"id": "TST990_TEARDOWN",     "enable": true }

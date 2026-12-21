@@ -273,7 +273,9 @@ class ChanCon(object):
 
                 # call the player function if exist, ignore result, but see logs
                 if drivers:
-                    if drivers[0].get('play', None) and play is None:
+                    if drivers[0].get('rest'):
+                        self.logger.warning("prism_dev has no REST API, starting without a client")
+                    elif drivers[0].get('play', None) and play is None:
                         play = drivers[0].get('play')
                         poll_sec = play_poll_sec(drivers[0].get('play_poll_sec'))
 

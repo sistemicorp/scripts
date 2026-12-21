@@ -227,6 +227,7 @@ def test_check_settings_never_shows_values(repo):
     ('{"site_key": "0123456789abcdefX"}', "ERROR prism_lente_pw is not set"),
     ('{"site_key": "0123456789abcdefX", "prism_lente_pw": "mysecret1"}',
      "WARN prism_lente_pw is the example value"),
+    ('{"rest_api_token": "short"}', "ERROR rest_api_token must be at least 16"),
     ('{"manifest_pw": "x"}', "INFO manifest_pw: no longer used"),
     ('{"use_https": true}', "ERROR use_https is on but cert.pem"),
     ('{"postgres": {}, "result_server_url": "http://x"}', "lente_lente_pw is not"),
