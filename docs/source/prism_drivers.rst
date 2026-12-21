@@ -318,10 +318,10 @@ is the `type` to use with `self.shared_state.get_drivers(self.chan, type=...)`.
      - ST-LINK/V3 programmer
      - per jig
      - `stlinkv3mods`
-   * - `prism_play`
-     - none, command line start
+   * - `rest`
+     - none, start and JSON from other programs
      - one per channel (argument)
-     - `prod_v0/githubci_0.scr`
+     - `rest_v0`, `prod_v0/githubci_0.scr`
 
 The example scripts are in `public/prism/scripts/example`.  `segger` is a placeholder, not
 complete, and `common` holds shared helpers, it is not a driver.
@@ -546,15 +546,40 @@ STLINK-V3MODS.
   leading zeros, as the probe reports it.
 
 
-prism_play
-~~~~~~~~~~
+rest
+~~~~
 
-Starts a test from the command line instead of a jig, for example from a GitHub Actions runner
-to test firmware in CI.  There is no hardware, a named pipe per channel takes the play command.
+Lets a program on the same computer or LAN start a loaded script, send it JSON while it runs,
+and read its result.  For example another machine on the line, or a GitHub Actions runner that
+tests firmware in CI.  There is no hardware, Prism has the web server.
 
-* Driver type: `PrismPlay`
-* `{"work_dir": <path>, "channels": <#>}` - `work_dir` is required, the folder under `public`
-  for the pipes.  `channels` defaults to 1.
-* Run `prism_play_cli.py` to start a channel, see `public/prism/drivers/prism_play/README.md`
-  and `README_github_prism_ci.md`.
+* Driver type: `REST`
+* `{"name": <str>, "channels": <#>}` - `name` is required, clients use it as the target.
+  `channels` is 1 to 8, default 1, the same as the script's other drivers.
+* The API is off until `rest_api_token` is set in :ref:`settings.json <deploy-settings-file>`.
+  With plain HTTP the token can be read on the network, so `use_https` is recommended.
+* Each target is claimed as `rest:<name>`, see `Hardware in Use`_.
+* Clients use HTTP, or the command line client `prism_rest_cli.py`.  See
+  `public/prism/drivers/rest/README.md` for both, and `README_github_prism_ci.md` for GitHub.
 * To run a test in CI without a running Prism, see :doc:`Headless Mode <prism_headless>`.
+
+.. warning::
+
+    Prism does not check that starting is safe, or which jigs hold a DUT.  The client is
+    responsible for that.
+
+In the test code,
+
+.. code-block:: python
+
+    start = self.rest.get_play_data()        # the data sent with the start, or None
+    msg = self.rest.get_message(timeout=5, aborted=self.aborted)
+    if msg["success"]:
+        self.log_bullet("Got {}".format(msg["data"]))
+    self.rest.set_result({"rssi": -61})      # the client reads this
+
+* The queue holds 100 messages.  When it is full the oldest is dropped, and when the run ends
+  it is cleared.  Both are in the Prism log.
+* Data and messages are not added to the result record, use `add_key()` or a measurement.
+* `prism_dev.py` and headless mode have no REST API.  The script runs, `get_play_data()` returns
+  `None` and `get_message()` times out.

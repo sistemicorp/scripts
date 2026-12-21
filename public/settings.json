@@ -40,6 +40,12 @@
   // Prism/Lente internal connection password
   "prism_lente_pw": "mysecret1",
 
+  // REST API, lets a program on the LAN start scripts that use the rest driver
+  // - off unless this token is set, at least 16 characters, clients send it with each request
+  // - a different value than the other passwords, generate one with
+  //   python3 -c "import secrets; print(secrets.token_urlsafe(24))"
+  //"rest_api_token": "",
+
   // Manifest (enable/disable) checking
   // Validates "public/prism" contents (sent by Lente)
   // create manifest.exclude to list file exclusions

@@ -17,6 +17,12 @@
   * `python prism_run.pyc --script public/prism/scripts/example/headless_v0/headless_0.scr --sub Serial=SN0001`
 * Uses the "fake" HWDRV, no hardware is needed
 
+## rest_v0
+* A program on the same computer or LAN starts the script, sends it a reading, and gets a result back
+* Uses the "rest" HWDRV, see ./public/prism/drivers/rest/README.md
+  * set `rest_api_token` in settings.json first
+* prod_v0/githubci_0 uses the same HWDRV to test firmware from a GitHub workflow
+
 ## dso_v0
 * example connecting to an Agilent DSO7104B using the VISA modules, on USB or Ethernet
   * one scope shared by all channels (`{"shared": true}`), or one scope per channel

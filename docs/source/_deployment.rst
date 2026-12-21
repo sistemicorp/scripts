@@ -255,6 +255,8 @@ Settings.JSON File
 * `max_runners` is the number of scripts that can be loaded at the same time, each in its own
   test portal.  The default is 1.  Set it above 1 only when Lente and the scripts package
   support it.
+* `rest_api_token` turns on the REST API of a Prism, which is off by default, see
+  :ref:`prism_drivers:rest`.  Set it only on stations that need it.
 * To check `site_key`, each Prism/Lente logs a `site_key fingerprint` at startup, which is the same
   on every computer when the keys match.  The fingerprint does not reveal the key.  The Lente
   Station Manager `Site Key` column shows `Mismatch` or `Not set` in red, and a station with a
@@ -304,6 +306,12 @@ Settings.JSON File
 
           // Prism/Lente internal connection password
           "prism_lente_pw": "mysecret1",
+
+          // REST API, lets a program on the LAN start scripts that use the rest driver
+          // - off unless this token is set, at least 16 characters, clients send it with each request
+          // - a different value than the other passwords, generate one with
+          //   python3 -c "import secrets; print(secrets.token_urlsafe(24))"
+          //"rest_api_token": "",
 
           // Manifest (enable/disable) checking
           // Validates "public/prism" contents (sent by Lente)

@@ -37,5 +37,13 @@ jobs:
         with:
           name: my-artifact
 
-      - name: Play Prism Script passing artifact path
-        run: /home/andrew/git/scripts/public/prism/drivers/prism_play/prism_play_cli.py -c 0 -w actions-runner play  -a $GITHUB_WORKSPACE/artifact.txt -r $GITHUB_WORKFLOW_SHA
+      # The runner is installed in <...>/public/actions-runner, and Prism sees the same public
+      # folder.  The job fails if the test does not PASS.
+      - name: Run the Prism script with the artifact
+        env:
+          PRISM_REST_TOKEN: ${{ secrets.PRISM_REST_TOKEN }}
+        run: |
+          PUBLIC="${GITHUB_WORKSPACE%%/actions-runner/*}"
+          ARTIFACT="${GITHUB_WORKSPACE#"$PUBLIC"/}/artifact.txt"
+          "$PUBLIC/prism/drivers/rest/prism_rest_cli.py" play -t FW_CI \
+            --data "{\"artifact\": \"$ARTIFACT\", \"commit\": \"$GITHUB_SHA\"}"

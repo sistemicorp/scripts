@@ -19,3 +19,10 @@ class NOTICE_TYPE():
     NORMAL = "NORMAL"
     WARN = "WARN"
     ERROR = "ERROR"
+
+
+class REST_STATE():
+    """ State of a run in the REST API, see public/prism/drivers/rest """
+    STARTING = "STARTING"
+    RUNNING = "RUNNING"
+    DONE = "DONE"
