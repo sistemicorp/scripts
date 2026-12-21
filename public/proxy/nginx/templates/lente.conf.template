@@ -1,0 +1,94 @@
+# Lente reverse proxy site.  ${VARS} come from .env, the nginx image fills them in.
+# Only the station ping and upload reach Lente, everything else gets 404.
+
+limit_req_zone $binary_remote_addr zone=stations:10m rate=${PROXY_RATE};
+limit_req_status 429;
+
+upstream lente {
+    server lente:6595;
+}
+
+# requests for another name, or by address, get no answer
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+    return 444;
+}
+
+server {
+    listen 80;
+    server_name ${LENTE_DOMAIN};
+
+    if ($from_cdn = 0) {
+        return 444;
+    }
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 404;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${LENTE_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${LENTE_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${LENTE_DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    if ($from_cdn = 0) {
+        return 444;
+    }
+
+    client_max_body_size ${PROXY_MAX_BODY};
+    limit_req zone=stations burst=${PROXY_BURST} nodelay;
+
+    # CORS on every reply, errors too, so a browser station can read a 403 or 413.
+    # An origin that is not allowed gets none, as an empty header is not sent.
+    add_header Access-Control-Allow-Origin $cors_origin always;
+    add_header Access-Control-Allow-Headers "Authorization, Content-Type" always;
+    add_header Access-Control-Allow-Methods "POST, OPTIONS" always;
+    add_header Access-Control-Max-Age 600 always;
+    add_header Vary Origin always;
+
+    # Lente over HTTPS, checked against the site certificate
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/nginx/lente_cert.pem;
+    proxy_ssl_name prism_lente;
+    proxy_ssl_session_reuse on;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 60s;
+
+    # the URI is fixed, so Lente only ever gets these two paths
+    location = /result/resultbasekeysv1/ping {
+        if ($request_method = OPTIONS) {
+            return 204;
+        }
+        if ($request_method != POST) {
+            return 405;
+        }
+        proxy_pass https://lente/result/resultbasekeysv1/ping;
+    }
+
+    location = /result/resultbasekeysv1 {
+        if ($request_method = OPTIONS) {
+            return 204;
+        }
+        if ($request_method != POST) {
+            return 405;
+        }
+        proxy_pass https://lente/result/resultbasekeysv1;
+    }
+
+    location / {
+        return 404;
+    }
+}

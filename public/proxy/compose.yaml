@@ -1,0 +1,95 @@
+# Lente behind a reverse proxy: the proxy exposes only the station ping and upload.
+# Use proxy.sh (setup, start, stop, check); it writes .env and generated/.
+name: lente
+
+x-proxy-ip: &proxy_ip 172.30.107.2
+
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_DB: resultbasekeysv1
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "resultbasekeysv1"]
+      interval: 10s
+      retries: 6
+
+  lente:
+    image: ${LENTE_IMAGE:-sistemicorp/lente}
+    restart: always
+    hostname: ${HOSTNAME:-lente}
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      # only the proxy may give the client address
+      FORWARDED_ALLOW_IPS: *proxy_ip
+    volumes:
+      - ..:/app/public
+    networks: [backend, frontend]
+    ports:
+      # Python Prism stations and admins, on the LAN or VPN only
+      - "${LENTE_LAN_IP:?set LENTE_LAN_IP in .env}:6595:6595"
+    healthcheck:
+      # loopback in the container, so the certificate is not checked
+      test: ["CMD", "python", "-c", "import ssl, urllib.request as u; u.urlopen('https://127.0.0.1:6595/health', context=ssl._create_unverified_context(), timeout=5)"]
+      interval: 10s
+      start_period: 60s
+      retries: 3
+
+  proxy:
+    image: nginx:stable-alpine
+    restart: always
+    depends_on:
+      lente: {condition: service_healthy}
+    # reload now and then, to pick up renewed certificates
+    command: ["/bin/sh", "-c", "(while sleep 12h; do nginx -s reload; done) & exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
+    environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/conf.d
+      LENTE_DOMAIN: ${LENTE_DOMAIN:?set LENTE_DOMAIN in .env}
+      PROXY_MAX_BODY: ${PROXY_MAX_BODY:-50m}
+      PROXY_RATE: ${PROXY_RATE:-20r/s}
+      PROXY_BURST: ${PROXY_BURST:-200}
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./generated/nginx:/etc/nginx/generated:ro
+      - ../cert.pem:/etc/nginx/lente_cert.pem:ro
+      - ./letsencrypt:/etc/letsencrypt:ro
+      - ./certbot_www:/var/www/certbot:ro
+    networks:
+      frontend: {ipv4_address: *proxy_ip}
+    ports:
+      - "80:80"
+      - "443:443"
+
+  certbot:
+    image: certbot/certbot
+    restart: always
+    profiles: [letsencrypt]
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew -q --webroot -w /var/www/certbot; sleep 12h & wait $${!}; done"]
+    volumes:
+      - ./letsencrypt:/etc/letsencrypt
+      - ./certbot_www:/var/www/certbot
+
+networks:
+  backend:
+    internal: true
+  frontend:
+    ipam:
+      config:
+        - subnet: 172.30.107.0/24
+          # other containers get addresses from here, keeping the proxy's free
+          ip_range: 172.30.107.128/25
+
+volumes:
+  postgres_data:
+
+secrets:
+  postgres_password:
+    file: generated/postgres_password

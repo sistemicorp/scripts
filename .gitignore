@@ -40,3 +40,8 @@ public/prism/manifest
 public/prism/drivers/A4401_BOND/MAX11311-*.pdf
 
 .venv/
+
+# made by public/proxy/proxy.sh, certificates and the Postgres password
+public/proxy/generated/
+public/proxy/letsencrypt/
+public/proxy/certbot_www/
