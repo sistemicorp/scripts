@@ -53,6 +53,13 @@ Note that the name of the measurement should be treated like a serial number and
 See :ref:`_prodplan:Naming Proposal`.  Prism `measurement()` checks that the name is unique in
 the test item and at most 128 characters long, including the module and item names.
 
+`value` is text, as the script sent it.  `value_num` is the same value as a number, for statistics in SQL.
+It is NULL when the unit is `STR` or `Boolean`, and when the value is not a finite number, such as `nan`.
+A number sent with unit `None` is stored in `value_num`.
+
+Results stored before `value_num` was added are filled in the background after Lente upgrades the
+database.  On a large database this can take a few minutes, until then their `value_num` is NULL.
+
 blob
 ====
 For each `test_item` there may be multiple JSON `blob`.  blob has two foreign keys, `record`
@@ -62,6 +69,13 @@ log
 ===
 A large string that represents the `log_bullet()` messages that appear in the GUI.  This
 represents what was shown to the operator during the test.
+
+The log ends with the result summary line, such as `PASS Duration`.  When the test fails, it is
+followed by the `fid` and `msg` of each failed test item, see :ref:`prism_programs:Binning Failures`.
+Script errors, such as a resource that cannot be opened, are also in the log.
+
+The log is text, so it is not easy to query with SQL.  When a binning code (`fid`) is needed in SQL,
+for example for a failure Pareto, also store it as a measurement.
 
 jsonb
 =====
@@ -104,13 +118,13 @@ An SQL script that will list all the measurements for a given set of records tha
 
     -- Measurement Stats for all test measurements
     select m.name,
-           count(m.value) count_val,
-           AVG(CAST(m.value as Float)) avg_val,
-           stddev(CAST(m.value as Float)) std_val,
-           min(CAST(m.value as Float)) min_val,
-           max(CAST(m.value as Float)) max_val
+           count(m.value_num) count_val,
+           avg(m.value_num) avg_val,
+           stddev(m.value_num) std_val,
+           min(m.value_num) min_val,
+           max(m.value_num) max_val
     from measurement m join record on m.record_id = record.id
-    where m.unit not in ('STR', 'Boolean', 'None')
+    where m.value_num is not null
            -- add/remove filters as required, see schema for fields
            AND record.info_product = 'myproduct'
            AND record.info_bom = 'mybom'
