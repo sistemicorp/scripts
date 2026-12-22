@@ -349,194 +349,16 @@ Settings.JSON File
 * `site_key` must be set, and must be the same on every computer in the deployment.  It encrypts
   the scripts package, the manifest, travellers and results.  It must be at least 16
   characters, and the demo value only works with `"demo": true`.  Generate a key with `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`.
-* `max_runners` is the number of scripts that can be loaded at the same time, each in its own
-  test portal.  The default is 1.  Set it above 1 only when Lente and the scripts package
-  support it.
-* `rest_api_token` turns on the REST API of a Prism, which is off by default, see
-  :ref:`prism_drivers:rest`.  Set it only on stations that need it.
-* To check `site_key`, each Prism/Lente logs a `site_key fingerprint` at startup, which is the same
-  on every computer when the keys match.  The fingerprint does not reveal the key.  The Lente
-  Station Manager `Site Key` column shows `Mismatch` or `Not set` in red, and a station with a
-  different key shows a `site_key does not match Lente` notice.
 
 
-::
-
-        // This file is NOT propagated by Lente to Prism stations.
-        // For each Prism/Lente install, this file should be modified as required.
-        // See https://sistemicorp.github.io/scripts/build/html/_deployment.html#settings-json-file
-        {
-          // turn on demo mode.  Creates test user accounts, ...
-          // remove line, or set to false to disable demo mode
-          "demo": true,
-
-          // Number of test scripts that can be loaded at the same time, default 1
-          // - each script needs its own hardware, see the Drivers page, Hardware in Use
-          "max_runners": 1,
-
-          // On startup optionally specify to load a traveller
-          //"load_traveller": "public/traveller/traveller_TZ6T.pdf",
-          //"load_user": "operator@here.com",
-
-          // Site key, must be the same on every Prism/Lente in the deployment
-          // - encrypts the scripts package, manifest, travellers and results
-          // - the demo value only works with "demo": true, generate a real one with
-          //   python3 -c "import secrets; print(secrets.token_urlsafe(24))"
-          "site_key": "demo-site-key-change-me",
-
-          // Result JSON file encryption, uses site_key
-          // - a valid license file is required to encrypt results
-          "result_encrypt": false,
-
-          // By default results that are sent to Lente are backed up
-          // locally, to disable this backup uncomment
-          //"result_bkup_dir": null,
-
-          // Result JSON files be backed up as encrypted, <true|false>,
-          // If the results were not encrypted by Prism, they won't be ecrypted by Lente
-          "results_bkup_encrypted": false,
-
-          // Use https secure transport, requires public/cert.pem and public/key.pem files
-          // For Lente & Prism stations, all must be configured the same,
-          // with the same cert.pem/key.pem on every station
-          "use_https": false,
-
-          // REST API, lets a program on the LAN start scripts that use the rest driver
-          // - off unless this token is set, at least 16 characters, clients send it with each request
-          // - a different value than the other passwords, generate one with
-          //   python3 -c "import secrets; print(secrets.token_urlsafe(24))"
-          //"rest_api_token": "",
-
-          // Manifest (enable/disable) checking
-          // Validates "public/prism" contents (sent by Lente)
-          // create manifest.exclude to list file exclusions
-          "manifest_check": false,
-
-          // network interface to use, used by VPNs
-          //"net_iface": "tun0",
-
-          // Send log files on startup for diagnostic purposes
-          "send_logs_on_startup": true,
-
-          // Health checks
-          // Levels: Warn, Error, Critical (case insensitive)
-          // "Warn" and "Error" only appear in the notification log
-          // "Critical" additionally prevents new test sessions from starting on Prism,
-          // and Lente refuses result uploads
-          // First rule that matches for each health check is reported
-          "health_checks": {
-            "disk_space": {
-              "enable": true,
-              "rules": [
-                // free format: <value> [MB|GB|%]
-                {"free": "10%",    "level": "Critical"},
-                {"free": "100 MB", "level": "Error"},
-                {"free": "200 MB", "level": "Warn"}
-              ]
-            }
-          },
-
-          // OPCUA Configuration
-          "opcua_server": {
-            "enable": false,
-            "security_policies":[
-              "NoSecurity",
-              "Basic256Sha256_Sign",
-              "Basic256Sha256_SignAndEncrypt"
-            ],
-            "certificates": {
-              "enable": false,
-              // "path": "public",
-              // "certificate_file": "cert.pem",
-              // "private_key_file": "key.pem",
-            }
-          },
-
-          // automatically sync public (scripts) folder
-          // Lente: will sync all downstream clients
-          // Prism: will sync with upstream Lente
-          "auto_sync_scripts": true,
-
-          // ------------------------------------------------------------------
-          // Below are only used by Lente and can be removed for Prism stations
-
-          // Enter IP Address:port, example "http://35.123.432.190:6595"
-          // Use null to disable upstream sending.
-          // Enrol this Lente with the upstream Lente in its Station Manager.
-          "result_server_url": null,
-
-          // This Lente computer is pyramid root and creates manifest
-          "root_authority": true,
-
-          // maximum size (MB, uncompressed) of the scripts package sent to stations,
-          // see public/prism/scripts_zip.exclude to exclude files
-          //"scripts_zip_max_mb": 100,
-
-          // maximum size (MB) of one upload of results from a station, a station sends up to 10
-          // results at a time.  Larger uploads are refused and stay on the station
-          //"upload_max_mb": 20,
-
-          // maximum number of stations on record that are only known from downstream Lentes.  When it
-          // is reached their new stations are not listed, remove offline stations in the Station
-          // Manager to make room
-          //"max_stations": 50,
-
-          "postgres": {
-            // resultbasekeysv1 is the name of the dB and cannot be changed
-            "resultbasekeysv1": {
-              // !! Change "pw" to a real password for a real deployment,
-              // !! This user/pw must match your postgres deployment too,
-              "user": "postgres",
-              "pw": "qwerty",
-              // ip address of the postgres database, use `127.0.0.1` if locahost
-              "ip": "127.0.0.1"
-            }
-          }
-        }
-
-
-
-For Prism stations, a number of items can be removed per the comments, which will make
-the file smaller and easier to manage.
-
-* see :ref:`HTTPS <https>` for creating necessary files if using HTTPS feature
-* `health_checks` applies to Prism and Lente, see :ref:`Health Checks <health-checks>`.
-  `results_bkup_encrypted` is used by Lente only
-* On Prism, `result_server_url` is always set from the `--server` flag of `prism.sh`
-* `auto_sync_scripts` also applies to Prism stations, keep it in the Prism file.  When it is
-  `true` on a Prism, its Lente installs new scripts on it automatically.
-* `send_logs_on_startup` applies to Prism and Lente.  When `true`, the station's log files are sent
-  each time it starts, the same as pressing `Send Logs` in the `Admin` menu.  This is useful for
-  remote diagnostics.
-
-  * The logs are sent as a result record, and are found in Lente `Result Search` under the script
-    name `PRISMSENDLOG_startup` or `LENTESENDLOG_startup` (`..._ui` when sent from `Send Logs`).
-    The station's computer name is in the `location` field.
-  * The three newest log files are sent: the current one and its two newest rotated copies.
-    Older copies stay on the station.
-  * Log files larger than 1 MB are skipped, and an error notice names each skipped file.
+See :doc:`settings.json <settings_json>` for every setting, starter files for Prism and Lente, and the
+example file.
 
 
 Other Settings
 ==============
 
-These optional settings are not in the example file, the defaults are shown.
-
-::
-
-    // seconds without activity before a logged in user is no longer reported as active,
-    // an active user blocks Sync Users and Sync Script to that station (Prism and Lente)
-    // - the user must then log in again, use 0 to disable
-    // - Prism: time does not count while a test is running, it starts when the test ends
-    "session_inactive_timeout_s": 600,
-
-    // hours before a browser login expires and the user must log in again (Prism and Lente)
-    "browser_credentials_timeout_h": 168,
-
-    // Prism only: Test Portal throughput chart, seconds per bar and number of bars
-    "result_stats_time_bucket": 600,
-    "result_stats_max_buckets": 20
-
+The settings that are not in the example file are also in :doc:`settings.json <settings_json>`.
 
 As noted in the comments of the settings file, this file is NOT deployed as part of the
 scripts synchronization that Lente does through station management.  The settings file is
@@ -622,7 +444,7 @@ Lente Git Pull
 The root Lente (`"root_authority": true`) can update its scripts from GitHub with the `git pull`
 button on the `Station Manager` page.  The button is shown to ADMIN users only.  With
 `auto_sync_scripts` on, Lente then syncs the new scripts to its stations, see
-:ref:`settings.json <deploy-settings-file>`.
+:doc:`settings.json <settings_json>`.
 
 Lente runs in a Docker container that has no git access, so the pull is done on the host computer
 by the helper script `public/git_pull_watcher.sh`.  The button creates the file
@@ -679,7 +501,7 @@ the comments at the top of `public/git_pull_watcher.sh`.
 Health Checks
 *************
 
-When enabled/specified in `settings.json` (see example above) Prism and Lente perform health checks.
+When enabled/specified in :doc:`settings.json <settings_json>` Prism and Lente perform health checks.
 Each check result is shown in the notification log, at the severity of the first rule that fails.
 
 The `disk_space` check compares the free disk space against each rule, in order.  Prism checks

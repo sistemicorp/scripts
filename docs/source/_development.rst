@@ -90,7 +90,7 @@ private repo, and merge it into your branch,
 * If you changed a Sistemi driver, merge carefully, or copy the driver into a folder of your own
   so later updates don't conflict.
 * Keep the deployment `settings.json` files outside of `public`, see
-  :ref:`settings.json <deploy-settings-file>`.  The example `public/settings.json` may change
+  :doc:`settings.json <settings_json>`.  The example `public/settings.json` may change
   in an update.
 * An update to a new Prism/Lente major or minor version (for example `0.8` to `0.9`) can need
   changes to your deployment, read the :doc:`Migration Guide <_version_history>` first.

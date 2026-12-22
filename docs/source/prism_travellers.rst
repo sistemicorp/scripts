@@ -68,7 +68,7 @@ For example see `public/prism/scripts/example/prod_v0/prod_0.scr`,
 Auto Load Traveller
 *******************
 
-The :ref:`settings.json <deploy-settings-file>` can specify a traveller that is automatically loaded when
+The :doc:`settings.json <settings_json>` can specify a traveller that is automatically loaded when
 Prism boots up and the indicated user logs in.
 This lets a Prism computer boot into a test with no setup.
 

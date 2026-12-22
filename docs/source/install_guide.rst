@@ -86,7 +86,7 @@ changing it in this command later has no effect.
 * leave ``"demo": true`` for now, it is needed to make the first account
 
 This file now has secrets.  Don't commit it.  See
-:ref:`settings.json <deploy-settings-file>` for all the settings.
+:doc:`settings.json <settings_json>` for all the settings.
 
 **License.**  Save your license file as `public/sistemi.lic`.  Lente sends it to the stations.
 
