@@ -1,5 +1,9 @@
 # Sistemi Prism Demo Example Scripts
 
+## first_test
+* A small board test, the start of Your First Test in the documentation
+* Uses the "fake" HWDRV and pretend readings, no hardware is needed
+
 ## prod_v0
 * Three examples
   * prod_0

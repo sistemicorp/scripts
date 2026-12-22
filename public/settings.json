@@ -65,9 +65,10 @@
       "enable": true,
       "rules": [
         // free format: <value> [MB|GB|%]
-        {"free": "10%",    "level": "Critical"},
-        {"free": "100 MB", "level": "Error"},
-        {"free": "200 MB", "level": "Warn"}
+        // most severe first, the first rule that matches is used
+        {"free": "5%",  "level": "Critical"},
+        {"free": "10%", "level": "Error"},
+        {"free": "20%", "level": "Warn"}
       ]
     }
   },

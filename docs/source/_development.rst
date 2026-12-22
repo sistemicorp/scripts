@@ -170,7 +170,7 @@ Install dependencies from `requirements.txt` into a virtual environment,
 
 ::
 
-        sudo apt install python3.12-dev python3.12-venv
+        sudo apt install build-essential libasound2-dev python3.12-dev python3.12-venv
         cd ~/git/scripts
         python3.12 -m venv .venv
         source .venv/bin/activate

@@ -35,7 +35,7 @@ Start Here
      - :doc:`Operator Guide <operator_guide>`, :doc:`Line Lead Guide <line_lead_guide>`,
        :doc:`Travellers <prism_travellers>`
    * - Write tests for your product
-     - :doc:`Software Architecture <prism_sw_arch>`, :doc:`Scripts <prism_scripts>`,
+     - :doc:`Your First Test <first_test>`, :doc:`Scripts <prism_scripts>`,
        :doc:`Programs <prism_programs>`, :doc:`Prism Assistant <_assistant>`
 
 Questions?  Email info@sistemi.ca.
@@ -79,6 +79,7 @@ Questions?  Email info@sistemi.ca.
    :hidden:
    :caption: Test Development
 
+   first_test
    prism_sw_arch
    _development
    prism_scripts

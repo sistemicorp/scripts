@@ -146,9 +146,9 @@ In the same folder make `settings.json`, with your `site_key`.  The same file wo
         "disk_space": {
           "enable": true,
           "rules": [
-            {"free": "10%",    "level": "Critical"},
-            {"free": "100 MB", "level": "Error"},
-            {"free": "200 MB", "level": "Warn"}
+            {"free": "5%",  "level": "Critical"},
+            {"free": "10%", "level": "Error"},
+            {"free": "20%", "level": "Warn"}
           ]
         }
       }

@@ -173,7 +173,7 @@ Disk Space Rules
 ****************
 
 The rules are checked in order, and the first one that fails is used, so put the most severe first and
-give the others larger values.  This example warns twice before testing stops,
+give the others larger values.  These rules warn twice before testing stops,
 
 ::
 
@@ -191,11 +191,6 @@ give the others larger values.  This example warns twice before testing stops,
 * `free` is a number with `MB`, `GB` or `%`
 * `Warn` and `Error` only show a notice.  `Critical` also stops new tests on a Prism, and a Lente
   refuses results until there is space
-
-.. note::
-
-   The rules in the example `settings.json` have ``10%`` as `Critical` first, then ``100 MB`` and ``200 MB``.  On
-   a disk larger than 2 GB, 10% is more than 200 MB, so the first message is already `Critical`.
 
 See :ref:`Health Checks <health-checks>` for when the checks run.
 

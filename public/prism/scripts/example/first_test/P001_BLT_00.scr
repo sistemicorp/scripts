@@ -1,0 +1,29 @@
+// P001 Board Level Test (BLT)
+{
+  "info": {
+    "product": "P001",
+    "bom": "B00012-001",
+    "lot": "L0001",
+    "location": "FACTORY1"
+  },
+  "config": {
+    "fail_fast": true,
+    "drivers": ["public.prism.drivers.fake.hwdrv_fake"]
+  },
+  "tests": [
+    {
+      "module": "public.prism.scripts.example.first_test.P001_BLT",
+      "options": {},
+      "items": [
+        {"id": "BLT000_SETUP",    "enable": true },
+        {"id": "BLT100_voltage",  "enable": true, "name": "V3V3", "min": 3200, "max": 3400,
+                                  "fail": [{"fid": "BLT100-1", "msg": "V3V3 out of range: check U1"}]},
+        {"id": "BLT100_voltage",  "enable": true, "name": "V1V8", "min": 1725, "max": 1875,
+                                  "fail": [{"fid": "BLT100-2", "msg": "V1V8 out of range: check U2"}]},
+
+        // always runs, also after a fail
+        {"id": "BLT990_TEARDOWN", "enable": true }
+      ]
+    }
+  ]
+}
