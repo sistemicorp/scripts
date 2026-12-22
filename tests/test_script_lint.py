@@ -152,6 +152,14 @@ def test_example_scripts_have_no_errors(scr):
     # [Unhappy] code after item_end in the try can raise into a handler that ends again
     ("ctx = self.item_start()\ntry:\n    self.item_end()\n    go()\n"
      "except Exception:\n    self.item_end('FAIL')", "item_end() may already have been called"),
+    # [Unhappy] item_end in the try and again in the finally
+    ("ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n"
+     "finally:\n    self.item_end()", "item_end() may already have been called"),
+    ("ctx = self.item_start()\ntry:\n    self.item_end()\n    return\n"
+     "finally:\n    self.item_end()", "item_end() may already have been called"),
+    # [Unhappy] the handler falls through without item_end, the finally only cleans up
+    ("ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n"
+     "except ValueError:\n    pass\nfinally:\n    close()", "can return without item_end()"),
     # [Unhappy] a loop that may not run leaves item_end unreached
     ("ctx = self.item_start()\nfor i in x:\n    self.item_end()\n    return",
      "can return without item_end()"),
@@ -168,6 +176,11 @@ def test_item_start_end_paths(lint, body, expect):
     "except Exception:\n    self.item_end('FAIL')",
     # [Edge] item_end in finally
     "ctx = self.item_start()\ntry:\n    go()\nfinally:\n    self.item_end()",
+    # [Edge] item_end in the try, the finally only cleans up
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\nfinally:\n    close()",
+    # [Edge] the same, an exception that is not handled goes on after the finally
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n"
+    "except ValueError:\n    self.item_end('FAIL')\nfinally:\n    close()",
     # [Edge] a while True loop only leaves by return
     "ctx = self.item_start()\nwhile True:\n    if self.sleep(1):\n        self.item_end()\n"
     "        return",
@@ -443,3 +456,64 @@ def test_subs_used_and_defined(lint):
     findings = lint(script=script, subs_applied=False)
     assert "%%Lot is used but not defined" in _msgs(errors(findings))
     assert "defined but not used" in _msgs(warnings(findings))
+
+
+def _file_script(file, sub_type="str"):
+    """ SETUP item with a "file" field, and one sub, Ver """
+    script = _one_item("SETUP", file=file)
+    script["subs"] = {"Ver": {"title": "Version", "type": sub_type, "widget": "textinput"}}
+    return script
+
+
+@pytest.mark.parametrize("file", ["fw_%%Ver.hex", "%%Ver.hex", "%%Ver/%%Ver"])
+def test_subs_inside_a_string(lint, file):
+    # [Edge] a str sub is replaced anywhere in a string, so it is used
+    assert lint(script=_file_script(file), subs_applied=False) == []
+
+
+@pytest.mark.parametrize("file, name", [
+    ("fw_%%Vre.hex", "Vre"), ("%%Vre.hex", "Vre"), ("%%Ver_%%Lot", "Ver_"), ("%%", "")])
+def test_subs_inside_a_string_not_defined(lint, file, name):
+    # [Unhappy] a typo in a sub that is only part of a string
+    findings = lint(script=_file_script(file), subs_applied=False)
+    assert "%%{} is used but not defined".format(name) in _msgs(errors(findings))
+
+
+def test_num_sub_inside_a_string_warns(lint):
+    # [Unhappy] a num sub only replaces the whole string "%%Ver"
+    findings = lint(script=_file_script("fw_%%Ver.hex", "num"), subs_applied=False)
+    assert [str(f) for f in findings] == [
+        "WARN tests: num sub %%Ver is not replaced inside a longer string, fw_%%Ver.hex"]
+    assert lint(script=_file_script("%%Ver", "num"), subs_applied=False) == []
+
+
+def test_inner_num_sub_inside_a_string_warns(lint):
+    # [Unhappy] the same for an inner sub
+    script = _subs_script(copy.deepcopy(SUBS), min_arg="at %%Min")
+    assert "num sub %%Min is not replaced inside a longer string, at %%Min" in \
+        _msgs(warnings(lint(script=script, subs_applied=False)))
+
+
+@pytest.mark.parametrize("file, expect", [
+    ("%%Ver.hex", "ERROR tests: substitution %%Ver.hex was not replaced"),
+    # [Edge] may be text that is not a sub, Prism must not reject the script
+    ("fw_%%Ver.hex", "WARN tests: substitution in fw_%%Ver.hex was not replaced"),
+])
+def test_leftover_sub_inside_a_string(lint, file, expect):
+    # [Unhappy]
+    assert [str(f) for f in lint(script=_file_script(file))] == [expect]
+
+
+def test_leftover_plain_percent_is_accepted(lint):
+    # [Edge] "%%" that is not followed by a name
+    assert lint(script=_file_script("100%% ok")) == []
+
+
+@pytest.mark.parametrize("config", [None, "text"])
+def test_script_without_config_is_reported(lint, config):
+    # [Unhappy] a script that is still being written, the linter ended in a KeyError
+    script = copy.deepcopy(SCRIPT)
+    del script["config"]
+    if config is not None:
+        script["config"] = config
+    assert any(f.level == "ERROR" and f.where == "config" for f in lint(script=script))

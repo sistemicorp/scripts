@@ -31,7 +31,7 @@ LEVEL_ERROR = "ERROR"
 LEVEL_WARN = "WARN"
 
 SUB_MARK = "%%"
-SUB_TOKEN_RE = r'"%%(\w+)"'
+SUB_RE = SUB_MARK + r"(\w+)"  # anywhere in a string, a str sub is replaced there too
 SUB_TYPES = ("str", "num")
 SUB_WIDGETS = ("textinput", "select")
 SUB_KEYS = ("title", "type", "widget", "regex", "choices", "default", "subs")
@@ -214,6 +214,10 @@ def _lint_leftover_subs(script, out):
             if _is_sub(v):
                 out.append(Finding(LEVEL_ERROR, key,
                                    "substitution {} was not replaced".format(v)))
+            elif isinstance(v, str) and re.search(SUB_RE, v):
+                # may be text that is not a sub, so not an error
+                out.append(Finding(LEVEL_WARN, key,
+                                   "substitution in {} was not replaced".format(v)))
 
 
 def _lint_subs(script, out):
@@ -224,6 +228,8 @@ def _lint_subs(script, out):
         return
     defined = set(subs)
     inner_defined = set()
+    nums = {key for key, sub in subs.items()
+            if isinstance(sub, dict) and sub.get("type") == "num"}
     for key, sub in subs.items():
         where = "subs.{}".format(key)
         if not re.fullmatch(r"\w+", key):
@@ -281,14 +287,25 @@ def _lint_subs(script, out):
                         or ival.get("type") not in SUB_TYPES:
                     out.append(Finding(LEVEL_ERROR, "{}.{}".format(iwhere, ikey),
                                        'must be {"val": <value>, "type": "str|num"}'))
+                elif ival["type"] == "num":
+                    nums.add(ikey)
 
     used = set()
     for key, value in script.items():
         if key == "subs":
             continue
         for v in _walk_values(value):
-            if _is_sub(v):
-                used.add(v[len(SUB_MARK):])
+            if not isinstance(v, str):
+                continue
+            names = re.findall(SUB_RE, v)
+            if _is_sub(v) and not re.match(SUB_RE, v):  # "%%" without a name
+                names.append(v[len(SUB_MARK):])
+            used.update(names)
+            for name in names:
+                if name in nums and v != SUB_MARK + name:
+                    out.append(Finding(LEVEL_WARN, key,
+                                       "num sub %%{} is not replaced inside a longer string, "
+                                       "{}".format(name, v)))
     for name in sorted(used - defined - inner_defined):
         out.append(Finding(LEVEL_ERROR, "subs", "%%{} is used but not defined".format(name)))
     for name in sorted((defined | inner_defined) - used):
@@ -405,6 +422,9 @@ def _lint_code(script, root, out):
         if found is None:
             continue
         path, methods = found
+        # a missing config section is already reported
+        config = script.get("config")
+        config = config if isinstance(config, dict) else {}
         for i_idx, item in enumerate(test["items"]):
             fn = methods.get(item["id"])
             iwhere = "tests[{}].items[{}] {}".format(t_idx, i_idx, item["id"])
@@ -414,7 +434,7 @@ def _lint_code(script, root, out):
                 continue
             later = {i for t, ii, i in items_after if (t, ii) > (t_idx, i_idx)}
             ctx = {"item": item, "options": test.get("options", {}),
-                   "config": script["config"], "later": later}
+                   "config": config, "later": later}
             for line, level, msg in _MethodLint(fn, ctx).run():
                 out.append(Finding(level, "{}:{} {}".format(_rel(path), line, item["id"]), msg))
 
@@ -596,9 +616,10 @@ class _MethodLint:
             self._lint_handler(handler)
             out |= self._block(handler.body, handler_in)
         if stmt.finalbody:
-            # finally runs on every path, but only falls through if the try did
-            final = self._block(stmt.finalbody, out | handler_in)
-            out = final if out else set()
+            # finally runs on every path, but only falls through if the try did, an
+            # exception that is not handled goes on after it
+            self._block(stmt.finalbody, out | handler_in)
+            out = self._block(stmt.finalbody, out)
         return out
 
     def _lint_handler(self, handler):
