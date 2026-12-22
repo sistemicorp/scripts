@@ -20,8 +20,10 @@ usage () {
 
 PING=/result/resultbasekeysv1/ping
 UPLOAD=/result/resultbasekeysv1
+ENROLL=/station/enroll
 OTHER_ORIGIN=https://not-allowed.invalid
 TOO_LARGE=10000000000  # bytes, more than any PROXY_MAX_BODY
+ENROLL_TRIES=30        # more than the proxy allows at once
 TIMEOUT_S=10
 NO_REPLY=000           # curl's code when nothing came back
 PRIVATE_PORTS="6595 5432"
@@ -81,17 +83,30 @@ echo "Station paths answer, with CORS headers on errors too"
 expect "preflight, allowed origin"   OPTIONS "$PING"   204 allow "${PREFLIGHT[@]}"
 expect "preflight, other origin"     OPTIONS "$PING"   204 deny  "${PREFLIGHT[@]}"
 expect "upload preflight"            OPTIONS "$UPLOAD" 204 allow "${PREFLIGHT[@]}"
-expect "ping without password"       POST "$PING"      403 allow
+expect "ping without credential"     POST "$PING"      403 allow
 expect "ping, other origin"          POST "$PING"      403 deny
-expect "upload without password"     POST "$UPLOAD"    403 allow
+expect "upload without credential"   POST "$UPLOAD"    403 allow
 expect "upload too large"            POST "$UPLOAD"    413 allow --http1.1 \
     -H "Content-Length: $TOO_LARGE" --data-binary x
+expect "enrolment preflight"         OPTIONS "$ENROLL" 204 allow "${PREFLIGHT[@]}"
+expect "enrolment without code"      POST "$ENROLL"    400 allow
+expect "enrolment too large"         POST "$ENROLL"    413 allow --http1.1 \
+    -H "Content-Length: $TOO_LARGE" --data-binary x
+# uses up the enrolments of this address for the next minute
+for ((i = 0; i < ENROLL_TRIES; i++)); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT_S" "${curl_opts[@]}" \
+      -X POST "$url$ENROLL")
+  [[ $code == 429 ]] && break
+done
+[[ $code == 429 ]] && pass "enrolment is rate limited" \
+    || fail "enrolment is rate limited" "got $code after $ENROLL_TRIES requests"
 
 echo "Nothing else answers"
 expect "ping by GET"                 GET "$PING"       405 -
 expect "upload by GET"               GET "$UPLOAD"     405 -
+expect "enrolment by GET"            GET "$ENROLL"     405 -
 for path in / /docs /openapi.json /serverScripts /prism.sh /health /login /_nicegui/ \
-    "$PING/" "$UPLOAD/x" /RESULT/resultbasekeysv1/ping; do
+    "$PING/" "$UPLOAD/x" "$ENROLL/" /station /RESULT/resultbasekeysv1/ping; do
   expect "hidden $path"              GET "$path"       404 -
 done
 expect "hidden by .."                GET "$PING/../../../serverScripts" 404 - --path-as-is

@@ -70,7 +70,8 @@ screenshots.
   `public/VERSION`
 * Station Manager user sync matches users by email.  Synced users that are left out of a later
   sync are deactivated on the station.
-* Station requests are refused when no station password is configured
+* Each station is enrolled with Lente by an admin, and can be revoked on its own, see
+  :ref:`Station Enrolment <station-enrolment>`
 * Vendor programming tools are no longer bundled, see Migration Guide below
 * Lente DASHBOARD role, a read-only results viewer that is not logged out when idle,
   see :doc:`Accounts <lente_accounts>`
@@ -313,7 +314,7 @@ Bug fixes,
 * [BUGFIX] Stations with `auto_sync_scripts` off were treated as on by Lente
 * [BUGFIX] Auto script sync could start more than one sync for a station, and its timer
   was not reset
-* [BUGFIX] Lente to upstream Lente result uploads used the wrong password (`lente_lente_pw`)
+* [BUGFIX] Lente to upstream Lente result uploads used the wrong password
 * [BUGFIX] Prism and Lente were slow to exit on shutdown
 * [BUGFIX] After a test item timeout, the teardown item's waits and prompts were skipped and it
   was recorded as an error
@@ -400,8 +401,7 @@ Migration Guide
   after an update.
 * A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
   twice now fails the script `Validate`, remove the extra entry.
-* `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise
-  all station requests are refused.  See :ref:`settings.json <deploy-settings-file>`.
+* Every station must be enrolled, see :ref:`Moving to Station Enrolment <migrate-enrolment>`.
 * `manifest_pw` is no longer used and can be removed from `settings.json`.
 * Copy the updated `hooks/pre-commit` into your scripts repo's `.git/hooks`, see
   :doc:`Development <_development>`.
@@ -429,6 +429,32 @@ Migration Guide
   (for example `public.prism.scripts.example.BOND_v0.bond_P00xx`) must use the new item ids, see
   the example's `.scr` files, and `prism_dev.py --lint` lists the old ones.  Copies of the
   examples in your own folders are not affected.
+
+
+.. _migrate-enrolment:
+
+Moving to Station Enrolment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+`prism_lente_pw` and `lente_lente_pw` are no longer used.  Each station is enrolled instead, see
+:ref:`Station Enrolment <station-enrolment>`.  Upgrade every Lente and station of a site at the
+same time, versions before and after this change don't work together.
+
+#. Write down the image tags in use, and keep a copy of each `settings.json`.
+#. Let the stations send their staged results to Lente.  Results made during the upgrade stay on
+   the station, and are sent after it is enrolled.
+#. Upgrade the top Lente first, then each downstream Lente.  For a Lente behind the proxy update
+   `scripts` too, then run `./proxy.sh update`, `./proxy.sh stop` and `./proxy.sh start`, and
+   check it with `./check_exposed.sh`.
+#. Enrol each downstream Lente with its upstream Lente.
+#. Upgrade each Prism and browser station, and enrol it with its own Lente.
+#. Remove `prism_lente_pw` and `lente_lente_pw` from every `settings.json`.
+#. Check each Lente's `Station Manager`: every station is Active under `Station Credentials`, is
+   in the station list with a recent `Last Ping`, and has sent its staged results.
+#. Back up `public/stations.sqlite` and `public/.env` of each Lente.
+
+To go back, start the previous image tags on every Lente and station, with the copies of
+`settings.json`.
 
 
 *********

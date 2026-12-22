@@ -1,4 +1,4 @@
-# Lente behind a reverse proxy: the proxy exposes only the station ping and upload.
+# Lente behind a reverse proxy: the proxy exposes only the station paths.
 # Use proxy.sh (setup, start, stop, check); it writes .env and generated/.
 name: lente
 

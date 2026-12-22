@@ -105,7 +105,8 @@ Send all the stored results to Lente, without running a script,
 It prints how many results were sent and how many are left.  Results that are left stay stored,
 run the command again to retry.
 
-`prism_lente_pw` in `settings.json` must match Lente, as for any Prism.
+The station must be enrolled with Lente, as for any Prism, see
+:ref:`Station Enrolment <station-enrolment>`.
 
 
 Exit Codes

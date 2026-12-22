@@ -67,19 +67,20 @@ API_ALIASES = {
 # settings.json checks
 SECRET_KEYS = ("prism_lente_pw", "lente_lente_pw", "site_key", "manifest_pw",
                "result_encrypt_pw", "rest_api_token")
-EXAMPLE_PASSWORDS = {"prism_lente_pw": "mysecret1", "lente_lente_pw": "mysecret3"}
 EXAMPLE_POSTGRES_PW = "qwerty"
 SITE_KEY_DEMO = "demo-site-key-change-me"
 SITE_KEY_MIN_LEN = 16
 REST_TOKEN_KEY = "rest_api_token"
 REST_TOKEN_MIN_LEN = 16
 OBSOLETE_KEYS = {
+    "prism_lente_pw": "no longer used, each station enrols with Lente, remove it",
+    "lente_lente_pw": "no longer used, a Lente enrols with its upstream Lente, remove it",
     "manifest_pw": "no longer used since 0.9, remove it",
     "result_encrypt_pw": "replaced by site_key in 0.9, remove it",
     "use_rpc_over_status_updates": "removed in 0.9, Lente sends actions in the ping reply",
 }
 HTTPS_FILES = ("cert.pem", "key.pem")
-LENTE_ONLY_KEYS = ("postgres", "root_authority", "result_server_url", "lente_lente_pw")
+LENTE_ONLY_KEYS = ("postgres", "root_authority", "result_server_url")
 LEVEL_ERROR = "ERROR"
 LEVEL_WARN = "WARN"
 LEVEL_INFO = "INFO"
@@ -423,14 +424,6 @@ def check_settings(path=None, role=None, root=None):
     def add(level, msg):
         out.append(f"{level} {msg}")
 
-    for key in ("prism_lente_pw",):
-        if not s.get(key):
-            add(LEVEL_ERROR, f"{key} is not set, all station requests are refused")
-        elif s.get(key) == EXAMPLE_PASSWORDS[key] and not demo:
-            add(LEVEL_WARN, f"{key} is the example value, set a real password")
-        else:
-            add(LEVEL_OK, f"{key} is set")
-
     site_key = s.get("site_key")
     if not isinstance(site_key, str) or not site_key:
         add(LEVEL_ERROR, "site_key is not set")
@@ -465,10 +458,7 @@ def check_settings(path=None, role=None, root=None):
         elif pg.get("pw") == EXAMPLE_POSTGRES_PW and not demo:
             add(LEVEL_WARN, "postgres pw is the example value, set a real password")
         if s.get("result_server_url"):
-            if not s.get("lente_lente_pw"):
-                add(LEVEL_ERROR, "result_server_url is set but lente_lente_pw is not")
-            elif s.get("lente_lente_pw") == EXAMPLE_PASSWORDS["lente_lente_pw"] and not demo:
-                add(LEVEL_WARN, "lente_lente_pw is the example value, set a real password")
+            add(LEVEL_INFO, "result_server_url is set, enrol with it in the Station Manager")
         if "root_authority" not in s:
             add(LEVEL_INFO, "root_authority is not set, true for the top Lente of your scripts")
     else:
@@ -481,8 +471,8 @@ def check_settings(path=None, role=None, root=None):
     if "health_checks" not in s:
         add(LEVEL_INFO, "health_checks is not set, no disk space checks")
 
-    head = (f"{full} (checked as {role}, values are not shown).  Also check the keys "
-            "that must match Lente: site_key, prism_lente_pw.")
+    head = (f"{full} (checked as {role}, values are not shown).  Also check that "
+            "site_key matches Lente.")
     return "\n".join([head] + out)
 
 

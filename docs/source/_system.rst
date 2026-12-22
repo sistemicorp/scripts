@@ -44,7 +44,8 @@ Notes:
   * this computer should have a fixed IP address as every Prism is configured
     to look for Lente
   * Lente can be configured to send its results upstream to another Lente
-    (`result_server_url` and `lente_lente_pw` in :ref:`settings.json <deploy-settings-file>`)
+    (`result_server_url` in :ref:`settings.json <deploy-settings-file>`), after it is
+    :ref:`enrolled <station-enrolment>` there
   * Lente can be run in the cloud
 
     * Local Lente can be configured to send their results upstream to a cloud

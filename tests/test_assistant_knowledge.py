@@ -62,7 +62,6 @@ SETTINGS_GOOD = """\
   // comment
   "demo": false,
   "site_key": "0123456789abcdefXYZ",
-  "prism_lente_pw": "a-real-password",
   "auto_sync_scripts": true,
   "health_checks": {}
 }
@@ -216,21 +215,19 @@ def test_check_settings_good(repo):
 def test_check_settings_never_shows_values(repo):
     out = pk.check_settings(root=repo)
     assert "0123456789abcdefXYZ" not in out
-    assert "a-real-password" not in out
 
 
 @pytest.mark.parametrize("settings, expect", [
-    ('{"demo": false, "prism_lente_pw": "x"}', "ERROR site_key is not set"),
-    ('{"demo": false, "site_key": "demo-site-key-change-me", "prism_lente_pw": "x"}',
+    ('{"demo": false}', "ERROR site_key is not set"),
+    ('{"demo": false, "site_key": "demo-site-key-change-me"}',
      "ERROR site_key is the demo value"),
-    ('{"site_key": "short", "prism_lente_pw": "x"}', "at least 16"),
-    ('{"site_key": "0123456789abcdefX"}', "ERROR prism_lente_pw is not set"),
-    ('{"site_key": "0123456789abcdefX", "prism_lente_pw": "mysecret1"}',
-     "WARN prism_lente_pw is the example value"),
+    ('{"site_key": "short"}', "at least 16"),
+    ('{"prism_lente_pw": "x"}', "INFO prism_lente_pw: no longer used"),
+    ('{"lente_lente_pw": "x"}', "INFO lente_lente_pw: no longer used"),
     ('{"rest_api_token": "short"}', "ERROR rest_api_token must be at least 16"),
     ('{"manifest_pw": "x"}', "INFO manifest_pw: no longer used"),
     ('{"use_https": true}', "ERROR use_https is on but cert.pem"),
-    ('{"postgres": {}, "result_server_url": "http://x"}', "lente_lente_pw is not"),
+    ('{"postgres": {}, "result_server_url": "http://x"}', "INFO result_server_url is set, enrol"),
 ])
 def test_check_settings_problems(repo, settings, expect):
     """[Unhappy]"""
@@ -241,7 +238,7 @@ def test_check_settings_problems(repo, settings, expect):
 def test_check_settings_demo_allows_examples(repo):
     """[Edge] the demo values are accepted with demo on, with a warning about demo"""
     write(repo, "public/settings.json",
-          '{"demo": true, "site_key": "demo-site-key-change-me", "prism_lente_pw": "mysecret1"}')
+          '{"demo": true, "site_key": "demo-site-key-change-me"}')
     out = pk.check_settings(root=repo)
     assert "ERROR" not in out
     assert 'WARN "demo": true' in out

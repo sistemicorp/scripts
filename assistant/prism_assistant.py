@@ -484,9 +484,9 @@ Help me plan and install my Prism/Lente deployment.
    Ask if any tests run without an operator, they can use headless mode instead of the Prism
    GUI, see docs/source/prism_headless.rst.
 3. Propose the computers, the Lente hierarchy, IP addresses, image tags, and which settings
-   are the same on every computer (site_key, prism_lente_pw).
-4. Give me the install steps for Lente, then for each Prism, and use check_settings on my
-   settings files.
+   are the same on every computer (site_key).
+4. Give me the install steps for Lente, then for each Prism with its enrolment, and use
+   check_settings on my settings files.
 """
 
 PROMPT_PRISM_COMPUTER = """\
