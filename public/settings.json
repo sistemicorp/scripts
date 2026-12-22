@@ -113,6 +113,14 @@
   // see public/prism/scripts_zip.exclude to exclude files
   //"scripts_zip_max_mb": 100,
 
+  // maximum size (MB) of one upload of results from a station, a station sends up to 10
+  // results at a time.  Larger uploads are refused and stay on the station
+  //"upload_max_mb": 20,
+
+  // maximum number of stations on record, online and offline.  When it is reached new
+  // stations are refused, remove offline stations in the Station Manager to make room
+  //"max_stations": 50,
+
   "postgres": {
     "resultbasekeysv1": {
       // !! Change "pw" to a real password for a real deployment,

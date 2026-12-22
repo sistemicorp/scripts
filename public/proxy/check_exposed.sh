@@ -83,8 +83,7 @@ expect "preflight, other origin"     OPTIONS "$PING"   204 deny  "${PREFLIGHT[@]
 expect "upload preflight"            OPTIONS "$UPLOAD" 204 allow "${PREFLIGHT[@]}"
 expect "ping without password"       POST "$PING"      403 allow
 expect "ping, other origin"          POST "$PING"      403 deny
-expect "upload without password"     POST "$UPLOAD"    403 allow \
-    -F "file=@/dev/null;filename=check.json"
+expect "upload without password"     POST "$UPLOAD"    403 allow
 expect "upload too large"            POST "$UPLOAD"    413 allow --http1.1 \
     -H "Content-Length: $TOO_LARGE" --data-binary x
 
