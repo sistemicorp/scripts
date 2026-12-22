@@ -466,9 +466,20 @@ examples in your own folders are not affected.</p></li>
 <a class="reference internal" href="_deployment.html#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.  Upgrade every Lente and station of a site at the
 same time, versions before and after this change don’t work together.</p>
 <ol class="arabic">
-<li><p>Write down the image tags in use, and keep a copy of each <cite>settings.json</cite>.</p></li>
-<li><p>Let the stations send their staged results to Lente.  Results made during the upgrade stay on
-the station, and are sent after it is enrolled.</p></li>
+<li><p>Prepare to go back.  Keep a copy of each <cite>settings.json</cite>, write down the <cite>scripts</cite> commit of
+each Lente, and on every computer give the image in use a second name.  Without it <cite>update</cite>
+replaces the <cite>latest</cite> image, and the old one may not be on Docker Hub.  <cite>docker ps</cite> shows the
+image in use, for example,</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">docker</span> <span class="n">tag</span> <span class="n">sistemicorp</span><span class="o">/</span><span class="n">prismng</span><span class="p">:</span><span class="n">latest</span> <span class="n">sistemicorp</span><span class="o">/</span><span class="n">prismng</span><span class="p">:</span><span class="n">before</span><span class="o">-</span><span class="n">enrol</span>
+<span class="n">docker</span> <span class="n">tag</span> <span class="n">sistemicorp</span><span class="o">/</span><span class="n">lente</span><span class="p">:</span><span class="n">latest</span> <span class="n">sistemicorp</span><span class="o">/</span><span class="n">lente</span><span class="p">:</span><span class="n">before</span><span class="o">-</span><span class="n">enrol</span>
+</pre></div>
+</div>
+</li>
+<li><p>Decide if any Prism computer gets a new name, and rename it before it is enrolled, see
+<a class="reference internal" href="_prodplan.html#prism-computer-names"><span class="std std-ref">Prism Computer Names</span></a>.  A computer renamed later must be enrolled
+again.</p></li>
+<li><p>Let the stations send their staged results to Lente, <cite>public/result/prism/stage</cite> is then empty.
+Results made during the upgrade stay on the station, and are sent after it is enrolled.</p></li>
 <li><p>Upgrade the top Lente first, then each downstream Lente.  For a Lente behind the proxy update
 <cite>scripts</cite> too, then run <cite>./proxy.sh update</cite>, <cite>./proxy.sh stop</cite> and <cite>./proxy.sh start</cite>, and
 check it with <cite>./check_exposed.sh</cite>.</p></li>
@@ -476,7 +487,8 @@ check it with <cite>./check_exposed.sh</cite>.</p></li>
 <li><p>Upgrade each Prism and browser station, and enrol it with its own Lente.  On a Prism, either</p>
 <ul>
 <li><p>get the new <cite>prism.sh</cite> from Lente, the one on the station can’t enrol, then enrol and start.
-Run these in the <cite>public</cite> folder of the station,</p>
+Run these in the <cite>public</cite> folder of the station.  With <cite>use_https</cite> the first one is
+<code class="docutils literal notranslate"><span class="pre">curl</span> <span class="pre">-k</span> <span class="pre">-O</span> <span class="pre">https://192.168.0.10:6595/prism.sh</span></code>,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">curl</span> <span class="o">-</span><span class="n">O</span> <span class="n">http</span><span class="p">:</span><span class="o">//</span><span class="mf">192.168.0.10</span><span class="p">:</span><span class="mi">6595</span><span class="o">/</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span>
 <span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="n">update</span>
 <span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">server</span><span class="o">=</span><span class="mf">192.168.0.10</span> <span class="n">enroll</span>
@@ -490,12 +502,21 @@ Run these in the <cite>public</cite> folder of the station,</p>
 <li><p>Enrol each headless Prism with the Prism GUI first, see
 <a class="reference internal" href="prism_headless.html#headless-enrol"><span class="std std-ref">Headless Mode</span></a>.</p></li>
 <li><p>Remove <cite>prism_lente_pw</cite> and <cite>lente_lente_pw</cite> from every <cite>settings.json</cite>.</p></li>
-<li><p>Check each Lente’s <cite>Station Manager</cite>: every station is Active under <cite>Station Credentials</cite>, is
-in the station list with a recent <cite>Last Ping</cite>, and has sent its staged results.</p></li>
+<li><p>Check each Lente’s <cite>Station Manager</cite>: every station is Active under <cite>Station Credentials</cite>, and is
+in the station list with a recent <cite>Last Ping</cite>.  On each station <cite>public/result/prism/stage</cite> is
+empty again.</p></li>
 <li><p>Back up <cite>public/stations.sqlite</cite> and <cite>public/.env</cite> of each Lente.</p></li>
 </ol>
-<p>To go back, start the previous image tags on every Lente and station, with the copies of
-<cite>settings.json</cite>.</p>
+<p>To go back, do this for every Lente and station, a mix of versions doesn’t work,</p>
+<ol class="arabic simple">
+<li><p>Stop Lente and Prism.</p></li>
+<li><p>On each Lente check out the <cite>scripts</cite> commit you wrote down.  Then put back the copies of
+<cite>settings.json</cite> on every computer.</p></li>
+<li><p>Start with the old image, for example <code class="docutils literal notranslate"><span class="pre">--image=sistemicorp/prismng:before-enrol</span></code>.  For a Lente
+behind the proxy set <code class="docutils literal notranslate"><span class="pre">LENTE_IMAGE</span></code> in <cite>public/proxy/.env</cite>.  Don’t run <cite>update</cite>, the name is
+only on this computer.</p></li>
+<li><p>Sync the scripts to the stations.</p></li>
+</ol>
 </section>
 </section>
 </section>

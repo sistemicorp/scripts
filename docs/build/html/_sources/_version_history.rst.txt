@@ -442,9 +442,21 @@ Moving to Station Enrolment
 :ref:`Station Enrolment <station-enrolment>`.  Upgrade every Lente and station of a site at the
 same time, versions before and after this change don't work together.
 
-#. Write down the image tags in use, and keep a copy of each `settings.json`.
-#. Let the stations send their staged results to Lente.  Results made during the upgrade stay on
-   the station, and are sent after it is enrolled.
+#. Prepare to go back.  Keep a copy of each `settings.json`, write down the `scripts` commit of
+   each Lente, and on every computer give the image in use a second name.  Without it `update`
+   replaces the `latest` image, and the old one may not be on Docker Hub.  `docker ps` shows the
+   image in use, for example,
+
+   ::
+
+       docker tag sistemicorp/prismng:latest sistemicorp/prismng:before-enrol
+       docker tag sistemicorp/lente:latest sistemicorp/lente:before-enrol
+
+#. Decide if any Prism computer gets a new name, and rename it before it is enrolled, see
+   :ref:`Prism Computer Names <prism-computer-names>`.  A computer renamed later must be enrolled
+   again.
+#. Let the stations send their staged results to Lente, `public/result/prism/stage` is then empty.
+   Results made during the upgrade stay on the station, and are sent after it is enrolled.
 #. Upgrade the top Lente first, then each downstream Lente.  For a Lente behind the proxy update
    `scripts` too, then run `./proxy.sh update`, `./proxy.sh stop` and `./proxy.sh start`, and
    check it with `./check_exposed.sh`.
@@ -452,7 +464,8 @@ same time, versions before and after this change don't work together.
 #. Upgrade each Prism and browser station, and enrol it with its own Lente.  On a Prism, either
 
    * get the new `prism.sh` from Lente, the one on the station can't enrol, then enrol and start.
-     Run these in the `public` folder of the station,
+     Run these in the `public` folder of the station.  With `use_https` the first one is
+     ``curl -k -O https://192.168.0.10:6595/prism.sh``,
 
      ::
 
@@ -466,12 +479,20 @@ same time, versions before and after this change don't work together.
 #. Enrol each headless Prism with the Prism GUI first, see
    :ref:`Headless Mode <headless-enrol>`.
 #. Remove `prism_lente_pw` and `lente_lente_pw` from every `settings.json`.
-#. Check each Lente's `Station Manager`: every station is Active under `Station Credentials`, is
-   in the station list with a recent `Last Ping`, and has sent its staged results.
+#. Check each Lente's `Station Manager`: every station is Active under `Station Credentials`, and is
+   in the station list with a recent `Last Ping`.  On each station `public/result/prism/stage` is
+   empty again.
 #. Back up `public/stations.sqlite` and `public/.env` of each Lente.
 
-To go back, start the previous image tags on every Lente and station, with the copies of
-`settings.json`.
+To go back, do this for every Lente and station, a mix of versions doesn't work,
+
+#. Stop Lente and Prism.
+#. On each Lente check out the `scripts` commit you wrote down.  Then put back the copies of
+   `settings.json` on every computer.
+#. Start with the old image, for example ``--image=sistemicorp/prismng:before-enrol``.  For a Lente
+   behind the proxy set ``LENTE_IMAGE`` in `public/proxy/.env`.  Don't run `update`, the name is
+   only on this computer.
+#. Sync the scripts to the stations.
 
 
 *********
