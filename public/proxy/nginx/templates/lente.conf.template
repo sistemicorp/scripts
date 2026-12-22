@@ -1,5 +1,6 @@
 # Lente reverse proxy site.  ${VARS} come from .env, the nginx image fills them in.
-# Only the station ping, upload and enrolment reach Lente, everything else gets 404.
+# Only the station ping, upload, result state and enrolment reach Lente, everything else
+# gets 404.
 
 limit_req_zone $binary_remote_addr zone=stations:10m rate=${PROXY_RATE};
 # a station enrols once, all stations behind one address share this
@@ -69,7 +70,7 @@ server {
     proxy_set_header X-Forwarded-Proto https;
     proxy_read_timeout 60s;
 
-    # the URI is fixed, so Lente only ever gets these three paths
+    # the URI is fixed, so Lente only ever gets these four paths
     location = /result/resultbasekeysv1/ping {
         if ($request_method = OPTIONS) {
             return 204;
@@ -88,6 +89,16 @@ server {
             return 405;
         }
         proxy_pass https://lente/result/resultbasekeysv1;
+    }
+
+    location = /result/resultbasekeysv1/state {
+        if ($request_method = OPTIONS) {
+            return 204;
+        }
+        if ($request_method != POST) {
+            return 405;
+        }
+        proxy_pass https://lente/result/resultbasekeysv1/state;
     }
 
     location = /station/enroll {
