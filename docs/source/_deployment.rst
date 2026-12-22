@@ -37,6 +37,8 @@ Ubuntu File System and Users
 ****************************
 
 * Install Ubuntu onto the computers
+* Give each computer a name that fits your naming design, see
+  :ref:`Prism Computer Names <prism-computer-names>`
 * OPTIONAL: enable file system encryption
 
   * Note that enabling encryption will require a password to be entered for
@@ -179,7 +181,11 @@ Lente is enrolled once, and then keeps its own credential.
     the list.  Either way it needs a new code to come back.
   * To change the type of a station, revoke it first.
 
-* A computer that is renamed must be enrolled again with its new name.
+* Choose the names of the computers before you enrol them, see
+  :ref:`Prism Computer Names <prism-computer-names>`.
+* A computer that is renamed must be enrolled again with its new name.  Start Prism again with
+  `prism.sh` so that it uses the new name, and check if `public/prism/jigs.json` has the old name, see
+  :ref:`Jigs.JSON File <jigs-file>`.
 * A station that is not enrolled keeps its results, and sends them after it is enrolled.  Prism says
   so at the top of each page and in the `System Log`.
 * A Prism keeps its credential in `public/.env`.  Treat this file as private, and don't copy it to
@@ -204,6 +210,8 @@ detail above and in the linked sections.
     not a laptop
   * Ubuntu 24.04, with an operator account and an admin account, see
     :ref:`Ubuntu File System and Users <deployment-ubuntu-filesystem>`
+  * a name (hostname) that fits your naming design, set before Prism is enrolled, see
+    :ref:`Prism Computer Names <prism-computer-names>`
   * wired LAN to Lente, and a label on the computer with its IP address.  A fixed IP address is
     not required but helps support, see :ref:`IP Addressing <_prodplan:IP Addressing>`
 
@@ -227,6 +235,8 @@ detail above and in the linked sections.
 
 * Test jigs
 
+  * the computer's name matches its jigs in `public/prism/jigs.json`, if your scripts use `jigs`, see
+    :ref:`Jigs.JSON File <jigs-file>`
   * a fixed USB layout, for example one USB hub per jig, always cabled the same way, so the
     drivers find each jig's devices in the same order, see :doc:`Drivers <prism_drivers>`
   * barcode scanners set to keyboard emulation, for :doc:`Travellers <prism_travellers>`
@@ -239,6 +249,7 @@ detail above and in the linked sections.
   * `docker ps` shows the `prism` container running, and it is still running after a reboot
   * the station is listed in the Lente `Station Manager`, with its `Site Key` and `Health` OK
   * the scripts version on the Prism matches Lente
+  * the Prism Home page shows the right `Jigs`, if your scripts use them
   * an operator can log in, scan a Traveller, and test a known good unit and a known bad unit
 
 
@@ -557,7 +568,7 @@ A script names its jigs in its `config` section, see :ref:`prism_scripts:config`
 * A computer is named by its hostname, which is shown on the Prism Home page.  With ``--hostname``
   or ``-n`` in `prism.sh`, it is that name, for example `eol-012` for ``-n 2`` on `eol-01`.
 * `*` and `?` are wildcards, and case is ignored.  With names such as `line1-01` and `line1-02`, a new
-  station needs no change to the file.
+  station needs no change to the file, see :ref:`Prism Computer Names <prism-computer-names>`.
 * A computer can be listed for more than one jig.
 * A computer that is not in the file lists all scripts, for example an office computer that makes
   travellers.  The Home page shows the jigs of the computer, or that it is not in the file.
