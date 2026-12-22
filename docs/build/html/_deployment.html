@@ -295,6 +295,33 @@ with <cite>sudo ./udev-install-usbusers.sh</cite> from the scripts repo.</p></li
 </li>
 </ul>
 </section>
+<section id="moving-result-files-manually">
+<span id="move-result-files"></span><h2>Moving Result Files Manually<a class="headerlink" href="#moving-result-files-manually" title="Link to this heading">¶</a></h2>
+<p>If you doubt that a station’s results reached Lente, for example the computer failed or was taken
+out of service, copy its result files to another station of the same deployment.</p>
+<ul class="simple">
+<li><p>The files are in the <cite>public/result/prism</cite> folder of the station</p>
+<ul>
+<li><p><cite>stage</cite> has the results that are not sent yet</p></li>
+<li><p><cite>bkup</cite> has the results that were sent</p></li>
+</ul>
+</li>
+<li><p>Copy the <cite>.json</cite> files to one of these folders</p>
+<ul>
+<li><p><cite>public/result/prism/stage</cite> of another Prism that is enrolled with Lente, which sends them</p></li>
+<li><p><cite>public/result/lente/stage</cite> of the Lente</p></li>
+</ul>
+</li>
+<li><p>The files are picked up automatically, no restart is needed.  They leave the <cite>stage</cite> folder once
+they are processed.</p></li>
+<li><p>It is safe to copy files that Lente already has, duplicates are dropped.  If you are not sure,
+copy them all.</p></li>
+<li><p>Copy the files, don’t move them, and keep the originals until the results are found in Lente
+<cite>Result Search</cite>.</p></li>
+<li><p>The results keep the id of the computer that ran the test (<cite>meta_uuid_getnode</cite>), not of the one
+that sent them.</p></li>
+</ul>
+</section>
 <section id="typical-deployment">
 <h2>Typical Deployment<a class="headerlink" href="#typical-deployment" title="Link to this heading">¶</a></h2>
 <p>This is a typical deployment of one product with two test stages, on one production line.</p>
@@ -518,6 +545,8 @@ remote diagnostics.</p>
 <li><p>The logs are sent as a result record, and are found in Lente <cite>Result Search</cite> under the script
 name <cite>PRISMSENDLOG_startup</cite> or <cite>LENTESENDLOG_startup</cite> (<cite>…_ui</cite> when sent from <cite>Send Logs</cite>).
 The station’s computer name is in the <cite>location</cite> field.</p></li>
+<li><p>The three newest log files are sent: the current one and its two newest rotated copies.
+Older copies stay on the station.</p></li>
 <li><p>Log files larger than 1 MB are skipped, and an error notice names each skipped file.</p></li>
 </ul>
 </li>
