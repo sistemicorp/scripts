@@ -470,6 +470,8 @@ the file smaller and easier to manage.
   * The logs are sent as a result record, and are found in Lente `Result Search` under the script
     name `PRISMSENDLOG_startup` or `LENTESENDLOG_startup` (`..._ui` when sent from `Send Logs`).
     The station's computer name is in the `location` field.
+  * The three newest log files are sent: the current one and its two newest rotated copies.
+    Older copies stay on the station.
   * Log files larger than 1 MB are skipped, and an error notice names each skipped file.
 
 
