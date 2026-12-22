@@ -20,7 +20,6 @@ usage () {
 
 PING=/result/resultbasekeysv1/ping
 UPLOAD=/result/resultbasekeysv1
-STATE=/result/resultbasekeysv1/state
 ENROLL=/station/enroll
 OTHER_ORIGIN=https://not-allowed.invalid
 TOO_LARGE=10000000000  # bytes, more than any PROXY_MAX_BODY
@@ -89,8 +88,6 @@ expect "ping, other origin"          POST "$PING"      403 deny
 expect "upload without credential"   POST "$UPLOAD"    403 allow
 expect "upload too large"            POST "$UPLOAD"    413 allow --http1.1 \
     -H "Content-Length: $TOO_LARGE" --data-binary x
-expect "result state preflight"      OPTIONS "$STATE"  204 allow "${PREFLIGHT[@]}"
-expect "state without credential"    POST "$STATE"     403 allow
 expect "enrolment preflight"         OPTIONS "$ENROLL" 204 allow "${PREFLIGHT[@]}"
 expect "enrolment without code"      POST "$ENROLL"    400 allow
 expect "enrolment too large"         POST "$ENROLL"    413 allow --http1.1 \
@@ -107,10 +104,9 @@ done
 echo "Nothing else answers"
 expect "ping by GET"                 GET "$PING"       405 -
 expect "upload by GET"               GET "$UPLOAD"     405 -
-expect "result state by GET"         GET "$STATE"      405 -
 expect "enrolment by GET"            GET "$ENROLL"     405 -
 for path in / /docs /openapi.json /serverScripts /prism.sh /health /login /_nicegui/ \
-    "$PING/" "$STATE/" "$UPLOAD/x" "$ENROLL/" /station /RESULT/resultbasekeysv1/ping; do
+    "$PING/" "$UPLOAD/state" "$UPLOAD/x" "$ENROLL/" /station /RESULT/resultbasekeysv1/ping; do
   expect "hidden $path"              GET "$path"       404 -
 done
 expect "hidden by .."                GET "$PING/../../../serverScripts" 404 - --path-as-is
