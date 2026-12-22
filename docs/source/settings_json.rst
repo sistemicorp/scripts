@@ -216,6 +216,8 @@ The logs arrive as a result.  Find them in Lente `Result Search` under the scrip
 name is in the `location` field.  The three newest log files are sent.  A file larger than 1 MB is
 skipped, and a notice names it.
 
+Old logs stay in the database, see :ref:`_database:Purge Old Station Logs` to delete them.
+
 
 Problems
 ********
