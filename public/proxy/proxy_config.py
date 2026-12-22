@@ -145,8 +145,6 @@ def settings_problems(settings):
         problems.append("settings.json: set use_https to true, the proxy reaches Lente over HTTPS")
     if settings.get("demo"):
         problems.append("settings.json: set demo to false, demo accounts have known passwords")
-    if not settings.get("prism_lente_pw"):
-        problems.append("settings.json: set prism_lente_pw, the station password")
     pg = settings.get(PG_KEY, {}).get(PG_DB, {})
     if pg.get("ip") != POSTGRES_HOST:
         problems.append(f"settings.json: set {PG_KEY}.{PG_DB}.ip to \"{POSTGRES_HOST}\"")

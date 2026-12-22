@@ -37,9 +37,6 @@
   // with the same cert.pem/key.pem on every station
   "use_https": false,
 
-  // Prism/Lente internal connection password
-  "prism_lente_pw": "mysecret1",
-
   // REST API, lets a program on the LAN start scripts that use the rest driver
   // - off unless this token is set, at least 16 characters, clients send it with each request
   // - a different value than the other passwords, generate one with
@@ -99,11 +96,9 @@
   // ------------------------------------------------------------------
   // Below are only used by Lente and can be removed for Prism stations
 
-  // Lente/Lente internal connection password
-  "lente_lente_pw": "mysecret3",
-
   // Enter IP Address:port, example "http://35.123.432.190:6595"
   // Use null to disable upstream sending.
+  // Enrol this Lente with the upstream Lente in its Station Manager.
   "result_server_url": null,
 
   // This Lente computer is pyramid root and creates manifest
@@ -117,8 +112,9 @@
   // results at a time.  Larger uploads are refused and stay on the station
   //"upload_max_mb": 20,
 
-  // maximum number of stations on record, online and offline.  When it is reached new
-  // stations are refused, remove offline stations in the Station Manager to make room
+  // maximum number of stations on record that are only known from downstream Lentes.  When it
+  // is reached their new stations are not listed, remove offline stations in the Station
+  // Manager to make room
   //"max_stations": 50,
 
   "postgres": {
