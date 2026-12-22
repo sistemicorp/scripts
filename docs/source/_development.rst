@@ -217,14 +217,20 @@ Notes about the command line development environment,
 * parallel, multi-threaded, multiple test jigs are not supported
 
   * script is run as a single thread - cannot test parallelism
+  * only channel 0 runs, the first device by USB path.  The drivers find every attached device,
+    the others are not tested, and a warning is logged.  For example, to update several BONDs
+    with `bond_update_0.scr`, run it once per BOND name
   * however your code will run multiple jigs in parallel within the Prism GUI
 
 * Results are NOT sent to the Lente Server, however a local Result file with the results
   will be created for inspection purposes.
 * script substitutions are filled in without asking, each sub uses its `default`, or else its first
   `choices` entry, or else a placeholder (`prismdev`, or `0` for a `num` sub).  The values used
-  are logged.  To try other values, change the defaults while developing, or use the helper
-  script `prism_subs.py`, which needs to be modified per script it is used on.
+  are logged.  To give a value, use `--sub KEY=VALUE` (repeat it for more subs), the value must
+  match the sub's `regex`, for example
+  `python prism_dev.py --script .../bond_update_0.scr --sub BondName=EXAMPLE`.  Or change the
+  defaults while developing, or use the helper script `prism_subs.py`, which needs to be modified
+  per script it is used on.
 
 * the script is linted before it runs, see :ref:`_development:Script Lint`
 * `prism_dev.py` exits with 0 only when the result is PASS (and `--result-scan` finds no
@@ -238,6 +244,9 @@ Notes about the command line development environment,
   (incomplete), and a SKIP item does not end the run.
 
 After your script is running in the command line mode, you can try it in the Prism GUI.
+
+`prism_dev.py` is for developing scripts.  To run a finished script without the GUI with the real
+Prism, and store or upload its results, see :doc:`Headless Mode <prism_headless>`.
 
 
 Script Lint
@@ -316,6 +325,8 @@ Errors,
 * ``config.drivers`` must be a non-empty list of driver module names, or ``[module, args]``
   pairs, and each driver module must exist
 * ``fail_fast`` must be ``true`` or ``false``
+* ``config.jigs``, if present, must be a non-empty list of jig names.  A jig that is not in
+  `public/prism/jigs.json` is a warning
 * ``tests``, each ``module`` and each ``items`` list must be present and non-empty
 * an item ``enable`` must be ``true`` or ``false``, or the strings ``"true"`` / ``"false"`` from a
   `str` sub
@@ -338,6 +349,9 @@ Checks of the ``subs`` section, when linting a script before substitution (see
 
 Warnings,
 
+* an ``items`` list with only one item.  Use a SETUP and a TEARDOWN item; the Prism script status
+  shows progress by counting items, and only works with more than one item.
+* a disabled last item, the last item is the teardown
 * an item field that looks like a typo of ``enable``, ``timeout``, ``args`` or ``fail``, for
   example ``"timout"``.  Items may carry other fields for your code, read as ``ctx.item.<field>``.
 * the last item of a test is disabled.  The last item is the teardown and should always run.
