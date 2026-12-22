@@ -86,7 +86,7 @@ a Traveller.
 Developer
 =========
 
-Same as Administrator, except without access to the account management pages.
+Same as Administrator, except without access to the account management and Lente pages.
 
 ServerSync
 ==========

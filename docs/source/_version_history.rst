@@ -447,7 +447,22 @@ same time, versions before and after this change don't work together.
    `scripts` too, then run `./proxy.sh update`, `./proxy.sh stop` and `./proxy.sh start`, and
    check it with `./check_exposed.sh`.
 #. Enrol each downstream Lente with its upstream Lente.
-#. Upgrade each Prism and browser station, and enrol it with its own Lente.
+#. Upgrade each Prism and browser station, and enrol it with its own Lente.  On a Prism, either
+
+   * get the new `prism.sh` from Lente, the one on the station can't enrol, then enrol and start.
+     Run these in the `public` folder of the station,
+
+     ::
+
+         curl -O http://192.168.0.10:6595/prism.sh
+         ./prism.sh update
+         ./prism.sh --server=192.168.0.10 enroll
+         ./prism.sh --server=192.168.0.10 --restart=always start
+
+   * or start the new image, log in as `ADMIN`, and enter the code on the page `Admin`, `Lente`
+
+#. Enrol each headless Prism with the Prism GUI first, see
+   :ref:`Headless Mode <headless-enrol>`.
 #. Remove `prism_lente_pw` and `lente_lente_pw` from every `settings.json`.
 #. Check each Lente's `Station Manager`: every station is Active under `Station Credentials`, is
    in the station list with a recent `Last Ping`, and has sent its staged results.

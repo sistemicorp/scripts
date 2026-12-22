@@ -88,6 +88,25 @@ Ctrl-C or ``docker stop`` aborts the test.  The teardown item has 5 seconds to r
 is a fail.  ``docker stop`` only waits 10 seconds by default, use ``docker stop -t 20``.
 
 
+.. _headless-enrol:
+
+Enrol the Station
+*****************
+
+Lente only accepts results from a station that is enrolled.  Set up the station with the Prism GUI
+first, on the same computer and with the same `public` folder,
+
+#. Enrol and start Prism, see :ref:`Station Enrolment <station-enrolment>`.
+#. Log in as `ADMIN` and check that `Admin`, `Lente` shows `Enrolled`.
+#. Stop Prism with ``./prism.sh stop``, then use headless mode.
+
+* The station is enrolled by its name.  Always use the same ``--hostname`` as the Prism GUI, without
+  it every container has another name and is not enrolled.
+* The credential is kept in `public/.env`.  In CI, a job that starts from a clean checkout must put
+  this file back, store it like any other secret of your CI and don't commit it.
+* If Lente refuses the station, start the Prism GUI and enrol it again.
+
+
 Upload the Results
 ******************
 
@@ -105,8 +124,8 @@ Send all the stored results to Lente, without running a script,
 It prints how many results were sent and how many are left.  Results that are left stay stored,
 run the command again to retry.
 
-The station must be enrolled with Lente, as for any Prism, see
-:ref:`Station Enrolment <station-enrolment>`.
+If the station is not enrolled, or Lente refuses it, the upload says so and the results stay stored,
+see `Enrol the Station`_.
 
 
 Exit Codes
@@ -133,7 +152,7 @@ Exit Codes
      - Wrong command line arguments
    * - 255
      -
-     - Lente could not be reached
+     - Lente could not be reached, or the station is not enrolled
 
 Docker uses 125, 126 and 127 when it can't start the container.  Check your CI's log for
 ``sent <n>, left <n>`` if an upload exits with one of these.
@@ -162,7 +181,7 @@ test.
 
 The container needs a `public` folder with the scripts package, `settings.json` and, if you have
 one, the license.  A checkout of your scripts repo has them.  A new Prism station without scripts
-must be started once in the normal way to get them from Lente.
+must be enrolled, and started once in the normal way to get them from Lente.
 
 
 Devices

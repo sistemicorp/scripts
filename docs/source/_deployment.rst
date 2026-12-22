@@ -93,14 +93,17 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
 
         docker pull sistemicorp/prismng
 
-  * Start Prism.  The script must be run from the `public` folder, because that folder is
-    mounted into the Prism container.  The `--server` flag is required, it is the IP address of
-    the Lente this Prism reports to.  Use `--restart=always` so Prism starts every time the
-    computer is turned on::
+  * Enrol the station with its Lente.  This shows the name of the station and asks for a code,
+    see :ref:`Station Enrolment <station-enrolment>`.  The script must be run from the `public`
+    folder, because that folder is mounted into the Prism container.  The ``--server`` flag is the
+    IP address of the Lente this Prism reports to::
+
+        ./prism.sh --server=192.168.0.10 enroll
+
+  * Start Prism, also from the `public` folder.  Use ``--restart=always`` so Prism starts every time
+    the computer is turned on::
 
         ./prism.sh --server=192.168.0.10 --restart=always start
-
-  * Enrol the station with a code from Lente, see :ref:`Station Enrolment <station-enrolment>`.
 
   * On its first start Prism downloads the scripts package from Lente, installs it into
     `public/prism`, and then starts as usual.  After that Lente keeps the scripts up to date,
@@ -108,7 +111,7 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
 
     * If the download fails, Prism logs the reason in `public/log/prism.log`, also shown by
       `docker logs prism`, and exits.  Usual causes are Lente not reachable, a station
-      that is not enrolled (status code 403), or a `site_key` that does not match Lente
+      that is not enrolled or is refused by Lente, or a `site_key` that does not match Lente
       (decrypt failed).  Fix it and start Prism again.
 
   * For a Prism without a Lente, git clone your scripts repo and start Prism from its
@@ -154,7 +157,19 @@ Lente is enrolled once, and then keeps its own credential.
 
   * A downstream Lente has `Upstream Lente` in its own `Station Manager`, when `result_server_url`
     is set.  It shows the name to use for the code.
-  * A Prism or a browser station asks for the code when it is not enrolled.
+  * On a Prism run `prism.sh` with `enroll`, from its `public` folder, with the same ``--server``,
+    ``--hostname`` and ``-n`` as for ``start``.  It shows the name to use for the code, and asks for the
+    code::
+
+        ./prism.sh --server=192.168.0.10 enroll
+
+    A new Prism is enrolled this way before its first start, it has no users that can log in until
+    Lente has sent them.  A Prism that is running does not need a restart.
+  * On a Prism that is running, an `ADMIN` can also use `Admin`, `Lente`.  The page shows the name
+    to use for the code, and if the station is enrolled.
+  * A headless Prism is enrolled with the Prism GUI first, see
+    :ref:`Headless Mode <headless-enrol>`.
+  * A browser station asks for the code when it is not enrolled.
 
 * `Station Credentials` lists each station as Pending, Active or Revoked.
 
@@ -165,7 +180,11 @@ Lente is enrolled once, and then keeps its own credential.
   * To change the type of a station, revoke it first.
 
 * A computer that is renamed must be enrolled again with its new name.
-* A station that is not enrolled keeps its results, and sends them after it is enrolled.
+* A station that is not enrolled keeps its results, and sends them after it is enrolled.  Prism says
+  so at the top of each page and in the `System Log`.
+* A Prism keeps its credential in `public/.env`.  Treat this file as private, and don't copy it to
+  another computer.
+* A Prism without a Lente, started with ``--server=none``, is not enrolled.
 * Stations that report to a downstream Lente are enrolled on that Lente only.
 * Back up `public/stations.sqlite` and `public/.env` of each Lente.  Without `stations.sqlite`
   every station must enrol again.  Treat both files as private.
