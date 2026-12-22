@@ -1,7 +1,7 @@
 Results Database
 ################
 
-All things databse related.
+Lente stores the test results in a Postgres database.  This page describes its tables, and how to query them.
 
 Database Schema
 ***************
@@ -10,7 +10,7 @@ This diagram shows the dB schema and relationships,
 
 .. image:: static/db_schema_01.png
 
-All of the tables are connected together thru the (foriegn key) `record_id`.
+All of the tables are connected together thru the foreign key `record_id`.
 
 
 record

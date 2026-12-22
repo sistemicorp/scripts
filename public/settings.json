@@ -124,7 +124,7 @@
       // !! This user/pw must match your postgres deployment too,
       "user": "postgres",
       "pw": "qwerty",
-      // ip address of the postgres database, use `127.0.0.1` if locahost
+      // ip address of the postgres database, use `127.0.0.1` if localhost
       "ip": "127.0.0.1"
     }
   }

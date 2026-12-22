@@ -25,9 +25,9 @@ Prism computers should remove the Lente section of the `settings.json` file.
 Manifest Checking
 =================
 
-Enable Manifest checking in the :doc:`settings.json <settings_json>`. file.
+Enable Manifest checking in the :doc:`settings.json <settings_json>` file.
 
-The Manifest (file) is created by Lente to ensure the integrity of the all the scripts and supporting files.
+The Manifest (file) is created by Lente to ensure the integrity of all the scripts and supporting files.
 The manifest is a list of files and corresponding hashes, which Prism will use to validate there are no
 changes to the files it will use to test.  The Manifest file itself is encrypted with the `site_key`
 and cannot be viewed.

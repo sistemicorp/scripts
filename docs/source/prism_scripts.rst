@@ -1,6 +1,8 @@
 Scripts
 =======
 
+This page describes every part of a script.  For a first look, see :doc:`Your First Test <first_test>`.
+
 ``Scripts``
 
 * define the test sequence and operating modes of the test being run
@@ -59,7 +61,7 @@ Here is a full example of what `subs` section could look like (taken from exampl
     //                           Start Testing enables after a successful Validate
     //   "choices": [<choice1>, <choice2>, ...],  // only for widget == select
     //   "default": <default>,
-    //   "subs": // inner dependant subs
+    //   "subs": // inner dependent subs
     //           { <key1> : { "subs_name1": {"val": <>, "type": "<str|num>" }, ...},
     //             <key2> : { "subs_name1": {"val": <>, "type": "<str|num>" }, ...}
     //           }
@@ -76,7 +78,7 @@ Here is a full example of what `subs` section could look like (taken from exampl
       "title": "Location",
       "type" : "str", "widget": "select", "choices": ["canada/ontario/milton",
                                                       "us/newyork/buffalo"],
-      // inner dependant substitutions based on user input
+      // inner dependent substitutions based on user input
       "subs" : {"canada/ontario/milton": { "TST010Min": { "val": 0.1, "type": "num" }},
                 "us/newyork/buffalo":    { "TST010Min": { "val": 0.2, "type": "num" }}
       }
@@ -181,9 +183,11 @@ info
 This section is a list of fields that correspond to fields that exist in the backend database and are typically
 used for database searches.
 
-You cannot add or delete fields from this section.  If there are missing fields, an error will occur downstream as the
-result record is checked to have these fields.  New fields can be added, but that requires a request to customize
-the backend database.  See TBD.
+You cannot add or delete fields from this section, the script linter shows an error.  To store something
+else with a result,
+
+* a value to search for, such as a serial number, is a key, see :doc:`Traceability <_traceability>`
+* any other value is a measurement, see :ref:`prism_programs:Measurements`
 
 Note that the example here, two fields are using the `subs` section to get their values from the Operator
 in the Test Configuration page.
@@ -538,6 +542,7 @@ Don't,
 
 
 
-.. [1] ``Scripts`` CAN BE LOCKED DOWN so that a production user cannot change them.  Locking down the Prism is covered TBD.
+.. [1] ``Scripts`` can be locked down.  With manifest checking, Prism does not load a script when a file was
+   changed on the station, see :ref:`Manifest Checking <_security:Manifest Checking>`.
 
 

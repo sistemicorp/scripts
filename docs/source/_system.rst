@@ -45,9 +45,9 @@ Notes:
   * Lente can be run in the cloud
 
     * Local Lente can be configured to send their results upstream to a cloud
-      based Lente, thus all you results can end up in one place
+      based Lente, thus all your results can end up in one place
     * As noted above, you don't want to have your production LAN connected to the
-      internet for security and reliablity reasons, therefore, at some regular
+      internet for security and reliability reasons, therefore, at some regular
       interval you will remove a local Lente from the production LAN and connect it
       to the internet so it can find the upstream Lente and upload results to it
 
@@ -75,7 +75,7 @@ this case, two factories are supplying results to a central Lente.
 
 .. image:: static/Screenshot_system_network_02.png
 
-What follows is a description of lables A-F...
+What follows is a description of labels A-F...
 
 * A
 

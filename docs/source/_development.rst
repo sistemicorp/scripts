@@ -1,7 +1,8 @@
 Development
 ###########
 
-This section describes how to get started with your own development.
+This page describes how to set up your own development: a repo for your scripts, the Python environment,
+and the tools.  To write a first test before that, see :doc:`Your First Test <first_test>`.
 
 Your Own Git Repo
 *****************
@@ -15,7 +16,7 @@ the command line interface of Git.  Consider these,
 
     https://www.gitkraken.com/git-client (not free, works everywhere)
 
-    https://www.sourcetreeapp.com (free, Windows/Max only)
+    https://www.sourcetreeapp.com (free, Windows/Mac only)
 
     https://git-scm.com/download/gui/linux  (list of others)
 
@@ -101,12 +102,8 @@ private repo, and merge it into your branch,
 Install Git Hooks
 =================
 
-*Git Hooks are generally replaced by Git Actions and are beyond the scope of these instructions*
-
-In the `scripts` repo, there is a folder called `hooks`.  The contents of this folder
-needs to be copied to `./.git/hooks` folder of your repository.
-
-Depending on your directory structure, this example command may work,
+The `hooks` folder of the `scripts` repo has a git hook.  Copy it to the `.git/hooks` folder of your
+repository.  Do this again in every new clone, git does not copy hooks.  For example,
 
 ::
 
@@ -187,8 +184,8 @@ The command line help,
 
 ::
 
-        (.venv) martin@computer:~/git/scripts$ python prism_dev.py --help
-        usage: prism_dev.py [-h] --script SCRIPT [--lint] [--result-scan]
+        (.venv) $ python prism_dev.py --help
+        usage: prism_dev.py [-h] --script SCRIPT [--lint] [--sub KEY=VALUE] [--result-scan]
 
         prism_dev
 
@@ -196,16 +193,17 @@ The command line help,
           -h, --help       show this help message and exit
           --script SCRIPT  Path to script file to run
           --lint           Only lint the script and its test code, exit 1 on errors
+          --sub KEY=VALUE  Value of a script sub, instead of its default, can be repeated
           --result-scan    Scan result file for correctness
 
         Usage examples:
             python prism_dev.py --script ./public/prism/scripts/example/prod_v0/prod_0.scr
-            python prism_dev.py --script ./public/prism/scripts/example/pybrd_v0/pybrd_0.scr
+            python prism_dev.py --script ./public/prism/scripts/example/first_test/P001_BLT_00.scr
             python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
+            python prism_dev.py --script ./public/prism/scripts/example/BOND_v0/bond_update_0.scr \
+                --sub BondName=EXAMPLE
 
         Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
-
-        Sistemi Corporation, copyright, all rights reserved, 2019-2025
 
 
 Notes about the command line development environment,
