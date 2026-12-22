@@ -9,7 +9,7 @@
   * prod_2
     * how multiple tests work
 * These examples use the "fake" HWDRV, which sets the number of channels
-  * As an experiment, edit the driver (./public/prism/drivers/fake/fake.py) and change NUM_CHANNELS up to 4
+  * As an experiment, edit the driver (./public/prism/drivers/fake/hwdrv_fake.py) and change NUM_CHANNELS up to 8
 
 ## headless_v0
 * Runs an external command, reads its output and records measurements

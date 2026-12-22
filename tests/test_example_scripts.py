@@ -1,17 +1,24 @@
-"""Tests for the example scripts in public/prism/scripts/example (BOND_v0, teensy4_v0, prod_v0).
+"""Tests for the example scripts in public/prism/scripts/example (BOND_v0, teensy4_v0, prod_v0,
+brother_v0, nRF52833-DK), and the fake driver they use.
 
 Run from the scripts repo root: python -m pytest tests
 No hardware is used, the BOND/Teensy driver objects and udev are replaced with fakes.
 """
 import logging
+import subprocess
+import sys
 import types
 
 import jstyleson
 import pytest
 
+from prism_dev import attrdict
 from public.prism.api import ResultAPI
 from public.prism.ResultBaseKeysV1 import ResultBaseKeysV1
+from public.prism.drivers.fake.Fake import Fake
+from public.prism.drivers.nrfprog.NRFProg import NRFProg
 from public.prism.scripts.example.BOND_v0 import bond_P00xx as bond_example
+from public.prism.scripts.example.prod_v0.tst00xx import tst00xx
 from public.prism.scripts.example.teensy4_v0 import teensy4_P00xx as teensy4_example
 
 
@@ -183,9 +190,74 @@ def test_bond_teardown_without_bond():
 
 # ---- prod_v0 BLE example ---------------------------------------------------------------------
 
-def test_prod_ble_item_timeout_covers_the_poll():
-    """[Unhappy] TST010_ble polls for up to 20 s, the default item timeout is shorter"""
-    with open("public/prism/scripts/example/prod_v0/prod_ble.scr") as f:
+def item_timeout(script_file, item_id):
+    with open("public/prism/scripts/example/" + script_file) as f:
         script = jstyleson.load(f)
     items = {i["id"]: i for t in script["tests"] for i in t["items"]}
-    assert items["TST010_ble"].get("timeout", ResultAPI.TESTITEM_TIMEOUT) > 20
+    return items[item_id].get("timeout", ResultAPI.TESTITEM_TIMEOUT)
+
+
+def test_prod_ble_item_timeout_covers_the_poll():
+    """[Unhappy] TST010_ble polls for up to 20 s, the default item timeout is shorter"""
+    assert item_timeout("prod_v0/prod_ble.scr", "TST010_ble") > 20
+
+
+# ---- brother_v0 and nRF52833-DK ---------------------------------------------------------------
+
+@pytest.mark.parametrize("script_file, item_id, driver_sec", [
+    ("brother_v0/brother_v0.scr", "BRTHR010_print_ruid", 30 + 30),  # create, then print
+    ("nRF52833-DK/prog_0.scr", "PROG010_program", NRFProg.TIMEOUT_S),
+])
+def test_item_timeout_covers_the_driver_timeout(script_file, item_id, driver_sec):
+    """[Unhappy] the default item timeout ended the item before the driver could report why"""
+    assert item_timeout(script_file, item_id) > driver_sec
+
+
+# ---- prod_v0 and the fake driver --------------------------------------------------------------
+
+@pytest.mark.parametrize("result, wav", [
+    (ResultAPI.RECORD_RESULT_PASS, "car_chirp_x.wav"),
+    (ResultAPI.RECORD_RESULT_FAIL, "warning_horn.wav"),  # [Unhappy] played the pass sound
+])
+def test_prod_teardown_sound(monkeypatch, result, wav):
+    played = []
+    monkeypatch.setattr(Fake, "_play_wav", lambda self, wav_path: played.append(str(wav_path)))
+    item = make_item(tst00xx)
+    item.hw_fake = Fake()
+    record = types.SimpleNamespace(record_meta_get_result=lambda: result)
+    item.item_start = lambda: types.SimpleNamespace(record=record)
+    item.TST990_TEARDOWN()
+    assert len(played) == 1 and played[0].endswith(wav)
+    assert item.ended == [None]
+
+
+@pytest.mark.parametrize("item_args, options, seconds", [
+    ({"timeout": 20}, {}, 20),  # [Unhappy] the prompt ended after its own default, 10 s
+    ({}, {"timeout": 30}, 30),  # the timeout of all items of the module
+    ({"timeout": 20}, {"timeout": 30}, 20),
+    ({}, {}, ResultAPI.TESTITEM_TIMEOUT),
+])
+def test_prod_prompts_use_the_item_timeout(item_args, options, seconds):
+    item = make_item(tst00xx)
+    ctx = types.SimpleNamespace(item=attrdict(item_args), options=attrdict(options),
+                                record=make_record())
+    item.item_start = lambda: ctx
+    timeouts = []
+
+    def prompt(*args, timeout=10):
+        timeouts.append(timeout)
+        return {"success": False, "err": "Timeout"}
+
+    item.input_button = item.input_textbox = prompt
+    item.TST040_buttons()
+    item.TST090_text_input()
+    assert timeouts == [seconds, seconds]
+    assert item.ended == [ResultAPI.RECORD_RESULT_FAIL] * 2
+
+
+def test_fake_cli_without_command_shows_usage():
+    """[Unhappy] it ended in a NameError"""
+    p = subprocess.run([sys.executable, "fake_cli.py"], cwd="public/prism/drivers/fake",
+                       capture_output=True, text=True, timeout=30)
+    assert p.returncode == 2
+    assert "usage:" in p.stderr

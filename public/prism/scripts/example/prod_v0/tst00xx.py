@@ -144,9 +144,9 @@ class tst00xx(TestItem):
         if self.hw_fake is None:
             self.log_bullet("no fake hardware to play a sound")
         elif meta_result == ResultAPI.RECORD_RESULT_PASS:
-            self.hw_fake.play_sound("pass")
+            self.hw_fake.play_sound(True)
         else:
-            self.hw_fake.play_sound("fail")
+            self.hw_fake.play_sound(False)
 
         self.item_end()  # always last line of test
 
@@ -247,7 +247,9 @@ class tst00xx(TestItem):
         _two = "two {:3.2f}".format(random.random())
         self.log_bullet(_two)
         buttons = ["one", _two, "three"]
-        user_select = self.input_button(buttons)
+        # the prompt has its own timeout (default 10 seconds), use the item's
+        timeout = ctx.item.get("timeout", ctx.options.get("timeout", ResultAPI.TESTITEM_TIMEOUT))
+        user_select = self.input_button(buttons, timeout=timeout)
         if user_select["success"]:
             b_idx = user_select["button"]
             self.log_bullet("{} was pressed!".format(buttons[b_idx]))
@@ -356,7 +358,9 @@ class tst00xx(TestItem):
 
         self.log_bullet("Please Enter Text!")
 
-        user_text = self.input_textbox("Enter Some Text:", "change")
+        # the prompt has its own timeout (default 10 seconds), use the item's
+        timeout = ctx.item.get("timeout", ctx.options.get("timeout", ResultAPI.TESTITEM_TIMEOUT))
+        user_text = self.input_textbox("Enter Some Text:", "change", timeout=timeout)
         if user_text["success"]:
             self.log_bullet("Text: {}".format(user_text["textbox"]))
             # Note: ResultAPI.UNIT_STRING is used to format the measurement correctly in JSON

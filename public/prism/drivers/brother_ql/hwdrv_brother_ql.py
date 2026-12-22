@@ -23,7 +23,7 @@ import re
 import os
 import signal
 import subprocess
-import base64
+import tempfile
 import pyudev
 from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
@@ -38,6 +38,9 @@ DRIVER_TYPE = "Brother_QL"
 # However, only the following has been tested in Prism, add or replace with your specific printer,
 BROTHER_QL_MODELS = ["QL-700"]
 RENAMED_ARGS = {"only_one": "shared"}
+
+# Prism refuses a claim held by another loaded script, the printer is not held open between prints
+CLAIM_PREFIX = "brother_ql:"
 
 # Exit codes of brother_ql/brother_ql_print.py when the label was not printed
 PRINT_EXIT_ERROR = 2            # the printer reported an error, like no media or cover open
@@ -70,24 +73,9 @@ class BrotherQL(object):
 
     """
     DRIVER_PATH = os.path.dirname(os.path.abspath(__file__))
-    WORKING_PATH = os.path.join(DRIVER_PATH, "wip")
 
     def __init__(self, id, path, model="QL-700"):
         self.logger = logging.getLogger("SC.{}".format(__class__.__name__))
-        try:
-            if not os.path.exists(self.WORKING_PATH):
-                self.logger.info("creating {}".format(self.WORKING_PATH))
-                os.makedirs(self.WORKING_PATH)
-
-        except FileExistsError:
-            pass
-
-        except Exception as e:
-            self.logger.error("Failed to make path for {}: {}".format(self.WORKING_PATH, e))
-            notice = "ERROR path {} failed".format(self.WORKING_PATH)
-            pub_notice(notice, sender="{}._make_dirs".format(
-                __class__.__name__), type=NOTICE_TYPE.ERROR)
-
         self.lock = Lock()
         self.path = path  # this is the linux usb path, /dev/usb/lp0
         self.id = id
@@ -151,7 +139,7 @@ class BrotherQL(object):
         if error_lines:
             self.logger.error("%s: %s", prefix, "\n".join(error_lines))
 
-    def _create_barcode(self, string):
+    def _create_barcode(self, string, work):
         qr = qrcode.QRCode(version=1,
                            error_correction=qrcode.constants.ERROR_CORRECT_L,
                            box_size=5,
@@ -162,11 +150,11 @@ class BrotherQL(object):
         qr.add_data(encrypted_info)
         qr.make(fit=True)
         img = qr.make_image(fill_color="black", back_color="white")
-        img_filename = os.path.join(self.WORKING_PATH, "qrcode.PNG")
+        img_filename = os.path.join(work, "qrcode.PNG")
         img.save(img_filename)
         return img_filename
 
-    def _create_text(self, ruid, chan):
+    def _create_text(self, ruid, chan, work):
         img = Image.new('RGB', (696, 309), color='white')
 
         d = ImageDraw.Draw(img)
@@ -176,29 +164,21 @@ class BrotherQL(object):
         d.text((10, 10), "RUID:{}".format(chan), fill=(0, 0, 0), font=font)
         font = ImageFont.truetype(font_path, 40)
         d.text((10, 54), "{}".format(ruid), fill=(0, 0, 0), font=font)
-        img_file = os.path.join(self.WORKING_PATH, 'pil_text.png')
+        img_file = os.path.join(work, 'pil_text.png')
         img.save(img_file)
         return img_file
 
-    def _create_label(self, text_path, barcode_path):
+    def _create_label(self, text_path, barcode_path, work):
         text = Image.open(text_path, 'r')
         barcode = Image.open(barcode_path, 'r')
 
         label = Image.new('RGBA', (696, 280), color="white")
         label.paste(text, (0, 0))
         label.paste(barcode, (540, 120))
-        img_file = os.path.join(self.WORKING_PATH, 'label.png')
+        img_file = os.path.join(work, 'label.png')
         label.save(img_file)
         self.logger.info(img_file)
-        self._save_as_base64(img_file)
         return img_file
-
-    def _save_as_base64(self, img_path):
-        with open("{}".format(img_path), 'rb') as image:
-            str = base64.b64encode(image.read())
-            file = open(os.path.join(self.WORKING_PATH, "img.txt"), 'w')
-            file.write(str.decode("utf-8"))
-            file.close()
 
     def _stop(self, proc):
         """ Stop a helper process that timed out, and its children
@@ -220,9 +200,10 @@ class BrotherQL(object):
 
     def _print_label(self, img_path):
         brother_ql = os.path.abspath(self.DRIVER_PATH + "/brother_ql")
+        bin_path = os.path.join(os.path.dirname(img_path), "label.bin")
 
         create_cmd = (f'python3 {brother_ql}/brother_ql_create.py --model {self.model} {img_path}'
-                      f' > {self.WORKING_PATH}/label.bin')
+                      f' > {bin_path}')
         self.logger.debug("create_cmd: %s", create_cmd)
 
         try:
@@ -256,7 +237,7 @@ class BrotherQL(object):
         print_cmd = [
             'python3',
             '{}/brother_ql_print.py'.format(brother_ql),
-            '{}/label.bin'.format(self.WORKING_PATH),
+            bin_path,
             self.path
         ]
         self.logger.debug("print_cmd: %s", " ".join(print_cmd))
@@ -299,13 +280,15 @@ class BrotherQL(object):
     def print_ruid_barcode(self, ruid, chan=0):
         """ Print a label with the RUID and a barcode representation of the RUID
 
+        Each print has its own work folder, other printers and scripts print at the same time.
+
         :param ruid:
         :return: success <True/False>
         """
-        with self.lock:
-            barcode_path = self._create_barcode(ruid)
-            text_path = self._create_text(ruid, chan)
-            label_path = self._create_label(text_path, barcode_path)
+        with self.lock, tempfile.TemporaryDirectory() as work:
+            barcode_path = self._create_barcode(ruid, work)
+            text_path = self._create_text(ruid, chan, work)
+            label_path = self._create_label(text_path, barcode_path, work)
             return self._print_label(label_path)
 
     def get_id_path(self):
@@ -437,6 +420,7 @@ class HWDriver(object):
 
            # not part of the required block
            "unique_id": <unique_id>,   # unique id of the hardware (for tracking purposes)
+           "claim": "brother_ql:/dev/usb/lp0",  # not set when shared
            ...                         # you may add your own key/values
           }, ...
         ]
@@ -491,6 +475,10 @@ class HWDriver(object):
             pub_notice("HWDriver:{}: Error only one printer expected, found {}".format(
                 self.SFN, len(drivers)), sender="discover_channels", type=NOTICE_TYPE.ERROR)
             return -1, DRIVER_TYPE, []
+
+        if not shared:
+            for d in drivers:
+                d["claim"] = CLAIM_PREFIX + d["hwdrv"].path
 
         # do not allow the test script validation step to succeed if can't print a test label
         if scriptArgs and scriptArgs.get("test_label", False):
