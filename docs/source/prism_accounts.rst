@@ -7,10 +7,6 @@ The User logged in and performing tests will be noted in the Result JSON.
 
 You may decide on one global operator User, or a User for each individual.
 
-.. contents::
-   :local:
-
-
 Users
 *****
 

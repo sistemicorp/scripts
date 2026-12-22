@@ -10,10 +10,6 @@ to worry about python packages, versions of modules, etc..
 
 This is the program that production operators would use, interfaces with test equipment and the Device Under Test (DUT)
 
-.. contents::
-   :local:
-
-
 Requirements
 ************
 

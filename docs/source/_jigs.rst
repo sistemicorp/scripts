@@ -11,10 +11,6 @@ be able to use, perhaps with some modifications.
 .. image:: static/Screenshot_jigs_01.png
 
 
-.. contents::
-   :local:
-
-
 Definitions
 ===========
 

@@ -3,10 +3,6 @@ Results Database
 
 All things databse related.
 
-.. contents::
-   :local:
-
-
 Database Schema
 ***************
 

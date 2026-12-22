@@ -3,10 +3,6 @@ Development
 
 This section describes how to get started with your own development.
 
-.. contents::
-   :local:
-
-
 Your Own Git Repo
 *****************
 
