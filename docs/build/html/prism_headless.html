@@ -62,12 +62,13 @@ Use <cite>prism_dev.py</cite> to develop a script, see <a class="reference inter
 <li><p><a class="reference internal" href="#stopping-a-run" id="id5">Stopping a Run</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#upload-the-results" id="id6">Upload the Results</a></p></li>
-<li><p><a class="reference internal" href="#exit-codes" id="id7">Exit Codes</a></p></li>
-<li><p><a class="reference internal" href="#use-in-ci" id="id8">Use in CI</a></p></li>
-<li><p><a class="reference internal" href="#devices" id="id9">Devices</a></p></li>
-<li><p><a class="reference internal" href="#add-your-own-tools" id="id10">Add Your Own Tools</a></p></li>
-<li><p><a class="reference internal" href="#example" id="id11">Example</a></p></li>
+<li><p><a class="reference internal" href="#enrol-the-station" id="id6">Enrol the Station</a></p></li>
+<li><p><a class="reference internal" href="#upload-the-results" id="id7">Upload the Results</a></p></li>
+<li><p><a class="reference internal" href="#exit-codes" id="id8">Exit Codes</a></p></li>
+<li><p><a class="reference internal" href="#use-in-ci" id="id9">Use in CI</a></p></li>
+<li><p><a class="reference internal" href="#devices" id="id10">Devices</a></p></li>
+<li><p><a class="reference internal" href="#add-your-own-tools" id="id11">Add Your Own Tools</a></p></li>
+<li><p><a class="reference internal" href="#example" id="id12">Example</a></p></li>
 </ul>
 </nav>
 <section id="run-a-script">
@@ -127,8 +128,25 @@ item’s.</p>
 is a fail.  <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">stop</span></code> only waits 10 seconds by default, use <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">stop</span> <span class="pre">-t</span> <span class="pre">20</span></code>.</p>
 </section>
 </section>
+<section id="enrol-the-station">
+<span id="headless-enrol"></span><h2><a class="toc-backref" href="#id6" role="doc-backlink">Enrol the Station</a><a class="headerlink" href="#enrol-the-station" title="Link to this heading">¶</a></h2>
+<p>Lente only accepts results from a station that is enrolled.  Set up the station with the Prism GUI
+first, on the same computer and with the same <cite>public</cite> folder,</p>
+<ol class="arabic simple">
+<li><p>Enrol and start Prism, see <a class="reference internal" href="_deployment.html#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.</p></li>
+<li><p>Log in as <cite>ADMIN</cite> and check that <cite>Admin</cite>, <cite>Lente</cite> shows <cite>Enrolled</cite>.</p></li>
+<li><p>Stop Prism with <code class="docutils literal notranslate"><span class="pre">./prism.sh</span> <span class="pre">stop</span></code>, then use headless mode.</p></li>
+</ol>
+<ul class="simple">
+<li><p>The station is enrolled by its name.  Always use the same <code class="docutils literal notranslate"><span class="pre">--hostname</span></code> as the Prism GUI, without
+it every container has another name and is not enrolled.</p></li>
+<li><p>The credential is kept in <cite>public/.env</cite>.  In CI, a job that starts from a clean checkout must put
+this file back, store it like any other secret of your CI and don’t commit it.</p></li>
+<li><p>If Lente refuses the station, start the Prism GUI and enrol it again.</p></li>
+</ul>
+</section>
 <section id="upload-the-results">
-<h2><a class="toc-backref" href="#id6" role="doc-backlink">Upload the Results</a><a class="headerlink" href="#upload-the-results" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id7" role="doc-backlink">Upload the Results</a><a class="headerlink" href="#upload-the-results" title="Link to this heading">¶</a></h2>
 <p>Send all the stored results to Lente, without running a script,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>docker run --rm \
     --hostname=$(hostname) \
@@ -140,11 +158,11 @@ is a fail.  <code class="docutils literal notranslate"><span class="pre">docker<
 </div>
 <p>It prints how many results were sent and how many are left.  Results that are left stay stored,
 run the command again to retry.</p>
-<p>The station must be enrolled with Lente, as for any Prism, see
-<a class="reference internal" href="_deployment.html#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.</p>
+<p>If the station is not enrolled, or Lente refuses it, the upload says so and the results stay stored,
+see <a class="reference internal" href="#enrol-the-station">Enrol the Station</a>.</p>
 </section>
 <section id="exit-codes">
-<h2><a class="toc-backref" href="#id7" role="doc-backlink">Exit Codes</a><a class="headerlink" href="#exit-codes" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id8" role="doc-backlink">Exit Codes</a><a class="headerlink" href="#exit-codes" title="Link to this heading">¶</a></h2>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 10.0%" />
@@ -176,7 +194,7 @@ run the command again to retry.</p>
 </tr>
 <tr class="row-even"><td><p>255</p></td>
 <td></td>
-<td><p>Lente could not be reached</p></td>
+<td><p>Lente could not be reached, or the station is not enrolled</p></td>
 </tr>
 </tbody>
 </table>
@@ -184,7 +202,7 @@ run the command again to retry.</p>
 <code class="docutils literal notranslate"><span class="pre">sent</span> <span class="pre">&lt;n&gt;,</span> <span class="pre">left</span> <span class="pre">&lt;n&gt;</span></code> if an upload exits with one of these.</p>
 </section>
 <section id="use-in-ci">
-<h2><a class="toc-backref" href="#id8" role="doc-backlink">Use in CI</a><a class="headerlink" href="#use-in-ci" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id9" role="doc-backlink">Use in CI</a><a class="headerlink" href="#use-in-ci" title="Link to this heading">¶</a></h2>
 <p>For example, a CI job on the computer with the hardware,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>PRISM=&quot;docker run --rm --hostname=$(hostname) -v $(pwd)/public:/app/public&quot;
 
@@ -202,10 +220,10 @@ exit $RESULT
 test.</p>
 <p>The container needs a <cite>public</cite> folder with the scripts package, <cite>settings.json</cite> and, if you have
 one, the license.  A checkout of your scripts repo has them.  A new Prism station without scripts
-must be started once in the normal way to get them from Lente.</p>
+must be enrolled, and started once in the normal way to get them from Lente.</p>
 </section>
 <section id="devices">
-<h2><a class="toc-backref" href="#id9" role="doc-backlink">Devices</a><a class="headerlink" href="#devices" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id10" role="doc-backlink">Devices</a><a class="headerlink" href="#devices" title="Link to this heading">¶</a></h2>
 <p><cite>prism.sh</cite> gives Prism all the devices of the computer.  In CI, give the container only the devices
 the script uses,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">--</span><span class="n">device</span><span class="o">=/</span><span class="n">dev</span><span class="o">/</span><span class="n">ttyACM0</span>               <span class="c1"># a serial port</span>
@@ -219,7 +237,7 @@ when programming a Teensy4.  If a driver does not find its hardware this way, us
 <cite>prism.sh</cite> uses: <code class="docutils literal notranslate"><span class="pre">--privileged</span> <span class="pre">-v</span> <span class="pre">/dev:/dev</span></code>.</p>
 </section>
 <section id="add-your-own-tools">
-<h2><a class="toc-backref" href="#id10" role="doc-backlink">Add Your Own Tools</a><a class="headerlink" href="#add-your-own-tools" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id11" role="doc-backlink">Add Your Own Tools</a><a class="headerlink" href="#add-your-own-tools" title="Link to this heading">¶</a></h2>
 <p>If your test runs a command that is not in the Prism image, build an image on top of it,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FROM</span> <span class="n">sistemicorp</span><span class="o">/</span><span class="n">prismng</span>
 <span class="n">RUN</span> <span class="n">apt</span><span class="o">-</span><span class="n">get</span> <span class="n">update</span> \
@@ -236,7 +254,7 @@ when programming a Teensy4.  If a driver does not find its hardware this way, us
 Prism.</p>
 </section>
 <section id="example">
-<h2><a class="toc-backref" href="#id11" role="doc-backlink">Example</a><a class="headerlink" href="#example" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id12" role="doc-backlink">Example</a><a class="headerlink" href="#example" title="Link to this heading">¶</a></h2>
 <p><cite>public/prism/scripts/example/headless_v0</cite> runs an external command, reads its output and records
 measurements.  The command, <cite>dut_tool.py</cite>, stands in for a vendor’s tool.  It uses the <cite>fake</cite>
 driver, so no hardware is needed.</p>

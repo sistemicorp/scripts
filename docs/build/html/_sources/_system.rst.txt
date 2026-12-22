@@ -190,6 +190,10 @@ Each script will display a help if run with no arguments,
                                     To disable restart, use 'docker update --restart=no prism'
                                     and then reboot the node.
 
+          enroll                    Enrol this station with Lente, before its first start, or when
+                                    Lente refuses it.  Asks for a code from Lente.  Use the same
+                                    --server, --hostname, -n and -b as for start.
+
           update                    Update the docker image, requires internet connection.
                                     You will need to restart Prism with the start command.
 

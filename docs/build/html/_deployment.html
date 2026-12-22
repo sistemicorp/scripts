@@ -135,22 +135,27 @@ The file must be supplied, Prism does not start without it.</p>
 </pre></div>
 </div>
 </li>
-<li><p>Start Prism.  The script must be run from the <cite>public</cite> folder, because that folder is
-mounted into the Prism container.  The <cite>–server</cite> flag is required, it is the IP address of
-the Lente this Prism reports to.  Use <cite>–restart=always</cite> so Prism starts every time the
-computer is turned on:</p>
+<li><p>Enrol the station with its Lente.  This shows the name of the station and asks for a code,
+see <a class="reference internal" href="#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.  The script must be run from the <cite>public</cite>
+folder, because that folder is mounted into the Prism container.  The <code class="docutils literal notranslate"><span class="pre">--server</span></code> flag is the
+IP address of the Lente this Prism reports to:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">server</span><span class="o">=</span><span class="mf">192.168.0.10</span> <span class="n">enroll</span>
+</pre></div>
+</div>
+</li>
+<li><p>Start Prism, also from the <cite>public</cite> folder.  Use <code class="docutils literal notranslate"><span class="pre">--restart=always</span></code> so Prism starts every time
+the computer is turned on:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">server</span><span class="o">=</span><span class="mf">192.168.0.10</span> <span class="o">--</span><span class="n">restart</span><span class="o">=</span><span class="n">always</span> <span class="n">start</span>
 </pre></div>
 </div>
 </li>
-<li><p>Enrol the station with a code from Lente, see <a class="reference internal" href="#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.</p></li>
 <li><p>On its first start Prism downloads the scripts package from Lente, installs it into
 <cite>public/prism</cite>, and then starts as usual.  After that Lente keeps the scripts up to date,
 see <cite>auto_sync_scripts</cite> below.</p>
 <ul class="simple">
 <li><p>If the download fails, Prism logs the reason in <cite>public/log/prism.log</cite>, also shown by
 <cite>docker logs prism</cite>, and exits.  Usual causes are Lente not reachable, a station
-that is not enrolled (status code 403), or a <cite>site_key</cite> that does not match Lente
+that is not enrolled or is refused by Lente, or a <cite>site_key</cite> that does not match Lente
 (decrypt failed).  Fix it and start Prism again.</p></li>
 </ul>
 </li>
@@ -185,9 +190,9 @@ stations.</p></li>
 <span id="id1"></span><h2>Station Enrolment<a class="headerlink" href="#station-enrolment" title="Link to this heading">¶</a></h2>
 <p>Lente only accepts stations that an admin has enrolled.  Each Prism, browser station and downstream
 Lente is enrolled once, and then keeps its own credential.</p>
-<ul class="simple">
-<li><p>Make a code</p>
 <ul>
+<li><p>Make a code</p>
+<ul class="simple">
 <li><p>In the Lente <cite>Station Manager</cite>, under <cite>Station Credentials</cite>, click <cite>New Code</cite>.</p></li>
 <li><p>Pick the station, or type a new name.  It must be exactly the name the station reports,
 including capitals, for example <cite>station1 Prism</cite> for a computer named <cite>station1</cite>.</p></li>
@@ -199,11 +204,24 @@ including capitals, for example <cite>station1 Prism</cite> for a computer named
 <ul>
 <li><p>A downstream Lente has <cite>Upstream Lente</cite> in its own <cite>Station Manager</cite>, when <cite>result_server_url</cite>
 is set.  It shows the name to use for the code.</p></li>
-<li><p>A Prism or a browser station asks for the code when it is not enrolled.</p></li>
+<li><p>On a Prism run <cite>prism.sh</cite> with <cite>enroll</cite>, from its <cite>public</cite> folder, with the same <code class="docutils literal notranslate"><span class="pre">--server</span></code>,
+<code class="docutils literal notranslate"><span class="pre">--hostname</span></code> and <code class="docutils literal notranslate"><span class="pre">-n</span></code> as for <code class="docutils literal notranslate"><span class="pre">start</span></code>.  It shows the name to use for the code, and asks for the
+code:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">server</span><span class="o">=</span><span class="mf">192.168.0.10</span> <span class="n">enroll</span>
+</pre></div>
+</div>
+<p>A new Prism is enrolled this way before its first start, it has no users that can log in until
+Lente has sent them.  A Prism that is running does not need a restart.</p>
+</li>
+<li><p>On a Prism that is running, an <cite>ADMIN</cite> can also use <cite>Admin</cite>, <cite>Lente</cite>.  The page shows the name
+to use for the code, and if the station is enrolled.</p></li>
+<li><p>A headless Prism is enrolled with the Prism GUI first, see
+<a class="reference internal" href="prism_headless.html#headless-enrol"><span class="std std-ref">Headless Mode</span></a>.</p></li>
+<li><p>A browser station asks for the code when it is not enrolled.</p></li>
 </ul>
 </li>
 <li><p><cite>Station Credentials</cite> lists each station as Pending, Active or Revoked.</p>
-<ul>
+<ul class="simple">
 <li><p>To replace the credential of a station make a new code for it.  The station keeps working
 until the new code is used.</p></li>
 <li><p><cite>Revoke</cite> refuses one station, the others are not affected.  <cite>Delete</cite> also removes it from
@@ -212,7 +230,11 @@ the list.  Either way it needs a new code to come back.</p></li>
 </ul>
 </li>
 <li><p>A computer that is renamed must be enrolled again with its new name.</p></li>
-<li><p>A station that is not enrolled keeps its results, and sends them after it is enrolled.</p></li>
+<li><p>A station that is not enrolled keeps its results, and sends them after it is enrolled.  Prism says
+so at the top of each page and in the <cite>System Log</cite>.</p></li>
+<li><p>A Prism keeps its credential in <cite>public/.env</cite>.  Treat this file as private, and don’t copy it to
+another computer.</p></li>
+<li><p>A Prism without a Lente, started with <code class="docutils literal notranslate"><span class="pre">--server=none</span></code>, is not enrolled.</p></li>
 <li><p>Stations that report to a downstream Lente are enrolled on that Lente only.</p></li>
 <li><p>Back up <cite>public/stations.sqlite</cite> and <cite>public/.env</cite> of each Lente.  Without <cite>stations.sqlite</cite>
 every station must enrol again.  Treat both files as private.</p></li>

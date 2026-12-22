@@ -463,7 +463,7 @@ examples in your own folders are not affected.</p></li>
 <p><cite>prism_lente_pw</cite> and <cite>lente_lente_pw</cite> are no longer used.  Each station is enrolled instead, see
 <a class="reference internal" href="_deployment.html#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.  Upgrade every Lente and station of a site at the
 same time, versions before and after this change don’t work together.</p>
-<ol class="arabic simple">
+<ol class="arabic">
 <li><p>Write down the image tags in use, and keep a copy of each <cite>settings.json</cite>.</p></li>
 <li><p>Let the stations send their staged results to Lente.  Results made during the upgrade stay on
 the station, and are sent after it is enrolled.</p></li>
@@ -471,7 +471,22 @@ the station, and are sent after it is enrolled.</p></li>
 <cite>scripts</cite> too, then run <cite>./proxy.sh update</cite>, <cite>./proxy.sh stop</cite> and <cite>./proxy.sh start</cite>, and
 check it with <cite>./check_exposed.sh</cite>.</p></li>
 <li><p>Enrol each downstream Lente with its upstream Lente.</p></li>
-<li><p>Upgrade each Prism and browser station, and enrol it with its own Lente.</p></li>
+<li><p>Upgrade each Prism and browser station, and enrol it with its own Lente.  On a Prism, either</p>
+<ul>
+<li><p>get the new <cite>prism.sh</cite> from Lente, the one on the station can’t enrol, then enrol and start.
+Run these in the <cite>public</cite> folder of the station,</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">curl</span> <span class="o">-</span><span class="n">O</span> <span class="n">http</span><span class="p">:</span><span class="o">//</span><span class="mf">192.168.0.10</span><span class="p">:</span><span class="mi">6595</span><span class="o">/</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span>
+<span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="n">update</span>
+<span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">server</span><span class="o">=</span><span class="mf">192.168.0.10</span> <span class="n">enroll</span>
+<span class="o">./</span><span class="n">prism</span><span class="o">.</span><span class="n">sh</span> <span class="o">--</span><span class="n">server</span><span class="o">=</span><span class="mf">192.168.0.10</span> <span class="o">--</span><span class="n">restart</span><span class="o">=</span><span class="n">always</span> <span class="n">start</span>
+</pre></div>
+</div>
+</li>
+<li><p>or start the new image, log in as <cite>ADMIN</cite>, and enter the code on the page <cite>Admin</cite>, <cite>Lente</cite></p></li>
+</ul>
+</li>
+<li><p>Enrol each headless Prism with the Prism GUI first, see
+<a class="reference internal" href="prism_headless.html#headless-enrol"><span class="std std-ref">Headless Mode</span></a>.</p></li>
 <li><p>Remove <cite>prism_lente_pw</cite> and <cite>lente_lente_pw</cite> from every <cite>settings.json</cite>.</p></li>
 <li><p>Check each Lente’s <cite>Station Manager</cite>: every station is Active under <cite>Station Credentials</cite>, is
 in the station list with a recent <cite>Last Ping</cite>, and has sent its staged results.</p></li>
