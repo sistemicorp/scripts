@@ -45,3 +45,6 @@ public/prism/drivers/A4401_BOND/MAX11311-*.pdf
 public/proxy/generated/
 public/proxy/letsencrypt/
 public/proxy/certbot_www/
+
+# local docs build, see docs/readme.txt
+docs/_build/

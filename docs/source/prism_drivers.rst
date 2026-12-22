@@ -67,6 +67,8 @@ Per the code documentation, `discover_channels` must return a dictionary with pr
            "show_pass_fail": jig_led   # function for indicating pass/fail (like LED)
            "show_msg": jig_display     # function for indicating test status (like display)
 
+           "claim": <str>              # identifies the device, see Hardware in Use
+
            # not part of the required block
            "unique_id": <unique_id>,   # unique id of the hardware (for tracking purposes)
            ...
@@ -144,6 +146,40 @@ released when the item fails, times out or is aborted::
 Keep the time the lock is held short, the other channels wait for it.  A test that holds
 a shared instrument for a long time makes the jigs take turns.
 
+`shared_lock()` is global to Prism.  When more than one script is loaded (see `Hardware in
+Use`_), the channels of every script wait on the same name.  Use the same name only for a
+resource that is really shared, Prism does not check the names.
+
+* `input_textbox()` uses the name `__textbox_input__`, so one text prompt is open at a time
+  across all the scripts.  A barcode scanner types into the focused window.
+* The time spent waiting for a lock counts against the item `timeout`.
+* When a script exits, the locks its channels still hold are released, and a notice names
+  them.  A lock held by a channel stuck in a blocked call stays held.
+* `shared_lock()` does not reach `prism_run.py`, which is a separate program.
+
+
+Hardware in Use
+~~~~~~~~~~~~~~~
+
+Prism can run more than one script at the same time, up to `max_runners` in `settings.json`
+(see :ref:`settings.json <deploy-settings-file>`).  A script takes all the hardware its drivers
+find, so a second script must find other hardware, or it fails to load.
+
+* A driver that holds its device open, like a serial port, opens it exclusively, see
+  `Teensy Ports in Use`_.
+* A driver that does not hold its device open between calls, like a programmer run by a CLI
+  tool, sets `claim` in each of its items.  `claim` is a string that identifies the device,
+  such as its serial number.  Prism refuses to load a script whose driver claims a device
+  another loaded script has claimed, the notice is `hardware <claim> is in use by another
+  script`.  The claims are released when the script exits.
+* A shared driver (0 channels) is not claimed, use `shared_lock()`, see `Locking Shared
+  Equipment`_.
+* A script that must be the only one loaded, for example one that reprograms the jig
+  controller, sets `"exclusive": true` in its `config`, see :ref:`prism_scripts:config`.
+* `nrfprog` and `stlinkv3mods` claim their probes.  `segger`, `nrfprog` and `stlinkv3mods`
+  have no name to select a probe by, so the first script takes every probe.  Two scripts using
+  the same kind of probe can't be loaded together.
+
 
 Slot Number
 -----------
@@ -196,7 +232,7 @@ per jig or one shared scope, see `agilent_dso_usb_1`_.
 VISA
 ----
 
-VISA is a test equipment control protocol.  See `VISA <https://en.wikipedia.org/wiki/Virtual_instrument_software_architecture>`_
+VISA is a test equipment control protocol.  See `VISA <https://en.wikipedia.org/wiki/Virtual_instrument_software_architecture>`__
 for more information.
 
 Prism includes these two PyPi VISA modules,
@@ -282,10 +318,10 @@ is the `type` to use with `self.shared_state.get_drivers(self.chan, type=...)`.
      - ST-LINK/V3 programmer
      - per jig
      - `stlinkv3mods`
-   * - `prism_play`
-     - none, command line start
+   * - `rest`
+     - none, start and JSON from other programs
      - one per channel (argument)
-     - `prod_v0/githubci_0.scr`
+     - `rest_v0`, `prod_v0/githubci_0.scr`
 
 The example scripts are in `public/prism/scripts/example`.  `segger` is a placeholder, not
 complete, and `common` holds shared helpers, it is not a driver.
@@ -419,6 +455,7 @@ its pins.
   time) returns an error and closes the Teensy4's port, so a late answer is not read as the answer
   to a later call.  Every later call returns `not connected, <port> closed after <call> timed
   out`: check the Teensy4, then load the script again.  Before, the call waited forever.
+* The port is locked while the driver has it open, see `Teensy Ports in Use`_.
 * Building the firmware, see `public/prism/drivers/teensy4/server/README.md`
 
 
@@ -430,19 +467,46 @@ digital pins, a DUT supply and a battery emulator, see :doc:`BOND <prism_bond>`.
 
 * Driver types: `A4401_BOND`, `A4401_BOND_PROG` for `hwdrv_A4401_BOND_prog`, and
   `A4401_BOND_UPDATE` for `hwdrv_A4401_BOND_update`
-* `hwdrv_A4401_BOND` takes the path of the Pogo board header definition file, and makes one
-  channel per BOND, in USB path order.  The firmware version is checked, a BOND running another
+* `hwdrv_A4401_BOND` takes `{"hdr_def": <Pogo board header definition file>, "name": <BOND
+  name>}`, and makes one channel per BOND with that name, in USB path order.  BONDs with another
+  name are left alone.  The name `BOND_ALL` uses every BOND.  The firmware version is checked, a BOND running another
   version is not used, and an error notice names its port, its firmware version and the version
   the driver needs.
-* `hwdrv_A4401_BOND_prog` programs the firmware into a new BOND, `bond_progfresh_0.scr`.
+* `hwdrv_A4401_BOND_prog` programs the firmware into a new BOND, `bond_progfresh_0.scr`, it
+  takes `{"name": <BOND name>}`, the name written with the board config.
 * `hwdrv_A4401_BOND_update` updates the firmware of BONDs that are already programmed,
   `bond_update_0.scr`.  It accepts any firmware version, and makes one channel per BOND, in USB
-  path order.
+  path order.  It takes `{"target": <BOND name>}`, only BONDs with that name (`BOND_ALL`
+  every BOND), or
+  `{"name": <BOND name>}` (`bond_config_0.scr`), any BOND, the name to write.
 * A call that gets no answer within 20 s (`A4401_BOND.RPC_TIMEOUT_S`, `read_adc` adds its
   sampling time) returns an error and closes the BOND's port, as for `teensy4` above.  Every later
   call returns `not connected, <port> closed after <call> timed out`: check the BOND, then load
   the script again.
+* The port is locked while the driver has it open, see `Teensy Ports in Use`_.
 * Setup and pin rules, see `public/prism/drivers/A4401_BOND/README.md`
+
+
+Teensy Ports in Use
+~~~~~~~~~~~~~~~~~~~
+
+`A4401_BOND` and `teensy4` lock the serial port (pyserial `exclusive`) from when they open it until
+they close it.  This stops a second script or program, for example `prism_run.py` beside the Prism
+GUI, from reading the answers of a running test.
+
+* Both drivers look for their hardware on every Teensy port.  A port in use is skipped, and
+  the log names it.
+* When no hardware is left, the error notice also lists the ports in use, for example `no BOND
+  named JIG2 found, in use by another script or program: /dev/ttyACM0`.  The name of a BOND in use
+  can't be read, so it may be another BOND.
+* A driver looking for its hardware holds each port for a few seconds.  Two programs that load a
+  script at the same time can each find a port in use, load the script again.
+* The lock only works when both sides ask for it.  Your own code that opens a Teensy port must
+  use `serial.Serial(port, exclusive=True)`, and a copy of a driver made before this change must
+  take the change.
+* The lock belongs to the device file.  A container started with `--device=/dev/ttyACM0` has its
+  own device file, so don't count on the lock between it and other programs.  `prism.sh` uses
+  the host's `/dev`.
 
 
 nrfprog
@@ -454,6 +518,7 @@ a Nordic nRF DK.
 * Driver type: `NRFJPROG`, the probe serial number is the `unique_id`
 * One channel per probe, in USB path order.  The serial number selects the probe for
   `nrfjprog`.
+* Each probe is claimed as `jlink:<serial>`, see `Hardware in Use`_.
 * The nRF Command Line Tools are installed on each station, see the note above and
   `public/prism/drivers/nrfprog/README.md`.
 * `nrfjprog` is stopped after `timeout_s` (default 60 s, `NRFProg(timeout_s=)` or per call
@@ -469,6 +534,7 @@ STLINK-V3MODS.
 
 * Driver type: `STLINKV3MODS`, the probe serial number is the `unique_id`
 * One channel per probe, in USB path order.  A probe that fails the version check is skipped.
+* Each probe is claimed as `stlink:<serial>`, see `Hardware in Use`_.
 * STM32CubeProgrammer is installed on each station, see the note above and
   `public/prism/drivers/stlinkv3mods/README.md`.
 * `STM32_Programmer_CLI` is stopped after `timeout_s` (default 60 s, `STLINKprog(timeout_s=)`
@@ -480,14 +546,40 @@ STLINK-V3MODS.
   leading zeros, as the probe reports it.
 
 
-prism_play
-~~~~~~~~~~
+rest
+~~~~
 
-Starts a test from the command line instead of a jig, for example from a GitHub Actions runner
-to test firmware in CI.  There is no hardware, a named pipe per channel takes the play command.
+Lets a program on the same computer or LAN start a loaded script, send it JSON while it runs,
+and read its result.  For example another machine on the line, or a GitHub Actions runner that
+tests firmware in CI.  There is no hardware, Prism has the web server.
 
-* Driver type: `PrismPlay`
-* `{"work_dir": <path>, "channels": <#>}` - `work_dir` is required, the folder under `public`
-  for the pipes.  `channels` defaults to 1.
-* Run `prism_play_cli.py` to start a channel, see `public/prism/drivers/prism_play/README.md`
-  and `README_github_prism_ci.md`.
+* Driver type: `REST`
+* `{"name": <str>, "channels": <#>}` - `name` is required, clients use it as the target.
+  `channels` is 1 to 8, default 1, the same as the script's other drivers.
+* The API is off until `rest_api_token` is set in :ref:`settings.json <deploy-settings-file>`.
+  With plain HTTP the token can be read on the network, so `use_https` is recommended.
+* Each target is claimed as `rest:<name>`, see `Hardware in Use`_.
+* Clients use HTTP, or the command line client `prism_rest_cli.py`.  See
+  `public/prism/drivers/rest/README.md` for both, and `README_github_prism_ci.md` for GitHub.
+* To run a test in CI without a running Prism, see :doc:`Headless Mode <prism_headless>`.
+
+.. warning::
+
+    Prism does not check that starting is safe, or which jigs hold a DUT.  The client is
+    responsible for that.
+
+In the test code,
+
+.. code-block:: python
+
+    start = self.rest.get_play_data()        # the data sent with the start, or None
+    msg = self.rest.get_message(timeout=5, aborted=self.aborted)
+    if msg["success"]:
+        self.log_bullet("Got {}".format(msg["data"]))
+    self.rest.set_result({"rssi": -61})      # the client reads this
+
+* The queue holds 100 messages.  When it is full the oldest is dropped, and when the run ends
+  it is cleared.  Both are in the Prism log.
+* Data and messages are not added to the result record, use `add_key()` or a measurement.
+* `prism_dev.py` and headless mode have no REST API.  The script runs, `get_play_data()` returns
+  `None` and `get_message()` times out.
