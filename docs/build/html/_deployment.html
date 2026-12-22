@@ -427,6 +427,14 @@ different key shows a <cite>site_key does not match Lente</cite> notice.</p></li
   // see public/prism/scripts_zip.exclude to exclude files
   //&quot;scripts_zip_max_mb&quot;: 100,
 
+  // maximum size (MB) of one upload of results from a station, a station sends up to 10
+  // results at a time.  Larger uploads are refused and stay on the station
+  //&quot;upload_max_mb&quot;: 20,
+
+  // maximum number of stations on record, online and offline.  When it is reached new
+  // stations are refused, remove offline stations in the Station Manager to make room
+  //&quot;max_stations&quot;: 50,
+
   &quot;postgres&quot;: {
     // resultbasekeysv1 is the name of the dB and cannot be changed
     &quot;resultbasekeysv1&quot;: {
