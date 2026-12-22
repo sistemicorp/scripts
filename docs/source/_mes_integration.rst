@@ -11,9 +11,6 @@ Information about the OPC-UA standard is available from the OPC Foundation:
 
   https://opcfoundation.org/about/opc-technologies/opc-ua/
 
-.. contents::
-   :local:
-
 OPC-UA Integration
 ******************
 

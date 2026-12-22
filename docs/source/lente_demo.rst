@@ -11,10 +11,6 @@ Sistemi Lente/Prism programs are deployed as Docker containers, which allows the
 environment, and be independent of your host operating system.  This means, for example, that you don't have
 to worry about python packages, versions of modules, etc
 
-.. contents::
-   :local:
-
-
 Requirements
 ************
 

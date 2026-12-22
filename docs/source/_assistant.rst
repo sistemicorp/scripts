@@ -19,10 +19,6 @@ It can help you,
   versions
 * plan and install the Prism and Lente computers of your deployment
 
-.. contents::
-   :local:
-
-
 Install
 *******
 

@@ -8,10 +8,6 @@ that test points can be added where they find the most faults.
 The Prism Assistant `analyze_coverage` prompt walks you through this analysis, see
 :doc:`Prism Assistant <_assistant>`.
 
-.. contents::
-   :local:
-
-
 Fault Model
 ***********
 
