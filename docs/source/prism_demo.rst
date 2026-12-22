@@ -10,6 +10,8 @@ to worry about python packages, versions of modules, etc..
 
 This is the program that production operators would use, interfaces with test equipment and the Device Under Test (DUT)
 
+This page runs Prism on its own.  To see Prism and Lente working together, see :doc:`Try It <try_it>`.
+
 Requirements
 ************
 

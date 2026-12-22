@@ -1,36 +1,96 @@
-Welcome to Sistemi's Lente/Prism documentation!
-===============================================
+.. _welcome-to-sistemi-s-lente-prism-documentation:
 
-The Prism/Lente platform is a manufacturing test system that provides a framework for creating
-test programs to test your product.
+Sistemi Lente/Prism
+===================
 
-The platform is intended to allow you to focus on testing your product, rather than the
-infrastructure to manage the data, scripts, users, roles, version control, reporting and other mundane stuff.
+Prism and Lente are a production test system for electronics.  You write the tests for your
+product in Python.  Prism runs them on the production floor, and Lente collects the results and
+shows them on a dashboard.
 
-Prism is the production floor test runner.
+.. image:: static/Screenshot_lente_throughput.png
+   :alt: Lente Result Analytics, throughput and yield
 
-Lente is the backend manager and dB.
+New here?  Read :doc:`What is Prism/Lente? <overview>`, then :doc:`try it <try_it>` on your own
+computer, no test hardware is needed.
 
-EMAIL: info@sistemi.ca for more information.
 
+Start Here
+----------
 
-.. image:: static/lente_splash.png
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - You want to
+     - Read
+   * - Decide if Prism/Lente fits
+     - :doc:`What is Prism/Lente? <overview>`, :doc:`Try It <try_it>`, :doc:`System <_system>`
+   * - Install and look after the computers
+     - :doc:`Deployment <_deployment>`, :doc:`Security <_security>`,
+       :ref:`Prism Computer Names <prism-computer-names>`,
+       :ref:`IP Addressing <_prodplan:IP Addressing>`
+   * - Run tests on the production floor
+     - :doc:`Travellers <prism_travellers>`, :doc:`Prism Accounts <prism_accounts>`,
+       :doc:`Prism Screenshots <prism_screenshots>`
+   * - Write tests for your product
+     - :doc:`Software Architecture <prism_sw_arch>`, :doc:`Scripts <prism_scripts>`,
+       :doc:`Programs <prism_programs>`, :doc:`Prism Assistant <_assistant>`
+
+Questions?  Email info@sistemi.ca.
+
 
 .. toctree::
-   :maxdepth: 2
-   :caption: Contents:
+   :hidden:
+   :caption: Overview
 
+   overview
+   try_it
    prism_main
    lente_main
+   Prism Screenshots <prism_screenshots>
+   Lente Screenshots <lente_screenshots>
    _system
-   _prodplan
-   _coverage
-   _database
-   _traceability
-   _development
-   _jigs
-   _security
+
+.. toctree::
+   :hidden:
+   :caption: Install and Run
+
    _deployment
-   _mes_integration
-   _version_history
+   prism_demo
+   lente_demo
+   _security
+   Lente in the Cloud <lente_cloud>
+   MES Integration <_mes_integration>
+
+.. toctree::
+   :hidden:
+   :caption: Production Floor
+
+   Prism Accounts <prism_accounts>
+   Lente Accounts <lente_accounts>
+   prism_travellers
+
+.. toctree::
+   :hidden:
+   :caption: Test Development
+
+   prism_sw_arch
+   _development
+   prism_scripts
+   prism_programs
+   prism_drivers
+   _prodplan
+   _traceability
+   _coverage
+   _jigs
+   prism_bond
+   prism_headless
+   prism_barcode_count
    _assistant
+
+.. toctree::
+   :hidden:
+   :caption: Reference
+
+   _database
+   _version_history

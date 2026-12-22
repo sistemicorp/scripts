@@ -93,5 +93,6 @@ will be overridden by the profile on Lente the next time there is a sync with Le
 
 All changes to this User should be made on Lente.
 
-More on ServerSync TBD (link)
+Lente sends these Users to the stations with `Sync Users`, see
+:ref:`Station Manager <lente_screenshots:Station Manager>`.
 
