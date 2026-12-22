@@ -71,6 +71,8 @@ hierarchy.</p>
 <span id="deployment-ubuntu-filesystem"></span><h2>Ubuntu File System and Users<a class="headerlink" href="#ubuntu-file-system-and-users" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>Install Ubuntu onto the computers</p></li>
+<li><p>Give each computer a name that fits your naming design, see
+<a class="reference internal" href="_prodplan.html#prism-computer-names"><span class="std std-ref">Prism Computer Names</span></a></p></li>
 <li><p>OPTIONAL: enable file system encryption</p>
 <ul>
 <li><p>Note that enabling encryption will require a password to be entered for
@@ -229,7 +231,11 @@ the list.  Either way it needs a new code to come back.</p></li>
 <li><p>To change the type of a station, revoke it first.</p></li>
 </ul>
 </li>
-<li><p>A computer that is renamed must be enrolled again with its new name.</p></li>
+<li><p>Choose the names of the computers before you enrol them, see
+<a class="reference internal" href="_prodplan.html#prism-computer-names"><span class="std std-ref">Prism Computer Names</span></a>.</p></li>
+<li><p>A computer that is renamed must be enrolled again with its new name.  Start Prism again with
+<cite>prism.sh</cite> so that it uses the new name, and check if <cite>public/prism/jigs.json</cite> has the old name, see
+<a class="reference internal" href="#jigs-file"><span class="std std-ref">Jigs.JSON File</span></a>.</p></li>
 <li><p>A station that is not enrolled keeps its results, and sends them after it is enrolled.  Prism says
 so at the top of each page and in the <cite>System Log</cite>.</p></li>
 <li><p>A Prism keeps its credential in <cite>public/.env</cite>.  Treat this file as private, and don’t copy it to
@@ -251,6 +257,8 @@ detail above and in the linked sections.</p>
 not a laptop</p></li>
 <li><p>Ubuntu 24.04, with an operator account and an admin account, see
 <a class="reference internal" href="#deployment-ubuntu-filesystem"><span class="std std-ref">Ubuntu File System and Users</span></a></p></li>
+<li><p>a name (hostname) that fits your naming design, set before Prism is enrolled, see
+<a class="reference internal" href="_prodplan.html#prism-computer-names"><span class="std std-ref">Prism Computer Names</span></a></p></li>
 <li><p>wired LAN to Lente, and a label on the computer with its IP address.  A fixed IP address is
 not required but helps support, see <a class="reference internal" href="_prodplan.html#ip-addressing"><span class="std std-ref">IP Addressing</span></a></p></li>
 </ul>
@@ -277,6 +285,8 @@ see <a class="reference internal" href="#prism-lente-docker-images"><span class=
 </li>
 <li><p>Test jigs</p>
 <ul>
+<li><p>the computer’s name matches its jigs in <cite>public/prism/jigs.json</cite>, if your scripts use <cite>jigs</cite>, see
+<a class="reference internal" href="#jigs-file"><span class="std std-ref">Jigs.JSON File</span></a></p></li>
 <li><p>a fixed USB layout, for example one USB hub per jig, always cabled the same way, so the
 drivers find each jig’s devices in the same order, see <a class="reference internal" href="prism_drivers.html"><span class="doc">Drivers</span></a></p></li>
 <li><p>barcode scanners set to keyboard emulation, for <a class="reference internal" href="prism_travellers.html"><span class="doc">Travellers</span></a></p></li>
@@ -290,6 +300,7 @@ with <cite>sudo ./udev-install-usbusers.sh</cite> from the scripts repo.</p></li
 <li><p><cite>docker ps</cite> shows the <cite>prism</cite> container running, and it is still running after a reboot</p></li>
 <li><p>the station is listed in the Lente <cite>Station Manager</cite>, with its <cite>Site Key</cite> and <cite>Health</cite> OK</p></li>
 <li><p>the scripts version on the Prism matches Lente</p></li>
+<li><p>the Prism Home page shows the right <cite>Jigs</cite>, if your scripts use them</p></li>
 <li><p>an operator can log in, scan a Traveller, and test a known good unit and a known bad unit</p></li>
 </ul>
 </li>
@@ -597,7 +608,7 @@ scripts repo.</p></li>
 <li><p>A computer is named by its hostname, which is shown on the Prism Home page.  With <code class="docutils literal notranslate"><span class="pre">--hostname</span></code>
 or <code class="docutils literal notranslate"><span class="pre">-n</span></code> in <cite>prism.sh</cite>, it is that name, for example <cite>eol-012</cite> for <code class="docutils literal notranslate"><span class="pre">-n</span> <span class="pre">2</span></code> on <cite>eol-01</cite>.</p></li>
 <li><p><cite>*</cite> and <cite>?</cite> are wildcards, and case is ignored.  With names such as <cite>line1-01</cite> and <cite>line1-02</cite>, a new
-station needs no change to the file.</p></li>
+station needs no change to the file, see <a class="reference internal" href="_prodplan.html#prism-computer-names"><span class="std std-ref">Prism Computer Names</span></a>.</p></li>
 <li><p>A computer can be listed for more than one jig.</p></li>
 <li><p>A computer that is not in the file lists all scripts, for example an office computer that makes
 travellers.  The Home page shows the jigs of the computer, or that it is not in the file.</p></li>

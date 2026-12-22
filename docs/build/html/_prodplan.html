@@ -46,44 +46,45 @@
 is configured for it.</p>
 <nav class="contents local" id="contents">
 <ul class="simple">
-<li><p><a class="reference internal" href="#production-infrastructure-cycle" id="id1">Production Infrastructure Cycle</a></p></li>
-<li><p><a class="reference internal" href="#stages" id="id2">Stages</a></p>
+<li><p><a class="reference internal" href="#production-infrastructure-cycle" id="id2">Production Infrastructure Cycle</a></p></li>
+<li><p><a class="reference internal" href="#stages" id="id3">Stages</a></p>
 <ul>
-<li><p><a class="reference internal" href="#planning-your-test-stages" id="id3">Planning Your Test Stages</a></p></li>
+<li><p><a class="reference internal" href="#planning-your-test-stages" id="id4">Planning Your Test Stages</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#file-organization" id="id4">File Organization</a></p>
+<li><p><a class="reference internal" href="#file-organization" id="id5">File Organization</a></p>
 <ul>
-<li><p><a class="reference internal" href="#naming-conventions" id="id5">Naming Conventions</a></p></li>
+<li><p><a class="reference internal" href="#naming-conventions" id="id6">Naming Conventions</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#naming-proposal" id="id6">Naming Proposal</a></p>
+<li><p><a class="reference internal" href="#naming-proposal" id="id7">Naming Proposal</a></p>
 <ul>
-<li><p><a class="reference internal" href="#names-in-the-database" id="id7">Names In The Database</a></p></li>
-<li><p><a class="reference internal" href="#product" id="id8">Product</a></p></li>
-<li><p><a class="reference internal" href="#folders-and-files" id="id9">Folders and Files</a></p></li>
-<li><p><a class="reference internal" href="#test-items" id="id10">Test Items</a></p></li>
-<li><p><a class="reference internal" href="#measurements" id="id11">Measurements</a></p></li>
-<li><p><a class="reference internal" href="#fail-messages" id="id12">Fail Messages</a></p></li>
-<li><p><a class="reference internal" href="#info-fields" id="id13">Info Fields</a></p></li>
-<li><p><a class="reference internal" href="#script-versions" id="id14">Script Versions</a></p></li>
-<li><p><a class="reference internal" href="#when-the-code-changes" id="id15">When The Code Changes</a></p></li>
-<li><p><a class="reference internal" href="#an-eco-changes-a-limit" id="id16">An ECO Changes A Limit</a></p></li>
-<li><p><a class="reference internal" href="#naming-example" id="id17">Naming Example</a></p></li>
+<li><p><a class="reference internal" href="#names-in-the-database" id="id8">Names In The Database</a></p></li>
+<li><p><a class="reference internal" href="#product" id="id9">Product</a></p></li>
+<li><p><a class="reference internal" href="#folders-and-files" id="id10">Folders and Files</a></p></li>
+<li><p><a class="reference internal" href="#test-items" id="id11">Test Items</a></p></li>
+<li><p><a class="reference internal" href="#measurements" id="id12">Measurements</a></p></li>
+<li><p><a class="reference internal" href="#fail-messages" id="id13">Fail Messages</a></p></li>
+<li><p><a class="reference internal" href="#info-fields" id="id14">Info Fields</a></p></li>
+<li><p><a class="reference internal" href="#script-versions" id="id15">Script Versions</a></p></li>
+<li><p><a class="reference internal" href="#when-the-code-changes" id="id16">When The Code Changes</a></p></li>
+<li><p><a class="reference internal" href="#an-eco-changes-a-limit" id="id17">An ECO Changes A Limit</a></p></li>
+<li><p><a class="reference internal" href="#naming-example" id="id18">Naming Example</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#ip-addressing" id="id18">IP Addressing</a></p>
+<li><p><a class="reference internal" href="#prism-computer-names" id="id19">Prism Computer Names</a></p></li>
+<li><p><a class="reference internal" href="#ip-addressing" id="id20">IP Addressing</a></p>
 <ul>
-<li><p><a class="reference internal" href="#lente-ips" id="id19">Lente IPs</a></p></li>
-<li><p><a class="reference internal" href="#prism-ips" id="id20">Prism IPs</a></p></li>
-<li><p><a class="reference internal" href="#lente-in-the-cloud" id="id21">Lente In The Cloud</a></p></li>
-<li><p><a class="reference internal" href="#example" id="id22">Example</a></p></li>
+<li><p><a class="reference internal" href="#lente-ips" id="id21">Lente IPs</a></p></li>
+<li><p><a class="reference internal" href="#prism-ips" id="id22">Prism IPs</a></p></li>
+<li><p><a class="reference internal" href="#lente-in-the-cloud" id="id23">Lente In The Cloud</a></p></li>
+<li><p><a class="reference internal" href="#example" id="id24">Example</a></p></li>
 </ul>
 </li>
 </ul>
 </nav>
 <section id="production-infrastructure-cycle">
-<h2><a class="toc-backref" href="#id1" role="doc-backlink">Production Infrastructure Cycle</a><a class="headerlink" href="#production-infrastructure-cycle" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id2" role="doc-backlink">Production Infrastructure Cycle</a><a class="headerlink" href="#production-infrastructure-cycle" title="Link to this heading">¶</a></h2>
 <img alt="_images/Screenshot_prodplan_02.png" src="_images/Screenshot_prodplan_02.png" />
 <p>The above diagram presents a flow for developing and deploying scripts.</p>
 <p>Git is used as a repository for development and releases.  Your scripts repo is a fork of the
@@ -98,7 +99,7 @@ Station Manager page.</p>
 computer is installed, see <a class="reference internal" href="_deployment.html#prism-computer-checklist"><span class="std std-ref">Prism Computer Checklist</span></a>.</p>
 </section>
 <section id="stages">
-<h2><a class="toc-backref" href="#id2" role="doc-backlink">Stages</a><a class="headerlink" href="#stages" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id3" role="doc-backlink">Stages</a><a class="headerlink" href="#stages" title="Link to this heading">¶</a></h2>
 <p>Consider the following simplified production flow diagram,</p>
 <img alt="_images/Screenshot_prodplan_01.png" src="_images/Screenshot_prodplan_01.png" />
 <ul class="simple">
@@ -127,7 +128,7 @@ stage, so the same units can have a different lot at each stage.  The results of
 found together by its serial number (<cite>key0</cite>), not by its lot, see
 <a class="reference internal" href="_traceability.html"><span class="doc">Traceability</span></a>.</p>
 <section id="planning-your-test-stages">
-<h3><a class="toc-backref" href="#id3" role="doc-backlink">Planning Your Test Stages</a><a class="headerlink" href="#planning-your-test-stages" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id4" role="doc-backlink">Planning Your Test Stages</a><a class="headerlink" href="#planning-your-test-stages" title="Link to this heading">¶</a></h3>
 <p>Each test stage is a separate script, usually run on its own jig.  How many stages you need depends on
 your process steps, not on Prism.</p>
 <p>Add a test stage,</p>
@@ -190,7 +191,7 @@ module, see <a class="reference internal" href="prism_scripts.html#keep-the-prog
 </section>
 </section>
 <section id="file-organization">
-<h2><a class="toc-backref" href="#id4" role="doc-backlink">File Organization</a><a class="headerlink" href="#file-organization" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id5" role="doc-backlink">File Organization</a><a class="headerlink" href="#file-organization" title="Link to this heading">¶</a></h2>
 <p>Naming and organizing the location of files is a difficult thing to prescribe because your needs
 may require a specific solution.  Regardless, a general proposal will be given and from there one can
 create a more specific solution.</p>
@@ -213,7 +214,7 @@ so they are versioned and synced with the script</p></li>
 out of it with <code class="docutils literal notranslate"><span class="pre">public/prism/scripts_zip.exclude</span></code>, see <a class="reference internal" href="_security.html#script-sync-exclusions"><span class="std std-ref">Script Sync Exclusions</span></a></p></li>
 </ul>
 <section id="naming-conventions">
-<h3><a class="toc-backref" href="#id5" role="doc-backlink">Naming Conventions</a><a class="headerlink" href="#naming-conventions" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id6" role="doc-backlink">Naming Conventions</a><a class="headerlink" href="#naming-conventions" title="Link to this heading">¶</a></h3>
 <p>A naming strategy is up to you.  Not having a strategy is also a choice.</p>
 <p>That being said, experience has taught that not having a strategy quickly leads to confusion.
 Planning up front pays off 1-2 years later, when you need to piece together when you built what,
@@ -233,7 +234,7 @@ each number is.</p>
 </section>
 </section>
 <section id="naming-proposal">
-<h2><a class="toc-backref" href="#id6" role="doc-backlink">Naming Proposal</a><a class="headerlink" href="#naming-proposal" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id7" role="doc-backlink">Naming Proposal</a><a class="headerlink" href="#naming-proposal" title="Link to this heading">¶</a></h2>
 <p>The proposal in short,</p>
 <ul class="simple">
 <li><p>the version of a test is in the <strong>script</strong> file name only</p></li>
@@ -243,7 +244,7 @@ as long as what it measures stays the same</p></li>
 <p>This keeps the measurement names the same across versions, so trend charts and queries cover the
 whole life of a product, and the script name separates the versions.</p>
 <section id="names-in-the-database">
-<h3><a class="toc-backref" href="#id7" role="doc-backlink">Names In The Database</a><a class="headerlink" href="#names-in-the-database" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id8" role="doc-backlink">Names In The Database</a><a class="headerlink" href="#names-in-the-database" title="Link to this heading">¶</a></h3>
 <p>Each measurement is stored with its full name, the program module path, the item <code class="docutils literal notranslate"><span class="pre">id</span></code> and the
 measurement name,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">mycompany</span><span class="o">.</span><span class="n">P001</span><span class="o">.</span><span class="n">P001_BLT</span><span class="o">.</span><span class="n">BLT100_voltage</span><span class="o">.</span><span class="n">V3V3</span>
@@ -262,7 +263,7 @@ new name, and starts a new series in the database</p></li>
 longer, so keep the parts short.</p>
 </section>
 <section id="product">
-<h3><a class="toc-backref" href="#id8" role="doc-backlink">Product</a><a class="headerlink" href="#product" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id9" role="doc-backlink">Product</a><a class="headerlink" href="#product" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">P###</span></code></p>
 <ul>
@@ -278,7 +279,7 @@ Throughput &amp; Yield chart counts the units of each <cite>product</cite></p></
 </ul>
 </section>
 <section id="folders-and-files">
-<h3><a class="toc-backref" href="#id9" role="doc-backlink">Folders and Files</a><a class="headerlink" href="#folders-and-files" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id10" role="doc-backlink">Folders and Files</a><a class="headerlink" href="#folders-and-files" title="Link to this heading">¶</a></h3>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">public</span><span class="o">/</span><span class="n">prism</span><span class="o">/</span><span class="n">scripts</span><span class="o">/</span><span class="n">mycompany</span><span class="o">/</span><span class="n">P001</span><span class="o">/</span><span class="n">P001_BLT</span><span class="o">.</span><span class="n">py</span>
 <span class="n">public</span><span class="o">/</span><span class="n">prism</span><span class="o">/</span><span class="n">scripts</span><span class="o">/</span><span class="n">mycompany</span><span class="o">/</span><span class="n">P001</span><span class="o">/</span><span class="n">P001_BLT_00</span><span class="o">.</span><span class="n">scr</span>
 </pre></div>
@@ -302,7 +303,7 @@ rework, <code class="docutils literal notranslate"><span class="pre">P001_BLT_RE
 </ul>
 </section>
 <section id="test-items">
-<h3><a class="toc-backref" href="#id10" role="doc-backlink">Test Items</a><a class="headerlink" href="#test-items" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id11" role="doc-backlink">Test Items</a><a class="headerlink" href="#test-items" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&lt;STAGE&gt;nnn_&lt;description&gt;</span></code>, for example <code class="docutils literal notranslate"><span class="pre">BLT100_voltage</span></code></p>
 <ul>
@@ -317,7 +318,7 @@ between two others</p></li>
 </ul>
 </section>
 <section id="measurements">
-<h3><a class="toc-backref" href="#id11" role="doc-backlink">Measurements</a><a class="headerlink" href="#measurements" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id12" role="doc-backlink">Measurements</a><a class="headerlink" href="#measurements" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>a short lower case name, or the name of the rail or signal it measures, for example <code class="docutils literal notranslate"><span class="pre">fw_ver</span></code>,
 <code class="docutils literal notranslate"><span class="pre">V3V3</span></code></p></li>
@@ -326,14 +327,14 @@ between two others</p></li>
 </ul>
 </section>
 <section id="fail-messages">
-<h3><a class="toc-backref" href="#id12" role="doc-backlink">Fail Messages</a><a class="headerlink" href="#fail-messages" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id13" role="doc-backlink">Fail Messages</a><a class="headerlink" href="#fail-messages" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fid</span></code> =&gt; the test number and a count, for example <code class="docutils literal notranslate"><span class="pre">BLT100-1</span></code>, <code class="docutils literal notranslate"><span class="pre">BLT100-2</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">msg</span></code> =&gt; at most 64 characters, see <a class="reference internal" href="prism_scripts.html#script-design"><span class="std std-ref">Script Design</span></a></p></li>
 </ul>
 </section>
 <section id="info-fields">
-<h3><a class="toc-backref" href="#id13" role="doc-backlink">Info Fields</a><a class="headerlink" href="#info-fields" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id14" role="doc-backlink">Info Fields</a><a class="headerlink" href="#info-fields" title="Link to this heading">¶</a></h3>
 <p>The <code class="docutils literal notranslate"><span class="pre">info</span></code> fields of the script are database columns, see <a class="reference internal" href="prism_scripts.html#info"><span class="std std-ref">info</span></a>,</p>
 <ul class="simple">
 <li><p><cite>product</cite> - the product number, <code class="docutils literal notranslate"><span class="pre">P001</span></code></p></li>
@@ -344,7 +345,7 @@ between two others</p></li>
 </ul>
 </section>
 <section id="script-versions">
-<h3><a class="toc-backref" href="#id14" role="doc-backlink">Script Versions</a><a class="headerlink" href="#script-versions" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id15" role="doc-backlink">Script Versions</a><a class="headerlink" href="#script-versions" title="Link to this heading">¶</a></h3>
 <p>Make a new version of a script, <code class="docutils literal notranslate"><span class="pre">P001_BLT_01.scr</span></code>, when the test changes in a way you want to
 see in the results, for example an ECO that changes a limit.</p>
 <ul class="simple">
@@ -359,7 +360,7 @@ the scripts version (<cite>meta_git_public</cite>), so the exact old files can a
 <cite>meta_git_public</cite> or by date, not by <cite>meta_script</cite>.</p>
 </section>
 <section id="when-the-code-changes">
-<h3><a class="toc-backref" href="#id15" role="doc-backlink">When The Code Changes</a><a class="headerlink" href="#when-the-code-changes" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id16" role="doc-backlink">When The Code Changes</a><a class="headerlink" href="#when-the-code-changes" title="Link to this heading">¶</a></h3>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 40.0%" />
@@ -396,7 +397,7 @@ has a method it uses.  Remove old scripts from the folder, and check the scripts
 <code class="docutils literal notranslate"><span class="pre">prism_dev.py</span> <span class="pre">--lint</span></code> before a release.</p>
 </section>
 <section id="an-eco-changes-a-limit">
-<h3><a class="toc-backref" href="#id16" role="doc-backlink">An ECO Changes A Limit</a><a class="headerlink" href="#an-eco-changes-a-limit" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id17" role="doc-backlink">An ECO Changes A Limit</a><a class="headerlink" href="#an-eco-changes-a-limit" title="Link to this heading">¶</a></h3>
 <p>The scenario from <a class="reference internal" href="#file-organization">File Organization</a>: the <code class="docutils literal notranslate"><span class="pre">V3V3</span></code> test fails 1%, and an ECO widens the limit.</p>
 <ol class="arabic simple">
 <li><p>Copy <code class="docutils literal notranslate"><span class="pre">P001_BLT_00.scr</span></code> to <code class="docutils literal notranslate"><span class="pre">P001_BLT_01.scr</span></code>, and change <code class="docutils literal notranslate"><span class="pre">&quot;max&quot;:</span> <span class="pre">3400</span></code> to <code class="docutils literal notranslate"><span class="pre">&quot;max&quot;:</span> <span class="pre">3450</span></code>.
@@ -426,7 +427,7 @@ was checked against,</p>
 </ul>
 </section>
 <section id="naming-example">
-<h3><a class="toc-backref" href="#id17" role="doc-backlink">Naming Example</a><a class="headerlink" href="#naming-example" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id18" role="doc-backlink">Naming Example</a><a class="headerlink" href="#naming-example" title="Link to this heading">¶</a></h3>
 <p>Files,</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">./</span><span class="n">public</span><span class="o">/</span><span class="n">prism</span><span class="o">/</span><span class="n">scripts</span><span class="o">/</span><span class="n">mycompany</span>
 <span class="o">./</span><span class="n">public</span><span class="o">/</span><span class="n">prism</span><span class="o">/</span><span class="n">scripts</span><span class="o">/</span><span class="n">mycompany</span><span class="o">/</span><span class="n">P001</span>
@@ -520,8 +521,53 @@ was checked against,</p>
 <p>See <a class="reference internal" href="prism_scripts.html#script-design"><span class="std std-ref">Script Design</span></a> for a complete <code class="docutils literal notranslate"><span class="pre">BLT100_voltage</span></code>.</p>
 </section>
 </section>
+<section id="prism-computer-names">
+<span id="id1"></span><h2><a class="toc-backref" href="#id19" role="doc-backlink">Prism Computer Names</a><a class="headerlink" href="#prism-computer-names" title="Link to this heading">¶</a></h2>
+<p>Give each Prism computer a name (hostname) that says where it is and what it does.  The name is
+used in several places,</p>
+<ul class="simple">
+<li><p>Lente enrols the station by its name, and lists it in the <cite>Station Manager</cite></p></li>
+<li><p><cite>public/prism/jigs.json</cite> lists the computers of each test jig by name, so that Prism lists only the
+scripts for its jig, see <a class="reference internal" href="_deployment.html#jigs-file"><span class="std std-ref">Jigs.JSON File</span></a></p></li>
+</ul>
+<p>Choose the names before you enrol the stations.  A computer that is renamed later must be enrolled
+again, and <cite>jigs.json</cite> may need a change.</p>
+<p>What follows is a simple design, you may decide to do this differently.  The name is
+<code class="docutils literal notranslate"><span class="pre">&lt;line</span> <span class="pre">or</span> <span class="pre">site&gt;-&lt;function&gt;-&lt;number&gt;</span></code>, for example</p>
+<ul class="simple">
+<li><p><cite>line1-eol-01</cite> (first end of line tester of line 1)</p></li>
+<li><p><cite>line1-eol-02</cite></p></li>
+<li><p><cite>line2-eol-01</cite></p></li>
+<li><p><cite>line1-prog-01</cite> (first programming station of line 1)</p></li>
+<li><p><cite>office-01</cite> (makes travellers, has no jig)</p></li>
+</ul>
+<p>With a design like this, wildcards in <cite>jigs.json</cite> cover the stations of a jig, and a new station with
+a name that fits needs no change to the file.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+  <span class="s2">&quot;EOL&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;*-eol-*&quot;</span><span class="p">],</span>
+  <span class="s2">&quot;PROG&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;line1-prog-*&quot;</span><span class="p">,</span> <span class="s2">&quot;line2-prog-*&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Rules for the names,</p>
+<ul class="simple">
+<li><p>use lowercase letters, digits and hyphens.  Enrolment needs the exact name, including capitals</p></li>
+<li><p>every name is used once, also between sites that send results to the same Lente</p></li>
+<li><p>use the same number of digits, <cite>01</cite> and not <cite>1</cite></p></li>
+<li><p>don’t use the name of a jig or product if jigs move between computers.  When a jig moves,
+change <cite>jigs.json</cite> and not the computer’s name</p></li>
+<li><p>check what else a wildcard matches, <cite>line1-*</cite> is every station of line 1</p></li>
+</ul>
+<p>To set the name of a computer, before Prism is started or enrolled:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">sudo</span> <span class="n">hostnamectl</span> <span class="nb">set</span><span class="o">-</span><span class="n">hostname</span> <span class="n">line1</span><span class="o">-</span><span class="n">eol</span><span class="o">-</span><span class="mi">01</span>
+</pre></div>
+</div>
+<p><cite>prism.sh</cite> uses the name of the computer, or the name given with <code class="docutils literal notranslate"><span class="pre">--hostname</span></code>.  With <code class="docutils literal notranslate"><span class="pre">-n</span></code> the
+number is added to the end, so <code class="docutils literal notranslate"><span class="pre">-n</span> <span class="pre">2</span></code> on <cite>line1-eol-01</cite> is <cite>line1-eol-012</cite>.  In <cite>jigs.json</cite>,
+<cite>line1-eol-01</cite> does not match it, <cite>line1-eol-*</cite> does.</p>
+</section>
 <section id="ip-addressing">
-<h2><a class="toc-backref" href="#id18" role="doc-backlink">IP Addressing</a><a class="headerlink" href="#ip-addressing" title="Link to this heading">¶</a></h2>
+<h2><a class="toc-backref" href="#id20" role="doc-backlink">IP Addressing</a><a class="headerlink" href="#ip-addressing" title="Link to this heading">¶</a></h2>
 <p>What follows is a simple design for allocating the IP addresses of Prism and Lente
 computers.  You may decide to do this differently.</p>
 <p>Connections only go up the hierarchy.  A Prism connects to its Lente, and a Lente connects to
@@ -534,7 +580,7 @@ connects down to a Prism or to a lower Lente.</p>
 routers give out addresses in 192.168.0.X, check its DHCP range</p></li>
 </ul>
 <section id="lente-ips">
-<h3><a class="toc-backref" href="#id19" role="doc-backlink">Lente IPs</a><a class="headerlink" href="#lente-ips" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id21" role="doc-backlink">Lente IPs</a><a class="headerlink" href="#lente-ips" title="Link to this heading">¶</a></h3>
 <p>Each Lente needs a fixed IP address, because the computers below it connect to it.</p>
 <ul class="simple">
 <li><p>Label each PC with its IP address</p></li>
@@ -550,7 +596,7 @@ level</p>
 </ul>
 </section>
 <section id="prism-ips">
-<h3><a class="toc-backref" href="#id20" role="doc-backlink">Prism IPs</a><a class="headerlink" href="#prism-ips" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id22" role="doc-backlink">Prism IPs</a><a class="headerlink" href="#prism-ips" title="Link to this heading">¶</a></h3>
 <p>Prism only needs the address of its Lente (the <code class="docutils literal notranslate"><span class="pre">--server</span></code> of <code class="docutils literal notranslate"><span class="pre">prism.sh</span></code>).  A fixed IP address
 is not required, but it is easier to support a station when you know its address.</p>
 <ul class="simple">
@@ -566,7 +612,7 @@ is not required, but it is easier to support a station when you know its address
 </ul>
 </section>
 <section id="lente-in-the-cloud">
-<h3><a class="toc-backref" href="#id21" role="doc-backlink">Lente In The Cloud</a><a class="headerlink" href="#lente-in-the-cloud" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id23" role="doc-backlink">Lente In The Cloud</a><a class="headerlink" href="#lente-in-the-cloud" title="Link to this heading">¶</a></h3>
 <p>A Lente at the top of the hierarchy can be in the cloud.</p>
 <ul class="simple">
 <li><p>its address is set in <cite>result_server_url</cite> of each Lente below it, with the port, for example
@@ -577,7 +623,7 @@ is not required, but it is easier to support a station when you know its address
 </ul>
 </section>
 <section id="example">
-<h3><a class="toc-backref" href="#id22" role="doc-backlink">Example</a><a class="headerlink" href="#example" title="Link to this heading">¶</a></h3>
+<h3><a class="toc-backref" href="#id24" role="doc-backlink">Example</a><a class="headerlink" href="#example" title="Link to this heading">¶</a></h3>
 <p>In this example there are two factories,</p>
 <ul class="simple">
 <li><p>no computers are exchanged between the factories</p></li>

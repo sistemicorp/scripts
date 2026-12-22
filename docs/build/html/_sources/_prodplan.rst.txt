@@ -466,6 +466,58 @@ Program ``P001_BLT.py``,
 See :ref:`prism_scripts:Script Design` for a complete ``BLT100_voltage``.
 
 
+.. _prism-computer-names:
+
+Prism Computer Names
+********************
+
+Give each Prism computer a name (hostname) that says where it is and what it does.  The name is
+used in several places,
+
+* Lente enrols the station by its name, and lists it in the `Station Manager`
+* `public/prism/jigs.json` lists the computers of each test jig by name, so that Prism lists only the
+  scripts for its jig, see :ref:`Jigs.JSON File <jigs-file>`
+
+Choose the names before you enrol the stations.  A computer that is renamed later must be enrolled
+again, and `jigs.json` may need a change.
+
+What follows is a simple design, you may decide to do this differently.  The name is
+``<line or site>-<function>-<number>``, for example
+
+* `line1-eol-01` (first end of line tester of line 1)
+* `line1-eol-02`
+* `line2-eol-01`
+* `line1-prog-01` (first programming station of line 1)
+* `office-01` (makes travellers, has no jig)
+
+With a design like this, wildcards in `jigs.json` cover the stations of a jig, and a new station with
+a name that fits needs no change to the file.
+
+::
+
+    {
+      "EOL": ["*-eol-*"],
+      "PROG": ["line1-prog-*", "line2-prog-*"]
+    }
+
+Rules for the names,
+
+* use lowercase letters, digits and hyphens.  Enrolment needs the exact name, including capitals
+* every name is used once, also between sites that send results to the same Lente
+* use the same number of digits, `01` and not `1`
+* don't use the name of a jig or product if jigs move between computers.  When a jig moves,
+  change `jigs.json` and not the computer's name
+* check what else a wildcard matches, `line1-*` is every station of line 1
+
+To set the name of a computer, before Prism is started or enrolled::
+
+    sudo hostnamectl set-hostname line1-eol-01
+
+`prism.sh` uses the name of the computer, or the name given with ``--hostname``.  With ``-n`` the
+number is added to the end, so ``-n 2`` on `line1-eol-01` is `line1-eol-012`.  In `jigs.json`,
+`line1-eol-01` does not match it, `line1-eol-*` does.
+
+
 IP Addressing
 *************
 
