@@ -232,7 +232,7 @@ per jig or one shared scope, see `agilent_dso_usb_1`_.
 VISA
 ----
 
-VISA is a test equipment control protocol.  See `VISA <https://en.wikipedia.org/wiki/Virtual_instrument_software_architecture>`_
+VISA is a test equipment control protocol.  See `VISA <https://en.wikipedia.org/wiki/Virtual_instrument_software_architecture>`__
 for more information.
 
 Prism includes these two PyPi VISA modules,
