@@ -171,6 +171,14 @@ class HWDriver(object):
 
         self.logger.info(self.seggers)
 
+        if not self.seggers:
+            # 0 channels would mean a shared driver
+            msg = "no J-Link probe found"
+            self.logger.error(msg)
+            pub_notice("HWDriver:{}: {}".format(self.SFN, msg),
+                       sender=sender, type=NOTICE_TYPE.ERROR)
+            return -1, DRIVER_TYPE, []
+
         self._num_chan = len(self.seggers)
 
         pub_notice("HWDriver:{}: Found {}!".format(self.SFN, self._num_chan), sender=sender)

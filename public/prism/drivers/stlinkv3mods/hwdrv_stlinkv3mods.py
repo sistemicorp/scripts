@@ -171,8 +171,12 @@ class HWDriver(object):
                     version = _stlink['hwdrv'].version()
                     self.logger.info(f"version: {version}")
                     if version.returncode != 0:
-                        self.logger.error(f"version rc: {version.returncode}")
-                        continue
+                        # a missing probe would move the next probes to the wrong channel
+                        msg = f"STLINK-V3 {sn} version check failed, rc {version.returncode}"
+                        self.logger.error(msg)
+                        pub_notice("HWDriver:{}: {}".format(self.SFN, msg),
+                                   sender=sender, type=NOTICE_TYPE.ERROR)
+                        return -1, DRIVER_TYPE, []
 
                     self.stlinks.append(_stlink)
 
@@ -183,6 +187,14 @@ class HWDriver(object):
             t["id"] = idx
 
         self.logger.info(self.stlinks)
+
+        if not self.stlinks:
+            # 0 channels would mean a shared driver
+            msg = "no STLINK-V3 probe found"
+            self.logger.error(msg)
+            pub_notice("HWDriver:{}: {}".format(self.SFN, msg),
+                       sender=sender, type=NOTICE_TYPE.ERROR)
+            return -1, DRIVER_TYPE, []
 
         self._num_chan = len(self.stlinks)
 

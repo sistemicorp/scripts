@@ -1,5 +1,6 @@
 """Tests for usb_path_sort_key(), a copy in each driver that numbers its channels by USB
-path, the channel order of those drivers, and the claims of the probe drivers.
+path, the channel order of those drivers, and the claims and missing probes of the probe
+drivers.
 
 Run from the scripts repo root: python -m pytest tests
 No hardware is used, the pyudev scan is replaced with a fake list.
@@ -10,6 +11,7 @@ import types
 import pyudev
 import pytest
 
+from core.const import NOTICE_TYPE
 from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND as bond_hwdrv
 from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND_update as bond_update_hwdrv
 from public.prism.drivers.nrfprog import hwdrv_nrfjprog as nrfjprog_hwdrv
@@ -276,3 +278,39 @@ def test_second_script_gets_the_same_claim(udev, monkeypatch, discover):
     first = discover(udev, monkeypatch, [(PORT_2, b"000683000002")])
     second = discover(udev, monkeypatch, [(PORT_10, b"000683000002")])
     assert first[0]["claim"] == second[0]["claim"]
+
+
+# ---- missing probes ---------------------------------------------------------------------------
+
+def catch_notices(monkeypatch, module):
+    """ :return: list of (text, type) of the notices the driver publishes """
+    sent = []
+    monkeypatch.setattr(module, "pub_notice",
+                        lambda msg, sender=None, type=NOTICE_TYPE.NORMAL: sent.append((msg, type)))
+    return sent
+
+
+@pytest.mark.parametrize("module, probe", [(stlink_hwdrv, "STLINK-V3"), (nrfjprog_hwdrv, "J-Link")],
+                         ids=["stlinkv3mods", "nrfjprog"])
+def test_no_probe_is_error(udev, monkeypatch, module, probe):
+    """ [Unhappy] it returned 0 channels, which means shared, with a normal "Found 0!" notice """
+    monkeypatch.setattr(module, "cli_version", lambda: (True, "1.0"))
+    sent = catch_notices(monkeypatch, module)
+    num, _, drivers = module.HWDriver().discover_channels()
+    assert (num, drivers) == (-1, [])
+    assert "no {} probe found".format(probe) in sent[-1][0]
+    assert sent[-1][1] == NOTICE_TYPE.ERROR
+
+
+def test_stlink_version_check_fails_is_error(udev, monkeypatch):
+    """ [Unhappy] the probe was skipped, channel 0 then used the probe of channel 1 """
+    monkeypatch.setattr(stlink_hwdrv, "cli_version", lambda: (True, "2.22.0"))
+    monkeypatch.setattr(STLINKprog, "version", lambda self: subprocess.CompletedProcess(
+        [], 124 if self.serial_num == "BAD" else 0, "", ""))
+    sent = catch_notices(monkeypatch, stlink_hwdrv)
+    udev += [FakeDevice(PORT_10, attributes=stlink_attributes(b"GOOD")),
+             FakeDevice(PORT_2, attributes=stlink_attributes(b"BAD"))]
+    num, _, drivers = stlink_hwdrv.HWDriver().discover_channels()
+    assert (num, drivers) == (-1, [])
+    assert "BAD version check failed" in sent[-1][0]
+    assert sent[-1][1] == NOTICE_TYPE.ERROR

@@ -44,7 +44,7 @@ def parse_args():
     parser.add_argument("-v", '--verbose', dest='verbose', default=0,
                         action='count', help='Increase verbosity')
 
-    subp = parser.add_subparsers(dest="_cmd", help='commands')
+    subp = parser.add_subparsers(dest="_cmd", required=True, help='commands')
 
     subp.add_parser('uid')
 

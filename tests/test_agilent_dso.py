@@ -10,6 +10,8 @@ from public.prism.drivers.agilent_dso_usb_1.hwdrv_agilent_dso_usb_1 import HWDri
 
 IDN = "AGILENT TECHNOLOGIES,DSO7104B,MY49520121,06.00.0003"
 USB_DSO = "USB0::2391::5981::MY49520121::0::INSTR"
+NO_ANSWER = "no answer"  # opens, but *IDN? times out
+BUSY = "busy"  # found on USB, but does not open
 
 
 class FakeInstr:
@@ -19,6 +21,8 @@ class FakeInstr:
         self.closed = False
 
     def query(self, cmd):
+        if self.idn == NO_ANSWER:
+            raise TimeoutError("timeout")
         return self.idn + "\n"
 
     def write(self, cmd):
@@ -41,7 +45,7 @@ class FakeRM:
 
     def open_resource(self, resource, open_timeout=None):
         self.opened.append(resource)
-        if resource not in self.instruments:
+        if self.instruments.get(resource, BUSY) == BUSY:
             raise ConnectionError("no route to {}".format(resource))
         return FakeInstr(self.instruments[resource])
 
@@ -111,6 +115,31 @@ def test_usb_shared_with_two_scopes_is_error(rm):
     d = HWDriver()
     assert d.discover_channels({"shared": True})[0] == -1
     assert d.instrs == []
+
+
+@pytest.mark.parametrize("state", [NO_ANSWER, BUSY])
+def test_usb_scope_without_answer_is_error(rm, state):
+    """ [Unhappy] it was skipped, channel 0 then used the scope of channel 1 """
+    rm({usb("A"): state, usb("B"): idn("B")}, usb_paths={"A": (1, 1), "B": (1, 2)})
+    d = HWDriver()
+    num, _, drivers = d.discover_channels()
+    assert (num, drivers, d.instrs) == (-1, [], [])
+
+
+def test_claims(rm):
+    """ [Unhappy] a second script could load and use the scope of a running script """
+    rm({USB_DSO: IDN, tcpip("10.0.0.1"): idn("A")})
+    _, _, drivers = HWDriver().discover_channels()
+    assert [d["claim"] for d in drivers] == ["visa:" + USB_DSO]
+    _, _, drivers = HWDriver().discover_channels({"interface": "ethernet", "ip": "10.0.0.1"})
+    assert [d["claim"] for d in drivers] == ["visa:" + tcpip("10.0.0.1")]
+
+
+def test_shared_is_not_claimed(rm):
+    # [Edge]
+    rm({USB_DSO: IDN})
+    _, _, drivers = HWDriver().discover_channels({"shared": True})
+    assert "claim" not in drivers[0]
 
 
 def test_usb_not_white_listed_is_skipped(rm):

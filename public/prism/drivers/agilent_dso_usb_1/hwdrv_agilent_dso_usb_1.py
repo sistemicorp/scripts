@@ -77,6 +77,8 @@ class HWDriver(object):
     # list of DSOs that accept the same command set
     WHITE_LIST = ["DSO7104B"]
     RENAMED_ARGS = {"only_one": "shared"}
+    # Prism refuses a claim held by another loaded script, a scope on Ethernet can be opened twice
+    CLAIM_PREFIX = "visa:"
 
     def __init__(self):
         self.logger = logging.getLogger("{}.{}".format(__class__.__name__, self.SFN))
@@ -119,7 +121,7 @@ class HWDriver(object):
     def _open(self, rm, resource):
         """ Open a scope, if it is in the WHITE_LIST
 
-        :return: instr, idn, or None, None
+        :return: instr, idn, or None, idn if not supported, or None, None if there is no answer
         """
         try:
             instr = rm.open_resource(resource, open_timeout=self.OPEN_TIMEOUT_MS)
@@ -137,7 +139,7 @@ class HWDriver(object):
         if not any(scope in idn for scope in self.WHITE_LIST):
             self.logger.warning("{}: not supported: {}".format(resource, idn))
             instr.close()
-            return None, None
+            return None, idn
         return instr, idn
 
     def _error(self, sender, msg):
@@ -179,6 +181,7 @@ class HWDriver(object):
 
            # not part of the required block
            "unique_id": <unique_id>,   # unique id of the hardware (for tracking purposes)
+           "claim": "visa:<resource>", # not set when shared
            ...                         # you may add your own key/values
           }, ...
         ]
@@ -236,10 +239,12 @@ class HWDriver(object):
         for resource in resources:
             instr, idn = self._open(rm, resource)
             if instr is None:
+                # a missing scope would move the next scopes to the wrong channel
                 if ips is not None:
-                    # a missing scope would move the next scopes to the wrong channel
                     return self._error(sender, "scope not found at {}".format(resource))
-                continue
+                if not idn:
+                    return self._error(sender, "no answer from scope at {}".format(resource))
+                continue  # USB scope that is not supported
             self.instrs.append(instr)
             self.logger.info("found: {} {}".format(resource, idn))
 
@@ -251,6 +256,8 @@ class HWDriver(object):
                             "close": instr.close,
                             "hwdrv": instr,
                             "unique_id": idn.split(",")[2] if idn.count(",") >= 2 else idn})
+            if not shared:
+                drivers[-1]["claim"] = self.CLAIM_PREFIX + resource
 
         if not drivers:
             # if no scope is found, the test fixture cannot operate, returning

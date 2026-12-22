@@ -17,7 +17,9 @@
       },
       "items": [
         {"id": "PROG000_SETUP",    "enable": true, "target": "nrf52"},
-        {"id": "PROG010_program",  "enable": true, "file": "blinky_pca10100e.hex" },
+        // timeout: the driver waits up to 60 s for nrfjprog, longer than the default 10 s
+        // item timeout
+        {"id": "PROG010_program",  "enable": true, "file": "blinky_pca10100e.hex", "timeout": 70 },
         {"id": "PROG990_TEARDOWN", "enable": true},
       ]
     }
