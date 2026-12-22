@@ -1,0 +1,55 @@
+# Builds the documentation and publishes it to GitHub Pages, see docs/readme.txt
+name: docs
+
+on:
+  push:
+    branches: [master]
+    paths: &docs_paths
+      - "docs/**"
+      - "public/prism/scripts/example/**"  # included in the pages by literalinclude
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths: *docs_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # not in customer forks
+    if: github.repository == 'sistemicorp/scripts'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r docs/requirements.txt
+      - run: make -C docs html
+      # keep the published path build/html/, other repos and settings files link to it
+      - name: Assemble the site
+        run: |
+          mkdir -p site/build
+          cp docs/index.html site/
+          cp -r docs/_build/html site/build/html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
