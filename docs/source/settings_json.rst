@@ -74,8 +74,7 @@ Prism and Lente
      - Check the free disk space, see `Disk Space Rules`_
    * - ``result_bkup_dir``
      - a folder in `public/result`
-     - Where a copy of each sent result is kept.  ``null`` keeps no copy.  On a Prism, ``null`` also
-       stops the disk space check from working, it shows an error
+     - Where a copy of each sent result is kept.  ``null`` keeps no copy
    * - ``send_logs_on_startup``
      - ``false``
      - Send the log files to Lente at each start, see `Logs Sent at Startup`_
@@ -145,9 +144,9 @@ Lente Only
        ``"10.0.0.5:5433"``.  In `user` and `pw`, write a ``%`` that is followed by two digits or letters
        a-f as ``%25``.  The name `resultbasekeysv1` can't be changed
    * - ``result_server_url``
-     - none, required
+     - ``null``
      - The Lente above this one, for example ``"http://10.0.0.20:6595"``, or ``null`` when there is none.
-       Then enrol with it in the `Station Manager`, see :doc:`System <_system>`
+       With a Lente above, enrol with it in the `Station Manager`, see :doc:`System <_system>`
    * - ``root_authority``
      - ``false``
      - ``true`` on the top Lente, where your scripts repo is.  It makes the manifest and has the
@@ -232,8 +231,8 @@ Problems
      - Cause
    * - `unable to parse public/settings.json`
      - Not valid JSON, often a missing comma or quote
-   * - The Lente web page never opens, and the log ends in an error that names `result_server_url` or `postgres`
-     - The setting is missing.  Set `result_server_url` to ``null`` when there is no Lente above this one
+   * - The Lente web page never opens, and the log ends in an error that names `postgres`
+     - The setting is missing, see `Lente Only`_
    * - `site_key is the demo placeholder`
      - ``demo`` is off, but `site_key` is still the example value.  Make a real one
    * - A change has no effect
