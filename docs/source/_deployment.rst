@@ -242,6 +242,34 @@ detail above and in the linked sections.
   * an operator can log in, scan a Traveller, and test a known good unit and a known bad unit
 
 
+.. _move-result-files:
+
+Moving Result Files Manually
+****************************
+
+If you doubt that a station's results reached Lente, for example the computer failed or was taken
+out of service, copy its result files to another station of the same deployment.
+
+* The files are in the `public/result/prism` folder of the station
+
+  * `stage` has the results that are not sent yet
+  * `bkup` has the results that were sent
+
+* Copy the `.json` files to one of these folders
+
+  * `public/result/prism/stage` of another Prism that is enrolled with Lente, which sends them
+  * `public/result/lente/stage` of the Lente
+
+* The files are picked up automatically, no restart is needed.  They leave the `stage` folder once
+  they are processed.
+* It is safe to copy files that Lente already has, duplicates are dropped.  If you are not sure,
+  copy them all.
+* Copy the files, don't move them, and keep the originals until the results are found in Lente
+  `Result Search`.
+* The results keep the id of the computer that ran the test (`meta_uuid_getnode`), not of the one
+  that sent them.
+
+
 Typical Deployment
 ******************
 
