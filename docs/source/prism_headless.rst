@@ -11,10 +11,6 @@ page or login.  Use it when a GUI is not needed or wanted, for example,
 Use the Prism GUI when an operator runs the tests, or answers prompts.
 Use `prism_dev.py` to develop a script, see :ref:`_development:Command Line Development`.
 
-.. contents::
-   :local:
-
-
 Run a Script
 ************
 

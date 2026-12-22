@@ -4,10 +4,6 @@ Cloud
 Lente running on the (GCP) Cloud.
 
 
-.. contents::
-   :local:
-
-
 GCP
 ***
 

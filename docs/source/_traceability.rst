@@ -8,10 +8,6 @@ firmware was loaded, which lot was it built in, and which version of the test wa
 Prism records some of this for you.  The rest your scripts and test code must record.
 Plan it before production starts, because results that were not recorded can't be added later.
 
-.. contents::
-   :local:
-
-
 Recorded Automatically
 **********************
 
