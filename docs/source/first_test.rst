@@ -60,7 +60,8 @@ folder,
 * `drivers` lists the test equipment.  The `fake` driver stands in for real equipment
 * `items` are the tests, in the order they run.  Each `id` is a method in the program
 * `min` and `max` are the limits, here in millivolts
-* `fail` is what the operator sees when the test fails: a code, and a hint for the repair
+* `fail` is the reason shown in the Test Portal and saved in the result when the test fails: a code, and a
+  hint for the repair
 
 
 4. Read the Program
@@ -74,7 +75,7 @@ folder,
 #. starts with ``self.item_start()``, which gives it the line of the script as ``ctx.item``
 #. gets a reading.  This one is pretend, a real test asks a driver
 #. saves it with ``ctx.record.measurement()``, which compares it with the limits
-#. shows it to the operator with ``self.log_bullet()``
+#. shows it in the Test Portal log with ``self.log_bullet()``
 #. ends with ``self.item_end(result)``
 
 
@@ -183,7 +184,9 @@ minute Prism has them, and restarts.  Then,
 .. image:: static/Screenshot_first_fail.png
    :alt: The Test Portal with the failed 3.3 V test
 
-The operator sees your message, `BLT100-1 V3V3 out of range: check U1`.
+The Test Portal shows your message, `BLT100-1 V3V3 out of range: check U1`.  It is for the supervisor and for
+repair.  In production the operator looks at the PASS/FAIL lights on the jig, see
+:ref:`Operator Indicators <_jigs:Operator Indicators>`.
 
 
 9. See It in Lente

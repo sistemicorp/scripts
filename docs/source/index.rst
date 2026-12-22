@@ -32,7 +32,9 @@ Start Here
        :ref:`Prism Computer Names <prism-computer-names>`,
        :ref:`IP Addressing <_prodplan:IP Addressing>`
    * - Run tests on the production floor
-     - :doc:`Operator Guide <operator_guide>`, :doc:`Line Lead Guide <line_lead_guide>`,
+     - :doc:`Operator Guide <operator_guide>`
+   * - Supervise the production floor
+     - :doc:`Line Lead Guide <line_lead_guide>`, :doc:`Test Portal Guide <test_portal_guide>`,
        :doc:`Travellers <prism_travellers>`
    * - Write tests for your product
      - :doc:`Your First Test <first_test>`, :doc:`Scripts <prism_scripts>`,
@@ -71,6 +73,7 @@ Questions?  Email info@sistemi.ca.
 
    operator_guide
    line_lead_guide
+   test_portal_guide
    Prism Accounts <prism_accounts>
    Lente Accounts <lente_accounts>
    prism_travellers

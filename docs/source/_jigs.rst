@@ -51,6 +51,41 @@ Nest
 
 
 
+Operator Indicators
+===================
+
+The operator watches the jig, not the Prism screen.  The :doc:`Test Portal <test_portal_guide>` is for the
+supervisor.  So a production jig needs,
+
+* **PASS, FAIL and testing lights**, or a simple display, on each jig, where the operator can see them with
+  the jig closed.  The driver's `show_pass_fail` function sets the lights, and `show_msg` gets the test item, its
+  result and the progress for a display
+* **a switch that detects that the jig is closed**, so the test starts without touching the computer.  The
+  driver's `play` function reads it
+
+.. list-table::
+   :header-rows: 1
+   :widths: 60 40
+
+   * - Prism
+     - `show_pass_fail` argument that is true
+   * - A test is running
+     - `o`, other
+   * - The unit passed
+     - `p`, pass
+   * - The unit failed, timed out, or had an `INTERNAL_ERROR`
+     - `f`, fail
+   * - An item failed and the script goes on, or the script crashed (`INTERNAL_FAIL`)
+     - none, the lights are off
+
+The :doc:`BOND <prism_bond>` and Teensy4 drivers set the lights and read the switch, they don't use a display.
+On the Teensy4 the switch is off until you set `JIG_CLOSE_GPIO` in `Teensy4.py`.  See
+:ref:`Discover Channels <prism_drivers:Discover Channels>` for the driver functions.
+
+Avoid test items that ask the operator to press a button or type on the screen, they take the operator's eyes
+off the jig.
+
+
 Teensy4 Interface Controller
 ============================
 

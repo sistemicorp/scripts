@@ -331,11 +331,11 @@ See ``public/prism/scripts/example/prod_v0/tst00xx.py`` for usage.
   * ``id`` - A unique identifier of the test, which is also the Python (class) function name in `module`.
   * ``enable`` - `true` or `false`, can be omitted if always enabled
   * ``timeout`` - seconds allowed for this test item, overrides ``options`` ``timeout``
-  * ``fail`` - a list of failure messages to present to the Operator and to store in the result database
+  * ``fail`` - a list of failure messages to show in the Test Portal and to store in the result database
 
     * These failure modes are accessed programmatically by your test code
     * ``fid`` - a unique ID for this failure mode
-    * ``msg`` - message to show operator, at most 64 characters, a short hint like
+    * ``msg`` - message for the supervisor or repair technician, at most 64 characters, a short hint like
       ``"3V_OUT low: check U7 R49"``
     * the test code attaches it to the result when a measurement fails, with
       ``ctx.record.measurement(..., fail=ctx.item.fail[0])``, see
@@ -390,7 +390,7 @@ A good script looks like this,
   reads every number on the line as a limit.  The test code passes only that limit,
   ``ctx.record.measurement(..., max=ctx.item.max)``
 * a comment says why a test is disabled
-* a ``fail`` message is a terse hint for the operator or repair technician, at most 64
+* a ``fail`` message is a terse hint for the supervisor or repair technician, at most 64
   characters, like ``"3V_OUT low: check U7 R49"``.  Not the full list of parts a test covers,
   that belongs in the coverage analysis, see :ref:`_coverage:PCBA Test Coverage`
 * the same test may run more than once, with a different ``name``, when only the limits change,
@@ -462,7 +462,8 @@ file or class, other than the drivers and the Prism APIs.  So,
   and ``self.log_bullet(bullet)``, with the measurement name written out in full.  The units
   are the ``ResultAPI.UNIT_*`` constants in ``public/prism/api.py``: write the constant in each
   call (``ResultAPI.UNIT_MILLIVOLTS``), with no map, alias or short names of your own for them.
-  Every measurement is followed by ``self.log_bullet(bullet)``, so the operator sees it
+  Every measurement is followed by ``self.log_bullet(bullet)``, so it shows
+  in the Test Portal log and is saved with the result
 * record a check that passes or fails, such as a DUT line that must be low, as a bool that is
   ``True`` when the check passes, named after the passing state,
   ``ctx.record.measurement("T304a_dsr_off", r["dsr"] is False, ResultAPI.UNIT_BOOLEAN)``.  Don't
