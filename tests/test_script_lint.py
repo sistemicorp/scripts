@@ -10,6 +10,7 @@ import textwrap
 import jstyleson
 import pytest
 
+from public.prism import script_lint
 from public.prism.script_lint import lint_script, errors, warnings
 
 MODULE = "lintpkg.lintmod"
@@ -348,6 +349,50 @@ def test_config_exclusive_and_custom_fields_are_accepted(lint):
     script = copy.deepcopy(SCRIPT)
     script["config"].update({"exclusive": True, "fw_file": "fw.hex"})
     assert lint(script=script) == []
+
+
+@pytest.fixture
+def jigs_file(tmp_path, monkeypatch):
+    path = tmp_path / "jigs.json"
+    path.write_text('{"JIG1": ["eol-*"]}  // comment\n')
+    monkeypatch.setattr(script_lint, "JIGS_FILE", str(path))
+    return path
+
+
+def _lint_jigs(lint, jigs, **kwargs):
+    script = copy.deepcopy(SCRIPT)
+    script["config"]["jigs"] = jigs
+    return [str(f) for f in lint(script=script, **kwargs)]
+
+
+def test_config_jigs_in_file(lint, jigs_file):
+    assert _lint_jigs(lint, ["jig1"]) == []
+
+
+@pytest.mark.parametrize("jigs", ["JIG1", [], [1], [""]])
+def test_config_jigs_malformed(lint, jigs_file, jigs):
+    # [Unhappy]
+    assert _lint_jigs(lint, jigs) == ["ERROR config.jigs: must be a non-empty list of jig names"]
+
+
+def test_config_jigs_substitution(lint, jigs_file):
+    # [Unhappy] the user could type the jig of this station
+    assert "ERROR config.jigs: cannot use substitutions" in _lint_jigs(
+        lint, ["%%Jig"], subs_applied=False)
+
+
+def test_config_jigs_not_in_file(lint, jigs_file):
+    # [Unhappy] a typo, or no jigs.json at all
+    expect = ["WARN config.jigs: JIG9 is not in jigs.json"]
+    assert _lint_jigs(lint, ["JIG1", "JIG9"]) == expect
+    jigs_file.unlink()
+    assert _lint_jigs(lint, ["JIG9"]) == expect
+
+
+def test_config_jigs_file_unreadable(lint, jigs_file):
+    # [Unhappy]
+    jigs_file.write_text("{")
+    assert "WARN config.jigs: cannot read jigs.json" in _lint_jigs(lint, ["JIG1"])[0]
 
 
 # === subs ===================================================================

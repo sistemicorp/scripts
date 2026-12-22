@@ -529,6 +529,47 @@ scripts synchronization that Lente does through station management.  The setting
 to be configured for each computer (Lente or Prism) in the deployment.
 
 
+.. _jigs-file:
+
+Jigs.JSON File
+**************
+
+A Prism computer can only run the scripts for the test jig it is connected to.  The file
+`public/prism/jigs.json` lists the computers of each jig, so that Prism lists only those scripts.
+
+::
+
+    {
+      // jig: the Prism computers it is connected to
+      "JIG1": ["line1-*", "eol-01"],
+      "JIG2": ["eol-02", "rework-pc"]
+    }
+
+A script names its jigs in its `config` section, see :ref:`prism_scripts:config`::
+
+    "config": {
+      "jigs": ["JIG1"],
+      "drivers": ["public.prism.drivers.fake.hwdrv_fake"]
+    },
+
+* Lente syncs the file to every station with the scripts, unlike `settings.json`.  Edit it in your
+  scripts repo.
+* A computer is named by its hostname, which is shown on the Prism Home page.  With ``--hostname``
+  or ``-n`` in `prism.sh`, it is that name, for example `eol-012` for ``-n 2`` on `eol-01`.
+* `*` and `?` are wildcards, and case is ignored.  With names such as `line1-01` and `line1-02`, a new
+  station needs no change to the file.
+* A computer can be listed for more than one jig.
+* A computer that is not in the file lists all scripts, for example an office computer that makes
+  travellers.  The Home page shows the jigs of the computer, or that it is not in the file.
+* A script without `jigs` is listed on every computer.
+* A traveller for another jig is refused, and Prism shows which jig it needs.  Headless mode refuses
+  the script too, so give it the same ``--hostname`` as the Prism GUI.
+* Prism reads the file when it lists or loads a script, no restart is needed.
+* An older Prism ignores `jigs`, update the stations first.
+
+This helps the user pick the right script, it is not a security feature.
+
+
 Prism/Lente Docker Images
 *************************
 

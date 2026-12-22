@@ -102,6 +102,8 @@ screenshots.
 * REST API, a program on the same computer or LAN can start a loaded script, exchange JSON with it
   and read its result, with the new `rest` driver.  It is off until `rest_api_token` is set in
   `settings.json`.  See :ref:`prism_drivers:rest`.
+* A script can name its test jigs, and is then only listed and run on the Prism computers of those
+  jigs, see :ref:`Jigs.JSON File <jigs-file>`
 * Barcode scanner counting example, see :doc:`Barcode Count Example <prism_barcode_count>`
 * A HW driver can set `play_poll_sec` to call its `play` function more often than once a second,
   see :doc:`Drivers <prism_drivers>`

@@ -23,6 +23,8 @@ import re
 import sys
 from dataclasses import dataclass
 
+import jstyleson
+
 from public.prism.api import ResultAPI
 
 LEVEL_ERROR = "ERROR"
@@ -40,8 +42,9 @@ INFO_FIELDS = {"product": 32, "bom": 32, "lot": 16, "location": 128}
 INFO_OPTIONAL_FIELDS = {"config": 16}
 
 # config may carry other fields for the test code, ctx.config.<field>
-CONFIG_KEYS = ("fail_fast", "exclusive", "drivers")
+CONFIG_KEYS = ("fail_fast", "exclusive", "jigs", "drivers")
 CONFIG_BOOL_KEYS = ("fail_fast", "exclusive")
+JIGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jigs.json")
 
 # items may carry other fields for the test code, ctx.item.<field>
 ITEM_KEYS = ("id", "enable", "timeout", "args", "fail")
@@ -148,6 +151,8 @@ def _lint_config(script, out):
         if k not in CONFIG_KEYS and close:
             out.append(Finding(LEVEL_WARN, "config",
                                "field {} looks like a typo of {}".format(k, close[0])))
+    if "jigs" in config:
+        _lint_jigs(config["jigs"], out)
     drivers = config.get("drivers")
     if not isinstance(drivers, list) or not drivers:
         out.append(Finding(LEVEL_ERROR, "config.drivers", "must be a non-empty list"))
@@ -166,6 +171,28 @@ def _lint_config(script, out):
             continue
         if _module_file(drv, None) is None:
             out.append(Finding(LEVEL_ERROR, where, "driver module {} not found".format(drv)))
+
+
+def _lint_jigs(jigs, out):
+    where = "config.jigs"
+    if not isinstance(jigs, list) or not jigs or \
+            not all(isinstance(j, str) and j for j in jigs):
+        out.append(Finding(LEVEL_ERROR, where, "must be a non-empty list of jig names"))
+        return
+    if any(SUB_MARK in j for j in jigs):
+        out.append(Finding(LEVEL_ERROR, where, "cannot use substitutions"))
+        return
+    try:
+        with open(JIGS_FILE) as f:
+            known = {j.lower() for j in jstyleson.loads(f.read())}
+    except FileNotFoundError:
+        known = set()
+    except (OSError, ValueError) as e:
+        out.append(Finding(LEVEL_WARN, where, "cannot read jigs.json: {}".format(e)))
+        return
+    for jig in jigs:
+        if jig.lower() not in known:
+            out.append(Finding(LEVEL_WARN, where, "{} is not in jigs.json".format(jig)))
 
 
 def _walk_values(value):

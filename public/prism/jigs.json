@@ -1,0 +1,10 @@
+// The Prism computers that each test jig is connected to.
+// - a script names its jigs in its config section, "jigs": ["JIG1"], and is then only
+//   listed and run on the computers of that jig
+// - computers are named by hostname, * and ? are wildcards, case is ignored
+// - a computer that is not in this file lists all scripts
+// See https://sistemicorp.github.io/scripts/build/html/_deployment.html#jigs-json-file
+{
+  // "JIG1": ["line1-*", "eol-01"],
+  // "JIG2": ["eol-02", "rework-pc"]
+}
