@@ -266,6 +266,15 @@ loaded, and no other script loads while it is loaded</p></li>
 programming and update examples.  A reboot could restart a jig another script is testing</p></li>
 <li><p>See <a class="reference internal" href="prism_drivers.html#hardware-in-use"><span class="std std-ref">Hardware in Use</span></a></p></li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">jigs</span></code></p>
+<ul class="simple">
+<li><p>optional, a list of the test jigs the script is for, for example <cite>[“JIG1”]</cite>.  Without it the
+script can run on any Prism</p></li>
+<li><p>Test Configuration only lists the script on the Prism computers of these jigs, and a traveller
+for it is refused on the others</p></li>
+<li><p>the computers of each jig are in <cite>public/prism/jigs.json</cite>, see <a class="reference internal" href="_deployment.html#jigs-file"><span class="std std-ref">Jigs.JSON File</span></a></p></li>
+<li><p>cannot use <code class="docutils literal notranslate"><span class="pre">subs</span></code></p></li>
+</ul>
 <p><code class="docutils literal notranslate"><span class="pre">drivers</span></code></p>
 <ul class="simple">
 <li><p>this is a list of <code class="docutils literal notranslate"><span class="pre">drivers</span></code> to start when the script it loaded</p></li>

@@ -244,6 +244,15 @@ This section sets required variables that Prism uses to drive the test script.
   programming and update examples.  A reboot could restart a jig another script is testing
 * See :ref:`prism_drivers:Hardware in Use`
 
+``jigs``
+
+* optional, a list of the test jigs the script is for, for example `["JIG1"]`.  Without it the
+  script can run on any Prism
+* Test Configuration only lists the script on the Prism computers of these jigs, and a traveller
+  for it is refused on the others
+* the computers of each jig are in `public/prism/jigs.json`, see :ref:`Jigs.JSON File <jigs-file>`
+* cannot use ``subs``
+
 ``drivers``
 
 * this is a list of ``drivers`` to start when the script it loaded

@@ -573,6 +573,42 @@ scripts synchronization that Lente does through station management.  The setting
 to be configured for each computer (Lente or Prism) in the deployment.</p>
 </section>
 </section>
+<section id="jigs-json-file">
+<span id="jigs-file"></span><h2>Jigs.JSON File<a class="headerlink" href="#jigs-json-file" title="Link to this heading">¶</a></h2>
+<p>A Prism computer can only run the scripts for the test jig it is connected to.  The file
+<cite>public/prism/jigs.json</cite> lists the computers of each jig, so that Prism lists only those scripts.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+  <span class="o">//</span> <span class="n">jig</span><span class="p">:</span> <span class="n">the</span> <span class="n">Prism</span> <span class="n">computers</span> <span class="n">it</span> <span class="ow">is</span> <span class="n">connected</span> <span class="n">to</span>
+  <span class="s2">&quot;JIG1&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;line1-*&quot;</span><span class="p">,</span> <span class="s2">&quot;eol-01&quot;</span><span class="p">],</span>
+  <span class="s2">&quot;JIG2&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;eol-02&quot;</span><span class="p">,</span> <span class="s2">&quot;rework-pc&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>A script names its jigs in its <cite>config</cite> section, see <a class="reference internal" href="prism_scripts.html#config"><span class="std std-ref">config</span></a>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;config&quot;</span><span class="p">:</span> <span class="p">{</span>
+  <span class="s2">&quot;jigs&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;JIG1&quot;</span><span class="p">],</span>
+  <span class="s2">&quot;drivers&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;public.prism.drivers.fake.hwdrv_fake&quot;</span><span class="p">]</span>
+<span class="p">},</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Lente syncs the file to every station with the scripts, unlike <cite>settings.json</cite>.  Edit it in your
+scripts repo.</p></li>
+<li><p>A computer is named by its hostname, which is shown on the Prism Home page.  With <code class="docutils literal notranslate"><span class="pre">--hostname</span></code>
+or <code class="docutils literal notranslate"><span class="pre">-n</span></code> in <cite>prism.sh</cite>, it is that name, for example <cite>eol-012</cite> for <code class="docutils literal notranslate"><span class="pre">-n</span> <span class="pre">2</span></code> on <cite>eol-01</cite>.</p></li>
+<li><p><cite>*</cite> and <cite>?</cite> are wildcards, and case is ignored.  With names such as <cite>line1-01</cite> and <cite>line1-02</cite>, a new
+station needs no change to the file.</p></li>
+<li><p>A computer can be listed for more than one jig.</p></li>
+<li><p>A computer that is not in the file lists all scripts, for example an office computer that makes
+travellers.  The Home page shows the jigs of the computer, or that it is not in the file.</p></li>
+<li><p>A script without <cite>jigs</cite> is listed on every computer.</p></li>
+<li><p>A traveller for another jig is refused, and Prism shows which jig it needs.  Headless mode refuses
+the script too, so give it the same <code class="docutils literal notranslate"><span class="pre">--hostname</span></code> as the Prism GUI.</p></li>
+<li><p>Prism reads the file when it lists or loads a script, no restart is needed.</p></li>
+<li><p>An older Prism ignores <cite>jigs</cite>, update the stations first.</p></li>
+</ul>
+<p>This helps the user pick the right script, it is not a security feature.</p>
+</section>
 <section id="prism-lente-docker-images">
 <h2>Prism/Lente Docker Images<a class="headerlink" href="#prism-lente-docker-images" title="Link to this heading">¶</a></h2>
 <p>On computers that are deployed, you will want the Docker images to run (and restart)
