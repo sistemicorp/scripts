@@ -70,7 +70,8 @@ screenshots.
   `public/VERSION`
 * Station Manager user sync matches users by email.  Synced users that are left out of a later
   sync are deactivated on the station.
-* Station requests are refused when no station password is configured
+* Each station is enrolled with Lente by an admin, and can be revoked on its own, see
+  :ref:`Station Enrolment <station-enrolment>`
 * Vendor programming tools are no longer bundled, see Migration Guide below
 * Lente DASHBOARD role, a read-only results viewer that is not logged out when idle,
   see :doc:`Accounts <lente_accounts>`
@@ -98,6 +99,11 @@ screenshots.
   results, with no web page or login, for CI or when other software starts the tests, see
   :doc:`Headless Mode <prism_headless>`.  The Prism Assistant suggests it when a GUI is not needed
   (Prism Assistant 0.6.0)
+* REST API, a program on the same computer or LAN can start a loaded script, exchange JSON with it
+  and read its result, with the new `rest` driver.  It is off until `rest_api_token` is set in
+  `settings.json`.  See :ref:`prism_drivers:rest`.
+* A script can name its test jigs, and is then only listed and run on the Prism computers of those
+  jigs, see :ref:`Jigs.JSON File <jigs-file>`
 * Barcode scanner counting example, see :doc:`Barcode Count Example <prism_barcode_count>`
 * A HW driver can set `play_poll_sec` to call its `play` function more often than once a second,
   see :doc:`Drivers <prism_drivers>`
@@ -220,7 +226,11 @@ screenshots.
   BONDs named in its `BondName` field (or `BOND_ALL`).  `bond_config_set` takes the name (CLI
   `--name`).  See :ref:`prism_bond:BOND Name`.  The Prism Assistant asks for a BOND naming
   scheme (Prism Assistant 0.5.9).  Update each BOND with `bond_update_0.scr`, see Migration Guide
+* BOND firmware 0.4.1: the first call from Prism after a good setup shows the BOND name on the
+  top display line, in place of `SETUP:COMPLETE`.  Update each BOND with `bond_update_0.scr`
 * `prism_dev.py --sub KEY=VALUE` gives a script sub its value, instead of its default
+* `prism_dev.py` logs a warning when the drivers find more than one channel, it only runs
+  channel 0 (the first device by USB path)
 * Script linter: warns about an ``items`` list with only one item, use a SETUP and a TEARDOWN
   item, see :ref:`_development:Script Lint`
 * BOND driver copy: your test programs use your own copy of the BOND driver, in a folder beside
@@ -306,7 +316,7 @@ Bug fixes,
 * [BUGFIX] Stations with `auto_sync_scripts` off were treated as on by Lente
 * [BUGFIX] Auto script sync could start more than one sync for a station, and its timer
   was not reset
-* [BUGFIX] Lente to upstream Lente result uploads used the wrong password (`lente_lente_pw`)
+* [BUGFIX] Lente to upstream Lente result uploads used the wrong password
 * [BUGFIX] Prism and Lente were slow to exit on shutdown
 * [BUGFIX] After a test item timeout, the teardown item's waits and prompts were skipped and it
   was recorded as an error
@@ -362,6 +372,8 @@ Bug fixes,
 Migration Guide
 ---------------
 
+* The `prism_play` driver is removed, use the `rest` driver, see :ref:`prism_drivers:rest`.
+  `prism_play_cli.py` is replaced by `prism_rest_cli.py`.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
 * `stlinkv3mods`: the probe serial number (`unique_id`, `serial_num`, recorded as `stlink_sn`
@@ -383,14 +395,15 @@ Migration Guide
   `hwdrv_A4401_BOND` driver argument in your scripts from the header definition file path to
   `{"hdr_def": <path>, "name": <BOND name>}`, the path alone fails to load.  Take the BOND
   commit into your copy of the BOND driver.
+* BOND firmware 0.4.1: update each BOND with `bond_update_0.scr`, the driver refuses a BOND
+  running 0.4.0.
 * Take the serial port lock commit into your copies of the BOND and Teensy4 drivers, a copy
   without it can still disturb a running test.  In a copy of `teensy4_P00xx.py`, also take the
   `UPD020_verify` and `PROG030_verify` changes, otherwise the Teensy4 can be reported as in use
   after an update.
 * A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
   twice now fails the script `Validate`, remove the extra entry.
-* `prism_lente_pw` (and `lente_lente_pw`) must now be set in `settings.json`, otherwise
-  all station requests are refused.  See :ref:`settings.json <deploy-settings-file>`.
+* Every station must be enrolled, see :ref:`Moving to Station Enrolment <migrate-enrolment>`.
 * `manifest_pw` is no longer used and can be removed from `settings.json`.
 * Copy the updated `hooks/pre-commit` into your scripts repo's `.git/hooks`, see
   :doc:`Development <_development>`.
@@ -418,6 +431,68 @@ Migration Guide
   (for example `public.prism.scripts.example.BOND_v0.bond_P00xx`) must use the new item ids, see
   the example's `.scr` files, and `prism_dev.py --lint` lists the old ones.  Copies of the
   examples in your own folders are not affected.
+
+
+.. _migrate-enrolment:
+
+Moving to Station Enrolment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+`prism_lente_pw` and `lente_lente_pw` are no longer used.  Each station is enrolled instead, see
+:ref:`Station Enrolment <station-enrolment>`.  Upgrade every Lente and station of a site at the
+same time, versions before and after this change don't work together.
+
+#. Prepare to go back.  Keep a copy of each `settings.json`, write down the `scripts` commit of
+   each Lente, and on every computer give the image in use a second name.  Without it `update`
+   replaces the `latest` image, and the old one may not be on Docker Hub.  `docker ps` shows the
+   image in use, for example,
+
+   ::
+
+       docker tag sistemicorp/prismng:latest sistemicorp/prismng:before-enrol
+       docker tag sistemicorp/lente:latest sistemicorp/lente:before-enrol
+
+#. Decide if any Prism computer gets a new name, and rename it before it is enrolled, see
+   :ref:`Prism Computer Names <prism-computer-names>`.  A computer renamed later must be enrolled
+   again.
+#. Let the stations send their staged results to Lente, `public/result/prism/stage` is then empty.
+   Results made during the upgrade stay on the station, and are sent after it is enrolled.
+#. Upgrade the top Lente first, then each downstream Lente.  For a Lente behind the proxy update
+   `scripts` too, then run `./proxy.sh update`, `./proxy.sh stop` and `./proxy.sh start`, and
+   check it with `./check_exposed.sh`.
+#. Enrol each downstream Lente with its upstream Lente.
+#. Upgrade each Prism and browser station, and enrol it with its own Lente.  On a Prism, either
+
+   * get the new `prism.sh` from Lente, the one on the station can't enrol, then enrol and start.
+     Run these in the `public` folder of the station.  With `use_https` the first one is
+     ``curl -k -O https://192.168.0.10:6595/prism.sh``,
+
+     ::
+
+         curl -O http://192.168.0.10:6595/prism.sh
+         ./prism.sh update
+         ./prism.sh --server=192.168.0.10 enroll
+         ./prism.sh --server=192.168.0.10 --restart=always start
+
+   * or start the new image, log in as `ADMIN`, and enter the code on the page `Admin`, `Lente`
+
+#. Enrol each headless Prism with the Prism GUI first, see
+   :ref:`Headless Mode <headless-enrol>`.
+#. Remove `prism_lente_pw` and `lente_lente_pw` from every `settings.json`.
+#. Check each Lente's `Station Manager`: every station is Active under `Station Credentials`, and is
+   in the station list with a recent `Last Ping`.  On each station `public/result/prism/stage` is
+   empty again.
+#. Back up `public/stations.sqlite` and `public/.env` of each Lente.
+
+To go back, do this for every Lente and station, a mix of versions doesn't work,
+
+#. Stop Lente and Prism.
+#. On each Lente check out the `scripts` commit you wrote down.  Then put back the copies of
+   `settings.json` on every computer.
+#. Start with the old image, for example ``--image=sistemicorp/prismng:before-enrol``.  For a Lente
+   behind the proxy set ``LENTE_IMAGE`` in `public/proxy/.env`.  Don't run `update`, the name is
+   only on this computer.
+#. Sync the scripts to the stations.
 
 
 *********
