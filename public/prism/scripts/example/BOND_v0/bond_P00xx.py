@@ -19,6 +19,11 @@ from public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND import teensy_ports
 BOND_ASSETS_PATH = "./public/prism/scripts/example/BOND_v0/assets"
 BOND_TEENSY_CLI_LOADER_PATH = './public/prism/drivers/A4401_BOND/server/teensy_loader_cli'
 
+# teensy_loader_cli -w waits for a Teensy bootloader without a limit, and Prism can't interrupt it,
+# keep these shorter than the item "timeout" in the script.  Programming takes a few seconds
+PROG_TIMEOUT_S = 60  # PROG020_program, time for the operator to press the Teensy button
+UPD_TIMEOUT_S = 20   # UPD010_update, each of the 2 attempts
+
 # file and class name must match
 
 
@@ -121,7 +126,8 @@ class bond_P00xx(TestItem):
                  the Teensy is programmed by the Arduino IDE.  So this is here as
                  a prototype...
 
-        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex",
+                                         "timeout": 90 },
 
         """
         ctx = self.item_start()  # always first line of test
@@ -137,15 +143,22 @@ class bond_P00xx(TestItem):
 
         # one Teensy CLI loader at a time, released even if the item is stopped
         with self.shared_lock(DRIVER_TYPE_PROG):
-            result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
-                                     '--mcu=TEENSY41',
-                                     '-w',
-                                     '-v',
-                                     '-s',
-                                     file_path],
-                                    stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE,
-                                    text=True)
+            try:
+                result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
+                                         '--mcu=TEENSY41',
+                                         '-w',
+                                         '-v',
+                                         '-s',
+                                         file_path],
+                                        stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE,
+                                        text=True,
+                                        timeout=PROG_TIMEOUT_S)
+            except subprocess.TimeoutExpired as e:  # the loader is stopped
+                self.logger.error(f"{e} {e.output}")
+                self.log_bullet("no Teensy bootloader, press the program button")
+                self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+                return
 
         self.logger.info(result)
 
@@ -351,7 +364,10 @@ class bond_P00xx(TestItem):
     def UPD010_update(self):
         """ Update the teensy Firmware
 
-        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex" },
+        - BONDs are updated one at a time, the item timeout includes the wait for the others
+
+        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex",
+                                        "timeout": 180 },
 
         :return:
         """
@@ -380,14 +396,20 @@ class bond_P00xx(TestItem):
                 # NOTE: there is a bug somewhere, so we have to try this twice!
                 #       see https://forum.pjrc.com/threads/69236-TeensyLoader-CLI-issues
 
-                result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
-                                         '--mcu=TEENSY41',
-                                         '-w',
-                                         '-v',
-                                         file_path],
-                                        stdout=subprocess.PIPE,
-                                        stderr=subprocess.PIPE,
-                                        text=True)
+                try:
+                    result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
+                                             '--mcu=TEENSY41',
+                                             '-w',
+                                             '-v',
+                                             file_path],
+                                            stdout=subprocess.PIPE,
+                                            stderr=subprocess.PIPE,
+                                            text=True,
+                                            timeout=UPD_TIMEOUT_S)
+                except subprocess.TimeoutExpired as e:  # the loader is stopped
+                    self.logger.error(f"{e} {e.output}")
+                    attempts -= 1
+                    continue
                 self.logger.info(result)
 
                 # expected output looks like,

@@ -89,6 +89,8 @@ Things to read before starting:
        teensy4_server.ino   setup(), loop() and the RPC table
        version.h            firmware version, must match the Python driver
        bond_pins.h          Teensy pin assignments
+       bond_config.*        board config (parts fitted, BOND name), stored in the Teensy EEPROM
+       bond_spi.*           SPI transfer for a part on the mezzanine board (chip select 2)
        bond_board.*         shared on-board I2C devices (INA226s, TMP1075, CYPD3176)
        bond_teensy.*        Teensy functions: ids, status, GPIO, ADC, supply rail BIST
        bond_max_iox.*       MAX11311 IO expander: LEDs, self test, VBAT enables
@@ -135,12 +137,10 @@ the button, things should happen automatically.
 8) OPTIONAL: Program Teensy with command line tool,
 
 
-    martin@martin-staric2:~/git/scripts/public/prism/drivers/teensy4/server$ ./teensy_loader_cli --mcu=TEENSY41 -w -v ../../../../prism/scripts/example/teensy4_v0/assets/teensy4_server.ino.hex 
-    Teensy Loader, Command Line, Version 2.2
-    Read "../../../../prism/scripts/example/teensy4_v0/assets/teensy4_server.ino.hex": 70656 bytes, 0.9% usage
-    Found HalfKay Bootloader
-    Programming..................................................................
-    Booting
+    ~/git/scripts/public/prism/drivers/A4401_BOND/server$ ./teensy_loader_cli --mcu=TEENSY41 -w -v ../../../scripts/example/BOND_v0/assets/teensy4_server.ino.hex
+
+Use the hex file in `BOND_v0/assets`.  The one in `teensy4_v0/assets` has the same name, but it is the plain Teensy4
+firmware, BOND stays unpowered with it.
 
 NOTE: The Teensy CLI loader is used to update BOND's Teensy from a Prism script.  The Teensy
 ELF is copied to an assets folder and used by the CLI.
@@ -279,7 +279,10 @@ After programming, the teensy will show up as a serial, like so,
      `hwdrv_A4401_BOND_update`, which accepts a BOND running any firmware version.
    - From a terminal (Arduino IDE closed),
 
-       ~/git/scripts$ python prism_dev.py --script public/prism/scripts/example/BOND_v0/bond_update_0.scr
+       ~/git/scripts$ python prism_dev.py --script public/prism/scripts/example/BOND_v0/bond_update_0.scr --sub BondName=EXAMPLE
+
+   - `BondName` is the name of the BOND to update, it is on the bottom display line at boot (`EXAMPLE` when no name was
+     set), or `BOND_ALL`.
 
 
 
@@ -287,7 +290,7 @@ After programming, the teensy will show up as a serial, like so,
 
    - The MAX11311 pots can be configured for DAC, ADC, GPO, GPI and that is done by 
      `public/prism/drivers/A4401_BOND/A4401_BOND.py:A4401_BOND:_init_maxs()`
-     - And on the Teensy side by code at `public/prism/drivers/A4401_BOND/server/teensy4_server/bond_max_hdr.ino:bond_max_hdr_init()` 
+     - And on the Teensy side by code at `public/prism/drivers/A4401_BOND/server/teensy4_server/bond_max_hdr.cpp:bond_max_hdr_init()` 
    - An example of the json-like file that is used to define the MAX11311 ports is found at
      `public/prism/drivers/A4401_BOND/pogo_hdr_definition._json`
      - BOND is intended to support multiple DUT targets in production and the MAX11311 port assignment is
@@ -300,9 +303,9 @@ After programming, the teensy will show up as a serial, like so,
 14) Battery Emulator Calibration
 
    - See the schematic for the battery emulator.  The Battery Emulator can source and sink current.
-   - header #1 uses dedicated MAX11311 port 9 as a DAC to operate the Battery Emulator.
-   - The output of the Battery emulator is monitored by the INA220 (U9), which can measure the Battery Emulator
-     output voltage and current.
+   - The IO expander MAX11311 port 4 (VBAT_ADJ) is used as a DAC to operate the Battery Emulator.
+   - The output of the Battery emulator is monitored by the INA226 (U9, I2C 0x40; the a4402 schematic shows an INA220),
+     which can measure the Battery Emulator output voltage and current.
 
 15) Normal Workflow
 
@@ -311,7 +314,7 @@ After programming, the teensy will show up as a serial, like so,
    - In a terminal window run the BOND Python CLI to test out commands
      - You don't need to use the CLI push new code to Bond Teensy
    - When done testing code, you need to remember to copy the hex/elf files to the Prism folder(s)
-     - As shown in step 11 above 
+     - As shown in step 9 above 
 
 16) version.h
 

@@ -28,10 +28,15 @@ and faster.  The downside is that for each API you add, you need to add it to th
       another script or program` while Prism has a script loaded on that BOND, and Prism skips
       a BOND that the CLI is using.
     - BOND calibrates the battery emulator at power up. `bond_batt_emu_cal` repeats it.
-    - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `bond_config_get`, `bond_config_set`,
-      `bond_config_jig_set` and `reboot`
+    - `status`, `version`, `uid`, `bist_voltage`, `pd_status`, `vdut_get_fault`, `bond_config_get`,
+      `bond_config_set`, `bond_config_jig_set` and `reboot`
       only connect (no firmware version check, no init), so they also work on a BOND that failed
       its power up self test.
+    - Every other command resets BOND first, also with `-n`: VDUT and VBAT are disconnected, the
+      header DACs are 0V and the GPOs idle.  So outputs and supplies do not carry over to the
+      next CLI call, for example `vdut_con --enable` then `vdut_read` reads a disconnected
+      supply.  For a sequence, add a command like `sequence` in `A4401_BOND_cli.py`.  The
+      outputs of the last command stay on after the CLI exits.
 
 BOND CLI Examples,
 
@@ -52,8 +57,8 @@ BOND CLI Examples,
            A4401_BOND.py   INFO  187 closing /dev/ttyACM0
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n led --on
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n bond_max_hdr_adc_cal --header 3
-    $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n bond_max_hdr_gpo --header 1 --pin 1 --enable
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n bond_ldo_set --mv 3300
+    $ python A4401_BOND_cli.py -p /dev/ttyACM0 -n bond_max_hdr_gpo --header 1 --pin 1 --enable
 
 
 The BOND CLI has many commands, use `--help` to see all of them, and `<command> --help` for a command's
@@ -92,6 +97,15 @@ arguments.
    latched.  An RPC that keeps `loop()` busy delays the reads, the current limit protects
    meanwhile; after such a gap STATUS is read twice, so a lasting over current still latches.
    FB/INT is D40 on rev 2 and D12 on rev 3, both are read with a pull-up.
+   `vdut_reset` and `vdut_en(True)` restart VDUT at 5V and do not change the DUT relay, call
+   `vdut_con(False)` first or a DUT that is still connected gets 5V.
+
+   Current range: `vdut_read` and `vbat_read` measure up to ~0.4 A with a 200 mOhm shunt (the
+   default), and up to 1.0 A with 50 mOhm.  Above it the INA226 reads its highest value for
+   every current, so the Python driver returns the error `current over range, <n> mA max with
+   this shunt`.  With `avg`, a load whose peaks are above the range reads low, and is not
+   detected.  With 50 mOhm the limit is the 1 A current range the firmware sets, the reading
+   above it was not checked on a BOND, do not rely on the error there.
 
 
 2) BOND Board Config (population options)
@@ -212,20 +226,16 @@ arguments.
 
         ...
 
-        response = self.teensy.bond_max_hdr_adc_cal(ctx.item.hdr)    <--- CALLING HERE
-        if not response['success']:
-            self.logger.error(response)
-            self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
-            return
+        response = self.expect(self.teensy.bond_max_hdr_adc_cal(ctx.item.hdr))    <--- CALLING HERE
 
-        success, _result, _bullet  = ctx.record.measurement(f"adc_cal_hdr_{ctx.item.hdr}",
-                                                            response['result']['mV'],
-                                                            unit=ResultAPI.UNIT_MILLIVOLTS,
-                                                            min=EXPECTED_MV - TOLERANCE_MV,
-                                                            max=EXPECTED_MV + TOLERANCE_MV)
+        success, _result, _bullet = ctx.record.measurement(f"adc_cal_hdr_{ctx.item.hdr}",
+                                                           response['result']['mV'],
+                                                           unit=ResultAPI.UNIT_MILLIVOLTS,
+                                                           min=EXPECTED_MV - TOLERANCE_MV,
+                                                           max=EXPECTED_MV + TOLERANCE_MV)
         self.log_bullet(_bullet)
 
-        self.item_end()  # always last line of test
+        self.item_end(_result)  # always last line of test, without _result the item always passes
 
 
    - The Python side BOND class method (`A4401_BOND.py`),

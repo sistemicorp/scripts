@@ -33,13 +33,13 @@ def parse_args():
 
     Getting Help for a command:
     $ python3 A4401_BOND_cli.py --port /dev/ttyACM0 write_gpio --help
-        usage: A4401_BOND_cli.py write_gpio [-h] --pin-number _PIN_NUMBER --state {True,False}
+        usage: A4401_BOND_cli.py write_gpio [-h] --pin-number _PIN_NUMBER --state {1,0}
 
         options:
         -h, --help            show this help message and exit
         --pin-number _PIN_NUMBER
                             GPIO number (0-41)
-        --state {True,False}  True|False
+        --state {1,0}         1 (high) or 0 (low)
 
     Examples:  (run from public/prism/drivers/A4401_BOND)
     $ python A4401_BOND_cli.py -p /dev/ttyACM0 version
@@ -80,7 +80,7 @@ def parse_args():
                             help='GPIO number (0-41)',
                             default=None, required=True)
     write_gpio.add_argument('--state', dest="_state", choices=('1', '0'),
-                            help='True|False', required=True)
+                            help='1 (high) or 0 (low)', required=True)
 
     spi_xfer = subp.add_parser('spi_xfer', help='SPI transfer on chip select 2 (mezzanine J14)')
     spi_xfer.add_argument('--tx',
@@ -112,7 +112,7 @@ def parse_args():
                            dest="_pin_number",
                            action='store',
                            type=int,
-                           help='GPIO number (0-41)',
+                           help='analog pin, 14-27 or 38-41 (0-13 are read as A0-A13)',
                            default=None, required=True)
     read_gpio.add_argument('--sample-number',
                            dest="_sample_number",
@@ -758,7 +758,8 @@ def sequence(args):
 
 
 # commands that only connect to BOND, no firmware version check or init
-NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage', 'pd_status',
+# - init resets BOND, which clears a latched VDUT fault, vdut_get_fault could never show it
+NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage', 'pd_status', 'vdut_get_fault',
                     'bond_config_get', 'bond_config_set', 'bond_config_jig_set', 'reboot']
 
 

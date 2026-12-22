@@ -1,6 +1,6 @@
 // Example: BOND example script to program attached BOND (Teensy4s)
 // !! NOTE: Only works if there is a Teensy 4 board on USB !!
-// !!       See public/prism/drivers/teensy4/README.txt for provision instructions
+// !!       See public/prism/drivers/A4401_BOND/server/README.md for provision instructions
 // !!
 // 1) Only ONE Teensy should be plugged in at a time for this script.
 //    TODO: support multiple devices plugged in.
@@ -11,11 +11,11 @@
 //    The BOND name is the "name" driver argument (EXAMPLE), it is written with the board config,
 //    the scripts that use this BOND give hwdrv_A4401_BOND the same name.
 // 4) A new Teensy running its factory sketch may not enter the bootloader by itself, press the
-//    Teensy program button when PROG020_program waits.
+//    Teensy program button when PROG020_program waits, it waits 60 s.
 //    A Teensy after a memory wipe (program button held 15 s) runs a blink sketch without USB, so
 //    PROG010_check does not find it: press the program button once before running this script.
 // 5) As an alternative to this script (then run bond_config_0.scr), use
-//    martin@martin-virtual-machine:~/git/scripts/public/prism/scripts/example/teensy4_v0$ ../../../drivers/teensy4/server/teensy_loader_cli --mcu=TEENSY41 -w -v assets/teensy4_server.ino.hex
+//    martin@martin-virtual-machine:~/git/scripts/public/prism/scripts/example/BOND_v0$ ../../../drivers/A4401_BOND/server/teensy_loader_cli --mcu=TEENSY41 -w -v assets/teensy4_server.ino.hex
 {
   "info": {
     "product": "BOND",
@@ -37,7 +37,7 @@
       "items": [
         {"id": "PROG000_SETUP",     "enable": true },
         {"id": "PROG010_check",     "enable": true },
-        {"id": "PROG020_program",   "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG020_program",   "enable": true, "file": "teensy4_server.ino.hex", "timeout": 90 },
         {"id": "PROG030_connect",   "enable": true, "delay": 24, "timeout": 40 },
         {"id": "PROG040_config",    "enable": true, "prompt_timeout": 120, "timeout": 600 },
         {"id": "PROG050_verify",    "enable": true, "delay": 24, "timeout": 40 },
