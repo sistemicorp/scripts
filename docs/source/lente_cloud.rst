@@ -128,7 +128,7 @@ Then,
 ``setup`` asks for the domain, an email for Let's Encrypt, the station app origins, the VPN
 address for Python Prism, and the CDN's address ranges.
 It makes the site certificate if there is none, see :ref:`https`.
-It lists the :ref:`settings.json <deploy-settings-file>` values to change, for example
+It lists the :doc:`settings.json <settings_json>` values to change, for example
 ``use_https`` on, ``demo`` off, and ``"postgres"`` as the Postgres ``ip``.
 
 * Station app origins may have wildcards, like ``https://*.example.com`` or

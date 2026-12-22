@@ -26,7 +26,7 @@ leaves the Script Runner loaded.
 
 A User is logged out after 10 minutes without activity.  This time does not count while a test is
 running, it starts when the test ends.  See `session_inactive_timeout_s` in
-:ref:`settings.json <deploy-settings-file>`.
+:doc:`settings.json <settings_json>`.
 
 Closing the browser (every Prism page) logs the User out a few seconds later.  This aborts any
 running tests and exits the Script Runner.
@@ -93,5 +93,6 @@ will be overridden by the profile on Lente the next time there is a sync with Le
 
 All changes to this User should be made on Lente.
 
-More on ServerSync TBD (link)
+Lente sends these Users to the stations with `Sync Users`, see
+:ref:`Station Manager <lente_screenshots:Station Manager>`.
 

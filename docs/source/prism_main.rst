@@ -10,20 +10,3 @@ What is Prism?
   * tracks testing progress on the production floor
   * creates JSON test records that are sent to Lente for dB archiving
   * can be configured by scanning Traveller QR codes
-
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Contents:
-
-   prism_demo
-   prism_screenshots
-   prism_sw_arch
-   prism_scripts
-   prism_programs
-   prism_drivers
-   prism_headless
-   prism_bond
-   prism_accounts
-   prism_travellers
-   prism_barcode_count

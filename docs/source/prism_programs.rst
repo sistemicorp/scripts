@@ -1,6 +1,8 @@
 Programs
 ========
 
+This page describes the Python side of a test.  For a first look, see :doc:`Your First Test <first_test>`.
+
 Programs are Python code that implement :ref:`prism_scripts:tests` ``items``, and the location and name of the
 program file is given in field ``module``.
 
@@ -123,7 +125,8 @@ methods
 
     self.item_end() # always last line of test
 
-* more complex versions of the last line will be covered TBD-here
+* ``self.item_end()`` without a result is a pass.  An item that measures something passes its result,
+  or a list of results, to it: ``self.item_end(result)``.  See `Measurements`_
 
 context
 ^^^^^^^
@@ -157,7 +160,7 @@ context
       ]
     }
 
-* And lets assume we are in the ``TST020_meas_fail`` method, then we can access (print) anything that is relevent,
+* And lets assume we are in the ``TST020_meas_fail`` method, then we can access (print) anything that is relevant,
 
 ::
 
@@ -444,7 +447,8 @@ Example of measurement API is show in the example above, but are reviewed here i
 
 ::
 
-    def measurement(self, name, value, unit=ResultAPI.UNIT_NONE, min=None, max=None, force_fail=False):
+    def measurement(self, name, value, unit=ResultAPI.UNIT_NONE, min=None, max=None,
+                    force_fail=False, fail=None):
         """ Check and store a measurement
         - performs a check on the value, returning one of ResultAPI.RECORD_RESULT_*
         - all values are stored as strings in the dB, converted here
@@ -452,16 +456,17 @@ Example of measurement API is show in the example above, but are reviewed here i
         :param name: must be unique per test item
         :param force_fail: when set, forces measurement to fail
         :param min: min limit (int or float), None to ignore
-        :param max: min limit (int or float), None to ignore
+        :param max: max limit (int or float), None to ignore
         :param value: any
-        :param unit: one of self.UNIT_*
+        :param unit: one of ResultAPI.UNIT_*
+        :param fail: a script "fail" entry (ctx.item.fail[i]), shown when the measurement fails
         :return: success, result, msg
             success: True: measurement accepted
                      False: a error occurred
             result: one of ResultAPI.RECORD_RESULT_*
                     (can be passed into self.item_end(), see examples)
             msg: if not success, this is error message
-                 if success, this is human friendly message of the measurment
+                 if success, this is human friendly message of the measurement
         """
 
 ``name`` - this will be appended to the full name of the test, which is the module path of the
