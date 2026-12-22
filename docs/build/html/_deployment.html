@@ -126,7 +126,7 @@ access, replace <cite>192.168.0.10</cite> with the IP address of your Lente:</p>
 <li><p>Copy in the <cite>settings.json</cite> for this station, see <cite>settings.json</cite> details below.
 The file must be supplied, Prism does not start without it.</p>
 <ul class="simple">
-<li><p><cite>site_key</cite> and <cite>prism_lente_pw</cite> must be the same as on Lente.</p></li>
+<li><p><cite>site_key</cite> must be the same as on Lente.</p></li>
 </ul>
 </li>
 <li><p>Get the Prism Docker image (needs internet access, or load the image from a file with
@@ -143,14 +143,15 @@ computer is turned on:</p>
 </pre></div>
 </div>
 </li>
+<li><p>Enrol the station with a code from Lente, see <a class="reference internal" href="#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.</p></li>
 <li><p>On its first start Prism downloads the scripts package from Lente, installs it into
 <cite>public/prism</cite>, and then starts as usual.  After that Lente keeps the scripts up to date,
 see <cite>auto_sync_scripts</cite> below.</p>
 <ul class="simple">
 <li><p>If the download fails, Prism logs the reason in <cite>public/log/prism.log</cite>, also shown by
-<cite>docker logs prism</cite>, and exits.  Usual causes are Lente not reachable, a <cite>prism_lente_pw</cite>
-that does not match Lente (status code 403), or a <cite>site_key</cite> that does not match Lente
-(decrypt failed).  Fix <cite>settings.json</cite> and start Prism again.</p></li>
+<cite>docker logs prism</cite>, and exits.  Usual causes are Lente not reachable, a station
+that is not enrolled (status code 403), or a <cite>site_key</cite> that does not match Lente
+(decrypt failed).  Fix it and start Prism again.</p></li>
 </ul>
 </li>
 <li><p>For a Prism without a Lente, git clone your scripts repo and start Prism from its
@@ -180,6 +181,43 @@ stations.</p></li>
 </li>
 </ul>
 </section>
+<section id="station-enrolment">
+<span id="id1"></span><h2>Station Enrolment<a class="headerlink" href="#station-enrolment" title="Link to this heading">¶</a></h2>
+<p>Lente only accepts stations that an admin has enrolled.  Each Prism, browser station and downstream
+Lente is enrolled once, and then keeps its own credential.</p>
+<ul class="simple">
+<li><p>Make a code</p>
+<ul>
+<li><p>In the Lente <cite>Station Manager</cite>, under <cite>Station Credentials</cite>, click <cite>New Code</cite>.</p></li>
+<li><p>Pick the station, or type a new name.  It must be exactly the name the station reports,
+including capitals, for example <cite>station1 Prism</cite> for a computer named <cite>station1</cite>.</p></li>
+<li><p>Pick the type: Prism, Browser or Lente.</p></li>
+<li><p>Copy the code.  It is shown once, works once and lasts 1 hour.</p></li>
+</ul>
+</li>
+<li><p>Enter the code on the station</p>
+<ul>
+<li><p>A downstream Lente has <cite>Upstream Lente</cite> in its own <cite>Station Manager</cite>, when <cite>result_server_url</cite>
+is set.  It shows the name to use for the code.</p></li>
+<li><p>A Prism or a browser station asks for the code when it is not enrolled.</p></li>
+</ul>
+</li>
+<li><p><cite>Station Credentials</cite> lists each station as Pending, Active or Revoked.</p>
+<ul>
+<li><p>To replace the credential of a station make a new code for it.  The station keeps working
+until the new code is used.</p></li>
+<li><p><cite>Revoke</cite> refuses one station, the others are not affected.  <cite>Delete</cite> also removes it from
+the list.  Either way it needs a new code to come back.</p></li>
+<li><p>To change the type of a station, revoke it first.</p></li>
+</ul>
+</li>
+<li><p>A computer that is renamed must be enrolled again with its new name.</p></li>
+<li><p>A station that is not enrolled keeps its results, and sends them after it is enrolled.</p></li>
+<li><p>Stations that report to a downstream Lente are enrolled on that Lente only.</p></li>
+<li><p>Back up <cite>public/stations.sqlite</cite> and <cite>public/.env</cite> of each Lente.  Without <cite>stations.sqlite</cite>
+every station must enrol again.  Treat both files as private.</p></li>
+</ul>
+</section>
 <section id="prism-computer-checklist">
 <span id="prism-computer-setup"></span><h2>Prism Computer Checklist<a class="headerlink" href="#prism-computer-checklist" title="Link to this heading">¶</a></h2>
 <p>A checklist for each Prism computer on the production floor.  The steps are covered in more
@@ -206,8 +244,8 @@ not required but helps support, see <a class="reference internal" href="_prodpla
 <li><p>Prism</p>
 <ul>
 <li><p>a <cite>public</cite> folder, for example <cite>~/prism/public</cite>, with <cite>prism.sh</cite> from Lente and this
-station’s <cite>settings.json</cite>.  <cite>site_key</cite> and <cite>prism_lente_pw</cite> are the same as on Lente,
-<cite>“demo”: false</cite>, and <cite>auto_sync_scripts</cite> is set as you want.</p></li>
+station’s <cite>settings.json</cite>.  <cite>site_key</cite> is the same as on Lente, <cite>“demo”: false</cite>, and <cite>auto_sync_scripts</cite> is set as you want.</p></li>
+<li><p>enrolled with Lente, see <a class="reference internal" href="#station-enrolment"><span class="std std-ref">Station Enrolment</span></a></p></li>
 <li><p>vendor programming tools, if your drivers need them, in the <cite>tools</cite> folder of the
 <cite>public</cite> folder (for example <cite>~/prism/public/tools</cite>), see <a class="reference internal" href="prism_drivers.html#included-drivers"><span class="std std-ref">Included Drivers</span></a></p></li>
 <li><p>started with <cite>./prism.sh –server=&lt;Lente IP&gt; –restart=always start</cite>, and pinned to an image
@@ -296,9 +334,6 @@ real deployment passwords to your repo.</p></li>
 </li>
 <li><p>This file is NOT propagated within the deployment by Lente.</p></li>
 <li><p>This file contains passwords in plain text so it should be handled appropriately.</p></li>
-<li><p><cite>prism_lente_pw</cite> (and <cite>lente_lente_pw</cite> for Lente to Lente) must be set, and must be the same on
-every computer in the deployment.  If they are not set, Prism/Lente refuse all station requests
-(pings, results, script and user syncs).</p></li>
 <li><p><cite>site_key</cite> must be set, and must be the same on every computer in the deployment.  It encrypts
 the scripts package, the manifest, travellers and results.  It must be at least 16
 characters, and the demo value only works with <cite>“demo”: true</cite>.  Generate a key with <cite>python3 -c “import secrets; print(secrets.token_urlsafe(24))”</cite>.</p></li>
@@ -350,9 +385,6 @@ different key shows a <cite>site_key does not match Lente</cite> notice.</p></li
   // For Lente &amp; Prism stations, all must be configured the same,
   // with the same cert.pem/key.pem on every station
   &quot;use_https&quot;: false,
-
-  // Prism/Lente internal connection password
-  &quot;prism_lente_pw&quot;: &quot;mysecret1&quot;,
 
   // REST API, lets a program on the LAN start scripts that use the rest driver
   // - off unless this token is set, at least 16 characters, clients send it with each request
@@ -413,11 +445,9 @@ different key shows a <cite>site_key does not match Lente</cite> notice.</p></li
   // ------------------------------------------------------------------
   // Below are only used by Lente and can be removed for Prism stations
 
-  // Lente/Lente internal connection password
-  &quot;lente_lente_pw&quot;: &quot;mysecret3&quot;,
-
   // Enter IP Address:port, example &quot;http://35.123.432.190:6595&quot;
   // Use null to disable upstream sending.
+  // Enrol this Lente with the upstream Lente in its Station Manager.
   &quot;result_server_url&quot;: null,
 
   // This Lente computer is pyramid root and creates manifest
@@ -431,8 +461,9 @@ different key shows a <cite>site_key does not match Lente</cite> notice.</p></li
   // results at a time.  Larger uploads are refused and stay on the station
   //&quot;upload_max_mb&quot;: 20,
 
-  // maximum number of stations on record, online and offline.  When it is reached new
-  // stations are refused, remove offline stations in the Station Manager to make room
+  // maximum number of stations on record that are only known from downstream Lentes.  When it
+  // is reached their new stations are not listed, remove offline stations in the Station
+  // Manager to make room
   //&quot;max_stations&quot;: 50,
 
   &quot;postgres&quot;: {
@@ -518,7 +549,7 @@ version, pass the image with its tag using <cite>–image=</cite> (or <cite>-i</
 <p>Run <cite>./lente.sh –help</cite> or <cite>./prism.sh –help</cite> for the full list.</p>
 </section>
 <section id="lente-git-pull">
-<span id="id1"></span><h2>Lente Git Pull<a class="headerlink" href="#lente-git-pull" title="Link to this heading">¶</a></h2>
+<span id="id2"></span><h2>Lente Git Pull<a class="headerlink" href="#lente-git-pull" title="Link to this heading">¶</a></h2>
 <p>The root Lente (<cite>“root_authority”: true</cite>) can update its scripts from GitHub with the <cite>git pull</cite>
 button on the <cite>Station Manager</cite> page.  The button is shown to ADMIN users only.  With
 <cite>auto_sync_scripts</cite> on, Lente then syncs the new scripts to its stations, see
@@ -575,7 +606,7 @@ Use the host user that owns the repo:</p>
 </ul>
 </section>
 <section id="health-checks">
-<span id="id2"></span><h2>Health Checks<a class="headerlink" href="#health-checks" title="Link to this heading">¶</a></h2>
+<span id="id3"></span><h2>Health Checks<a class="headerlink" href="#health-checks" title="Link to this heading">¶</a></h2>
 <p>When enabled/specified in <cite>settings.json</cite> (see example above) Prism and Lente perform health checks.
 Each check result is shown in the notification log, at the severity of the first rule that fails.</p>
 <p>The <cite>disk_space</cite> check compares the free disk space against each rule, in order.  Prism checks

@@ -96,7 +96,7 @@ Public Lente Behind a Proxy
 ===========================
 
 Browser stations reach Lente over the internet through a reverse proxy.
-The proxy passes on only the station ping and result upload.
+The proxy passes on only the station ping, result upload and enrolment.
 Python Prism stations and the Lente web pages stay on the LAN or VPN.
 
 ::
@@ -140,12 +140,13 @@ It lists the :ref:`settings.json <deploy-settings-file>` values to change, for e
   ``setup`` refuses an origin that would match other people's domains, like ``https://*.com``.
 * To change a setting, run ``./proxy.sh setup`` again, or edit ``.env``, then
   ``./proxy.sh start``.
-* To update, run ``./proxy.sh update`` then ``./proxy.sh start``.
+* To update, run ``./proxy.sh update``, ``./proxy.sh stop``, then ``./proxy.sh start``.
 * The Let's Encrypt certificate renews by itself.
 * The results database is in the Docker volume ``lente_postgres_data``.
   Its password is taken from ``settings.json`` when the database is first made.
 * A Lente at a factory can send its results to this Lente, with ``result_server_url`` set
   to ``https://lente.example.com``.
+* Each station is enrolled once, see :ref:`Station Enrolment <station-enrolment>`.
 
 From a computer outside the VPN, check that only the station paths answer.
 Every line should say PASS.

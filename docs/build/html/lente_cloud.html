@@ -115,7 +115,7 @@ Run these commands to install <cite>scripts</cite>,</p>
 <section id="public-lente-behind-a-proxy">
 <span id="lente-proxy"></span><h3><a class="toc-backref" href="#id3" role="doc-backlink">Public Lente Behind a Proxy</a><a class="headerlink" href="#public-lente-behind-a-proxy" title="Link to this heading">¶</a></h3>
 <p>Browser stations reach Lente over the internet through a reverse proxy.
-The proxy passes on only the station ping and result upload.
+The proxy passes on only the station ping, result upload and enrolment.
 Python Prism stations and the Lente web pages stay on the LAN or VPN.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Browser</span> <span class="n">stations</span> <span class="o">--&gt;</span> <span class="n">CDN</span> <span class="o">--&gt;</span> <span class="n">proxy</span> <span class="p">(</span><span class="mi">80</span><span class="p">,</span> <span class="mi">443</span><span class="p">)</span> <span class="o">--&gt;</span> <span class="n">Lente</span> <span class="o">--&gt;</span> <span class="n">Postgres</span>
 <span class="n">Python</span> <span class="n">Prism</span>     <span class="o">--&gt;</span> <span class="n">LAN</span> <span class="ow">or</span> <span class="n">VPN</span> <span class="o">-------------&gt;</span> <span class="n">Lente</span> <span class="p">:</span><span class="mi">6595</span>
@@ -154,12 +154,13 @@ It lists the <a class="reference internal" href="_deployment.html#deploy-setting
 <code class="docutils literal notranslate"><span class="pre">setup</span></code> refuses an origin that would match other people’s domains, like <code class="docutils literal notranslate"><span class="pre">https://*.com</span></code>.</p></li>
 <li><p>To change a setting, run <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">setup</span></code> again, or edit <code class="docutils literal notranslate"><span class="pre">.env</span></code>, then
 <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">start</span></code>.</p></li>
-<li><p>To update, run <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">update</span></code> then <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">start</span></code>.</p></li>
+<li><p>To update, run <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">update</span></code>, <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">stop</span></code>, then <code class="docutils literal notranslate"><span class="pre">./proxy.sh</span> <span class="pre">start</span></code>.</p></li>
 <li><p>The Let’s Encrypt certificate renews by itself.</p></li>
 <li><p>The results database is in the Docker volume <code class="docutils literal notranslate"><span class="pre">lente_postgres_data</span></code>.
 Its password is taken from <code class="docutils literal notranslate"><span class="pre">settings.json</span></code> when the database is first made.</p></li>
 <li><p>A Lente at a factory can send its results to this Lente, with <code class="docutils literal notranslate"><span class="pre">result_server_url</span></code> set
 to <code class="docutils literal notranslate"><span class="pre">https://lente.example.com</span></code>.</p></li>
+<li><p>Each station is enrolled once, see <a class="reference internal" href="_deployment.html#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.</p></li>
 </ul>
 <p>From a computer outside the VPN, check that only the station paths answer.
 Every line should say PASS.</p>

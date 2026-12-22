@@ -86,7 +86,7 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
   * Copy in the `settings.json` for this station, see `settings.json` details below.
     The file must be supplied, Prism does not start without it.
 
-    * `site_key` and `prism_lente_pw` must be the same as on Lente.
+    * `site_key` must be the same as on Lente.
 
   * Get the Prism Docker image (needs internet access, or load the image from a file with
     `docker load`)::
@@ -100,14 +100,16 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
 
         ./prism.sh --server=192.168.0.10 --restart=always start
 
+  * Enrol the station with a code from Lente, see :ref:`Station Enrolment <station-enrolment>`.
+
   * On its first start Prism downloads the scripts package from Lente, installs it into
     `public/prism`, and then starts as usual.  After that Lente keeps the scripts up to date,
     see `auto_sync_scripts` below.
 
     * If the download fails, Prism logs the reason in `public/log/prism.log`, also shown by
-      `docker logs prism`, and exits.  Usual causes are Lente not reachable, a `prism_lente_pw`
-      that does not match Lente (status code 403), or a `site_key` that does not match Lente
-      (decrypt failed).  Fix `settings.json` and start Prism again.
+      `docker logs prism`, and exits.  Usual causes are Lente not reachable, a station
+      that is not enrolled (status code 403), or a `site_key` that does not match Lente
+      (decrypt failed).  Fix it and start Prism again.
 
   * For a Prism without a Lente, git clone your scripts repo and start Prism from its
     `public` folder with `--server=none`, as in the :ref:`Prism Full Install <prism-full-install>`.
@@ -130,6 +132,43 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
   * Optional: to let an admin update the Lente scripts from GitHub with the Station Manager
     `git pull` button, run `public/git_pull_watcher.sh` on the Lente host, see
     :ref:`Lente Git Pull <lente-git-pull>`.
+
+
+.. _station-enrolment:
+
+Station Enrolment
+*****************
+
+Lente only accepts stations that an admin has enrolled.  Each Prism, browser station and downstream
+Lente is enrolled once, and then keeps its own credential.
+
+* Make a code
+
+  * In the Lente `Station Manager`, under `Station Credentials`, click `New Code`.
+  * Pick the station, or type a new name.  It must be exactly the name the station reports,
+    including capitals, for example `station1 Prism` for a computer named `station1`.
+  * Pick the type: Prism, Browser or Lente.
+  * Copy the code.  It is shown once, works once and lasts 1 hour.
+
+* Enter the code on the station
+
+  * A downstream Lente has `Upstream Lente` in its own `Station Manager`, when `result_server_url`
+    is set.  It shows the name to use for the code.
+  * A Prism or a browser station asks for the code when it is not enrolled.
+
+* `Station Credentials` lists each station as Pending, Active or Revoked.
+
+  * To replace the credential of a station make a new code for it.  The station keeps working
+    until the new code is used.
+  * `Revoke` refuses one station, the others are not affected.  `Delete` also removes it from
+    the list.  Either way it needs a new code to come back.
+  * To change the type of a station, revoke it first.
+
+* A computer that is renamed must be enrolled again with its new name.
+* A station that is not enrolled keeps its results, and sends them after it is enrolled.
+* Stations that report to a downstream Lente are enrolled on that Lente only.
+* Back up `public/stations.sqlite` and `public/.env` of each Lente.  Without `stations.sqlite`
+  every station must enrol again.  Treat both files as private.
 
 
 .. _prism-computer-setup:
@@ -159,8 +198,8 @@ detail above and in the linked sections.
 * Prism
 
   * a `public` folder, for example `~/prism/public`, with `prism.sh` from Lente and this
-    station's `settings.json`.  `site_key` and `prism_lente_pw` are the same as on Lente,
-    `"demo": false`, and `auto_sync_scripts` is set as you want.
+    station's `settings.json`.  `site_key` is the same as on Lente, `"demo": false`, and `auto_sync_scripts` is set as you want.
+  * enrolled with Lente, see :ref:`Station Enrolment <station-enrolment>`
   * vendor programming tools, if your drivers need them, in the `tools` folder of the
     `public` folder (for example `~/prism/public/tools`), see :ref:`prism_drivers:Included Drivers`
   * started with `./prism.sh --server=<Lente IP> --restart=always start`, and pinned to an image
@@ -246,9 +285,6 @@ Settings.JSON File
 
 * This file is NOT propagated within the deployment by Lente.
 * This file contains passwords in plain text so it should be handled appropriately.
-* `prism_lente_pw` (and `lente_lente_pw` for Lente to Lente) must be set, and must be the same on
-  every computer in the deployment.  If they are not set, Prism/Lente refuse all station requests
-  (pings, results, script and user syncs).
 * `site_key` must be set, and must be the same on every computer in the deployment.  It encrypts
   the scripts package, the manifest, travellers and results.  It must be at least 16
   characters, and the demo value only works with `"demo": true`.  Generate a key with `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`.
@@ -303,9 +339,6 @@ Settings.JSON File
           // For Lente & Prism stations, all must be configured the same,
           // with the same cert.pem/key.pem on every station
           "use_https": false,
-
-          // Prism/Lente internal connection password
-          "prism_lente_pw": "mysecret1",
 
           // REST API, lets a program on the LAN start scripts that use the rest driver
           // - off unless this token is set, at least 16 characters, clients send it with each request
@@ -366,11 +399,9 @@ Settings.JSON File
           // ------------------------------------------------------------------
           // Below are only used by Lente and can be removed for Prism stations
 
-          // Lente/Lente internal connection password
-          "lente_lente_pw": "mysecret3",
-
           // Enter IP Address:port, example "http://35.123.432.190:6595"
           // Use null to disable upstream sending.
+          // Enrol this Lente with the upstream Lente in its Station Manager.
           "result_server_url": null,
 
           // This Lente computer is pyramid root and creates manifest
@@ -384,8 +415,9 @@ Settings.JSON File
           // results at a time.  Larger uploads are refused and stay on the station
           //"upload_max_mb": 20,
 
-          // maximum number of stations on record, online and offline.  When it is reached new
-          // stations are refused, remove offline stations in the Station Manager to make room
+          // maximum number of stations on record that are only known from downstream Lentes.  When it
+          // is reached their new stations are not listed, remove offline stations in the Station
+          // Manager to make room
           //"max_stations": 50,
 
           "postgres": {

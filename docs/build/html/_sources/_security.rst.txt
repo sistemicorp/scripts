@@ -166,9 +166,10 @@ will indicate that the connection is "untrusted" and will prompt the user to val
 With HTTPS the connection between Prism/Lente is now encrypted.  All the Prism and Lente computers
 of a site use the same certificate, and a station only connects to a computer that presents that
 certificate, so a computer without the site's `cert.pem`/`key.pem` can't stand in for Lente or
-a Prism station.  :ref:`settings.json <deploy-settings-file>`
-has `prism_lente_pw` which should also be set to something unique.  This setting needs to be the same
-across all the Prism/Lente computers.  If it is not set, Prism/Lente refuse all station requests.
+a Prism station.
+
+Lente only accepts requests from stations that an admin has enrolled, see
+:ref:`Station Enrolment <station-enrolment>`.
 
 On deployed Prism/Lente computers the user account is presumed to be secure.  The Ubuntu filesystem should
 be encrypted, and the user account that hosts the files for Prism/Lente should be password protected.  Operator
@@ -202,7 +203,7 @@ organization information, if desired.  Prism/Lente use `public/cert.pem` and `pu
 
 * Generate the cert/key files once for the site, and copy both to `public/` on every Prism/Lente
   computer, along with `settings.json`.  Keep `key.pem` private, like `site_key`.
-* See the :ref:`settings.json <deploy-settings-file>` to enable HTTPS and set the Prism/Lente password.
+* See the :ref:`settings.json <deploy-settings-file>` to enable HTTPS.
   With `use_https` on, Prism/Lente do not start if `cert.pem` or `key.pem` is missing.
 * An upstream Lente (`result_server_url`) is not checked against the site certificate.  Over HTTPS
   it needs a certificate signed by a public certificate authority, for example from Let's Encrypt.

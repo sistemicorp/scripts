@@ -99,7 +99,8 @@ See <a class="reference internal" href="_deployment.html"><span class="doc">Depl
 <cite>public/VERSION</cite></p></li>
 <li><p>Station Manager user sync matches users by email.  Synced users that are left out of a later
 sync are deactivated on the station.</p></li>
-<li><p>Station requests are refused when no station password is configured</p></li>
+<li><p>Each station is enrolled with Lente by an admin, and can be revoked on its own, see
+<a class="reference internal" href="_deployment.html#station-enrolment"><span class="std std-ref">Station Enrolment</span></a></p></li>
 <li><p>Vendor programming tools are no longer bundled, see Migration Guide below</p></li>
 <li><p>Lente DASHBOARD role, a read-only results viewer that is not logged out when idle,
 see <a class="reference internal" href="lente_accounts.html"><span class="doc">Accounts</span></a></p></li>
@@ -342,7 +343,7 @@ only <cite>SERVERSYNC</cite> users</p></li>
 <li><p>[BUGFIX] Stations with <cite>auto_sync_scripts</cite> off were treated as on by Lente</p></li>
 <li><p>[BUGFIX] Auto script sync could start more than one sync for a station, and its timer
 was not reset</p></li>
-<li><p>[BUGFIX] Lente to upstream Lente result uploads used the wrong password (<cite>lente_lente_pw</cite>)</p></li>
+<li><p>[BUGFIX] Lente to upstream Lente result uploads used the wrong password</p></li>
 <li><p>[BUGFIX] Prism and Lente were slow to exit on shutdown</p></li>
 <li><p>[BUGFIX] After a test item timeout, the teardown item’s waits and prompts were skipped and it
 was recorded as an error</p></li>
@@ -428,8 +429,7 @@ without it can still disturb a running test.  In a copy of <cite>teensy4_P00xx.p
 after an update.</p></li>
 <li><p>A BOND header definition file (<cite>pogo_hdr_definition._json</cite>) with a header or pin number listed
 twice now fails the script <cite>Validate</cite>, remove the extra entry.</p></li>
-<li><p><cite>prism_lente_pw</cite> (and <cite>lente_lente_pw</cite>) must now be set in <cite>settings.json</cite>, otherwise
-all station requests are refused.  See <a class="reference internal" href="_deployment.html#deploy-settings-file"><span class="std std-ref">settings.json</span></a>.</p></li>
+<li><p>Every station must be enrolled, see <a class="reference internal" href="#migrate-enrolment"><span class="std std-ref">Moving to Station Enrolment</span></a>.</p></li>
 <li><p><cite>manifest_pw</cite> is no longer used and can be removed from <cite>settings.json</cite>.</p></li>
 <li><p>Copy the updated <cite>hooks/pre-commit</cite> into your scripts repo’s <cite>.git/hooks</cite>, see
 <a class="reference internal" href="_development.html"><span class="doc">Development</span></a>.</p></li>
@@ -458,6 +458,28 @@ shared scope, and get it with <cite>get_drivers(self.chan, type=…)</cite>, as 
 the example’s <cite>.scr</cite> files, and <cite>prism_dev.py –lint</cite> lists the old ones.  Copies of the
 examples in your own folders are not affected.</p></li>
 </ul>
+<section id="moving-to-station-enrolment">
+<span id="migrate-enrolment"></span><h4>Moving to Station Enrolment<a class="headerlink" href="#moving-to-station-enrolment" title="Link to this heading">¶</a></h4>
+<p><cite>prism_lente_pw</cite> and <cite>lente_lente_pw</cite> are no longer used.  Each station is enrolled instead, see
+<a class="reference internal" href="_deployment.html#station-enrolment"><span class="std std-ref">Station Enrolment</span></a>.  Upgrade every Lente and station of a site at the
+same time, versions before and after this change don’t work together.</p>
+<ol class="arabic simple">
+<li><p>Write down the image tags in use, and keep a copy of each <cite>settings.json</cite>.</p></li>
+<li><p>Let the stations send their staged results to Lente.  Results made during the upgrade stay on
+the station, and are sent after it is enrolled.</p></li>
+<li><p>Upgrade the top Lente first, then each downstream Lente.  For a Lente behind the proxy update
+<cite>scripts</cite> too, then run <cite>./proxy.sh update</cite>, <cite>./proxy.sh stop</cite> and <cite>./proxy.sh start</cite>, and
+check it with <cite>./check_exposed.sh</cite>.</p></li>
+<li><p>Enrol each downstream Lente with its upstream Lente.</p></li>
+<li><p>Upgrade each Prism and browser station, and enrol it with its own Lente.</p></li>
+<li><p>Remove <cite>prism_lente_pw</cite> and <cite>lente_lente_pw</cite> from every <cite>settings.json</cite>.</p></li>
+<li><p>Check each Lente’s <cite>Station Manager</cite>: every station is Active under <cite>Station Credentials</cite>, is
+in the station list with a recent <cite>Last Ping</cite>, and has sent its staged results.</p></li>
+<li><p>Back up <cite>public/stations.sqlite</cite> and <cite>public/.env</cite> of each Lente.</p></li>
+</ol>
+<p>To go back, start the previous image tags on every Lente and station, with the copies of
+<cite>settings.json</cite>.</p>
+</section>
 </section>
 </section>
 <section id="ver-0-8-x">
