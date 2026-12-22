@@ -14,12 +14,16 @@ usage () {
   echo "                            To disable restart, use 'docker update --restart=no prism'"
   echo "                            and then reboot the node."
   echo ""
+  echo "  enroll                    Enrol this station with Lente, before its first start, or when"
+  echo "                            Lente refuses it.  Asks for a code from Lente.  Use the same"
+  echo "                            --server, --hostname, -n and -b as for start."
+  echo ""
   echo "  update                    Update the docker image, requires internet connection."
   echo "                            You will need to restart Prism with the start command."
   echo ""
   echo "  stop                      Stop Prism"
   echo ""
-  echo "  global flags (start, update, stop):"
+  echo "  global flags (start, enroll, update, stop):"
   echo "    --image=, -i   Docker image to use (default sistemicorp/prismng, which is :latest)."
   echo "                   To hold at a version, pass the same tag to every update and start,"
   echo "                   for example -i sistemicorp/prismng:<tag>"
@@ -62,29 +66,37 @@ function valid_ip() {
     return $stat
 }
 
+# sets LENTEIP, empty if there is no Lente
+set_lente_ip () {
+    if [[ $flag_server_ip == "not_specified" ]]; then
+        echo "Lente IP address is required flag (--server)"
+        exit 1
+    elif [[ $flag_server_ip == "none" ]]; then
+        LENTEIP=""
+    elif valid_ip $flag_server_ip; then
+        LENTEIP=${flag_server_ip}
+    else
+        echo "IP address is invalid, please check"
+        exit 1
+    fi
+}
+
 start () {
     # echo start Prism: $flag_restart $flag_hostname $flag_server_ip
     #
     # docker run --rm and --restart commands are exclusive of each other
     #
-    if [[ $flag_server_ip == "not_specified" ]]; then
-        echo "Lente IP address is required flag (--server)"
-        exit 1
-    elif [[ $flag_server_ip == "none" ]]; then
-        LENTEIP=127.0.0.1
-    else
-        if valid_ip $flag_server_ip; then
-            LENTEIP=${flag_server_ip}
-        else
-            echo "IP address is invalid, please check"
-            exit 1
-        fi
+    set_lente_ip
+    # without LENTEIP Prism runs stand-alone
+    lente_env=()
+    if [[ -n $LENTEIP ]]; then
+        lente_env=(-e "LENTEIP=${LENTEIP}")
     fi
     if [[ ${flag_restart} != "always" ]] && [[ ${flag_restart} != "no" ]]; then
             echo "--restart= must be always or no"
             exit 1
     fi
-    echo Using Lente IP = $LENTEIP
+    echo Using Lente IP = ${LENTEIP:-none}
     echo Using Prism Image = $flag_image
     docker stop prism${flag_instno} 2> /dev/null
     docker rm prism${flag_instno} 2> /dev/null
@@ -93,7 +105,7 @@ start () {
             --network=${flag_network}\
             --hostname=${HOSTNAME}${flag_instno} \
             --restart=${flag_restart} \
-            -e LENTEIP=${LENTEIP} \
+            "${lente_env[@]}" \
             --hostname=${flag_hostname}${flag_instno} \
             -v $(pwd):/app/public \
             -v /dev:/dev \
@@ -109,7 +121,7 @@ start () {
         docker run -d \
             --network=${flag_network}\
             --hostname=${HOSTNAME}${flag_instno} \
-            -e LENTEIP=${LENTEIP} \
+            "${lente_env[@]}" \
             -e HOSTIP=${IP4} \
             --hostname=${flag_hostname}${flag_instno} \
             -v $(pwd):/app/public \
@@ -124,6 +136,25 @@ start () {
             --rm \
             ${flag_image}
     fi
+}
+
+enroll () {
+    set_lente_ip
+    if [[ -z $LENTEIP ]]; then
+        echo "enroll needs the IP address of Lente (--server)"
+        exit 1
+    fi
+    tty_flag=""
+    if [[ -t 0 ]]; then
+        tty_flag="-t"
+    fi
+    # a running Prism is not stopped, it uses the new credential
+    docker run --rm -i ${tty_flag} \
+        --network=${flag_network} \
+        --hostname=${flag_hostname}${flag_instno} \
+        -e LENTEIP=${LENTEIP} \
+        -v "$(pwd)":/app/public \
+        ${flag_image} python prism_run.pyc --enroll
 }
 
 docker_pull () {
@@ -153,6 +184,11 @@ handle_command () {
   case $1 in
     start)
       start
+      ;;
+
+    enroll)
+      enroll
+      exit $?
       ;;
 
     update)
