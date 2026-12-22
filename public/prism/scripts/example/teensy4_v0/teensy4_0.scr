@@ -1,6 +1,6 @@
 // Example: Teensy 4 board test script
 // !! NOTE: Only works if there is a provisioned Teensy 4 board on USB !!
-// !!       See public/prism/drivers/teensy4/README.txt for provision instructions
+// !!       See public/prism/drivers/teensy4/server/README.md for provision instructions
 {
   "info": {
     "product": "teensy4_1",

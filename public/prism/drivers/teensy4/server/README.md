@@ -31,6 +31,7 @@ Tested versions (2026-10-25), use these unless you are updating and re-testing,
 4) Open teensy4_server/teensy4_server.ino with the Arduino IDE.
    - `version.h` (next to the sketch) holds the firmware version, the Python driver reads the
      same file and refuses a Teensy running a different version. Bump it on every change.
+     `teensy4_Update_0.scr` updates a Teensy running any version (`hwdrv_teensy4_update`).
 
 5) Build and program,
    - In the IDE, Verify (check mark) then Upload, or

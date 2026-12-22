@@ -2,12 +2,18 @@
 //
 // Example: Teensy 4 board example script to program attached Teensy4s
 // !! NOTE: Only works if there is a Teensy 4 board on USB !!
-// !!       See public/prism/drivers/teensy4/README.txt for provision instructions
+// !!       See public/prism/drivers/teensy4/server/README.md for provision instructions
 // !!
-// 1) The Teensy has been previously programmed with teensy4_server.ino.hex
+// 1) The Teensy has been previously programmed with teensy4_server.ino.hex, any version.
+//    hwdrv_teensy4_update does not check the firmware version, so an older Teensy can be
+//    updated.  A new (never programmed) Teensy uses teensy4_ProgFresh_0.scr.
 // 2) Can only run once in prism because after firmware update, USB re-enumeration
 //    may cause the Teensy to change ports, and mess up the hwdrv init.
 // 3) Arduino IDE must not be running else it will jump in and mess things up when Teensy reboots.
+// 4) Every Teensy running a Prism server is updated, except BONDs.  Unplug a jig controller
+//    with other firmware first.  prism_dev.py only updates channel 0 (the first by USB path).
+// 5) Teensys are updated one at a time, the UPD010_update timeout includes the wait for the
+//    others, make it longer for more than 4 Teensys.
 //
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 {
@@ -21,7 +27,7 @@
     "fail_fast": true,
     // reprograms or reboots the Teensy, no other script may be loaded
     "exclusive": true,
-    "drivers": ["public.prism.drivers.teensy4.hwdrv_teensy4"]
+    "drivers": ["public.prism.drivers.teensy4.hwdrv_teensy4_update"]
   },
   "tests": [
     {
@@ -30,8 +36,9 @@
       },
       "items": [
         {"id": "UPD000_SETUP",  "enable": true, "timeout": 30 },
-        {"id": "UPD010_update", "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "UPD010_update", "enable": true, "file": "teensy4_server.ino.hex", "timeout": 180 },
         {"id": "UPD020_verify", "enable": true, "delay": 2 },
+        {"id": "PROG990_TEARDOWN", "enable": true }
       ]
     }
   ]

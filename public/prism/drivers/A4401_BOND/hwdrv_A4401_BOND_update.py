@@ -57,7 +57,8 @@ class HWDriver(object):
     firmware version.  The firmware version is NOT checked, so a BOND running an older
     (or newer) firmware is found and can be updated.  No header definition file is
     used, the jig does not need to be closed, and the BOND self test is not run.
-    A port in use by another script or program is skipped.
+    A port in use by another script or program is skipped, and so is a Teensy that is not a
+    BOND, such as a teensy4 jig controller, it must not get the BOND firmware.
     UPD020_verify checks the new firmware with the full driver init.
     """
     SFN = os.path.basename(__file__)
@@ -136,6 +137,11 @@ class HWDriver(object):
                 continue
 
             config = self._config(hwdrv)
+            if not self._is_bond(hwdrv, config):
+                self.logger.info(f"skipped {port}, it is not a BOND")
+                hwdrv.close()
+                continue
+
             bond_name = config.get('name') or NAME_DEFAULT
             if target not in (None, NAME_ALL) and bond_name != target:
                 self.logger.info(f"skipped BOND {port}, target {target}, "
@@ -191,6 +197,17 @@ class HWDriver(object):
         if answer.get('success'):
             return answer['result']
         return {}
+
+    @staticmethod
+    def _is_bond(hwdrv, config):
+        """ True for a BOND, other Teensy firmware (teensy4_server) also has version, unique_id
+        and reboot_to_bootloader
+        - only BOND firmware has bond_config_get, and every BOND firmware has bist_voltage
+        """
+        if config:
+            return True
+        # rpc is None when bond_config_get got no answer, see A4401_BOND._call()
+        return hwdrv.rpc is not None and "bist_voltage" in hwdrv.list()
 
     def num_channels(self):
         return self._num_chan

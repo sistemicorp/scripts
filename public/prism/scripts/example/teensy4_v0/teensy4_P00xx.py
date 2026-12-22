@@ -16,9 +16,14 @@ from public.prism.drivers.teensy4.Teensy4 import Teensy4
 from public.prism.drivers.teensy4.hwdrv_teensy4 import teensy_ports
 
 DRIVER_TYPE = "TEENSY4_PROG"
-DRIVER_TYPE_UPDATE = "TEENSY4"  # matches Teensy4 driver type
+DRIVER_TYPE_UPDATE = "TEENSY4_UPDATE"  # matches hwdrv_teensy4_update driver type
 
 TEENSY4_ASSETS_PATH = "./public/prism/scripts/example/teensy4_v0/assets"
+
+# teensy_loader_cli -w waits for a Teensy bootloader without a limit, and Prism can't interrupt it,
+# keep these shorter than the item "timeout" in the script.  Programming takes a few seconds
+PROG_TIMEOUT_S = 60  # PROG020_program, time for the operator to press the Teensy button
+UPD_TIMEOUT_S = 20   # UPD010_update, each of the 2 attempts
 
 
 # file and class name must match
@@ -80,10 +85,13 @@ class teensy4_P00xx(TestItem):
             $ lsusb
             Bus 001 Device 053: ID 16c0:0483 Van Ooijen Technische Informatica Teensyduino Serial
             Bus 001 Device 051: ID 16c0:0486 Van Ooijen Technische Informatica Teensyduino RawHID
+            Bus 005 Device 023: ID 16c0:0478 Van Ooijen ... Teensy Halfkay Bootloader
 
         Note,
             - When 'Serial', likely this is a Teensy that was previously programmed.
             - when 'RawHID', likely this is a fresh Teensy - never programmed, or has been reset.
+            - when 'Halfkay Bootloader', the Teensy button was pressed, a memory wiped Teensy
+              is only on USB after that.
 
         """
         ctx = self.item_start()  # always first line of test
@@ -91,7 +99,7 @@ class teensy4_P00xx(TestItem):
         self.logger.info(result)
 
         # find out how many teensys are connected, there should only be ONE!
-        _cnt = result.count('Teensyduino')
+        _cnt = result.count('Van Ooijen Technische Informatica')
         self.log_bullet(f"Teensys on USB: {_cnt}")
         if _cnt != 1:
             self.log_bullet("Unexpected count")
@@ -104,7 +112,8 @@ class teensy4_P00xx(TestItem):
         """ Program Teensy
         - the file argument assume path TEENSY4_ASSETS_PATH
 
-        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex",
+                                         "timeout": 90 },
 
         """
         ctx = self.item_start()  # always first line of test
@@ -120,13 +129,20 @@ class teensy4_P00xx(TestItem):
 
         # one Teensy CLI loader at a time, released even if the item is stopped
         with self.shared_lock(DRIVER_TYPE):
-            result = subprocess.run(['./public/prism/drivers/teensy4/server/teensy_loader_cli',
-                                     '--mcu=TEENSY41',
-                                     '-w',
-                                     '-v',
-                                     '-s',
-                                     file_path],
-                                    stdout=subprocess.PIPE).stdout.decode('utf-8')
+            try:
+                result = subprocess.run(['./public/prism/drivers/teensy4/server/teensy_loader_cli',
+                                         '--mcu=TEENSY41',
+                                         '-w',
+                                         '-v',
+                                         '-s',
+                                         file_path],
+                                        stdout=subprocess.PIPE,
+                                        timeout=PROG_TIMEOUT_S).stdout.decode('utf-8')
+            except subprocess.TimeoutExpired as e:  # the loader is stopped
+                self.logger.error(f"{e} {e.output}")
+                self.log_bullet("no Teensy bootloader, press the program button")
+                self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+                return
         self.logger.info(result)
 
         # expected output looks like,
@@ -205,9 +221,10 @@ class teensy4_P00xx(TestItem):
         self.item_end()  # always last line of test
 
     def UPD000_SETUP(self):
-        """ Setup teensy for Update
-        - close the current connection to Teensy
-        - cache the port, so we can open it later in UPD020_verify
+        """ Setup teensy for Update (means its already running a Teensy4 server firmware)
+        - the driver is hwdrv_teensy4_update, it accepts any firmware version
+        - record the unique id and the firmware version before the update
+        - cache the USB path, to find the port again in UPD020_verify
 
         {"id": "UPD000_SETUP",          "enable": true },
 
@@ -217,36 +234,35 @@ class teensy4_P00xx(TestItem):
 
         # drivers are stored in the shared_state and are retrieved as,
         drivers = self.shared_state.get_drivers(self.chan, type=DRIVER_TYPE_UPDATE)
-        if len(drivers) > 1:
+        if not (len(drivers) == 1):
             self.logger.error("Unexpected number of drivers: {}".format(drivers))
             self.log_bullet("Unexpected number of drivers")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
-        driver = drivers[0]  # this is a dict from hwdrv_teensy4
+        driver = drivers[0]  # this is a dict from hwdrv_teensy4_update
 
         id = driver["obj"]["unique_id"]  # save the id of the teensy4 for the record
         _, _, _bullet = ctx.record.measurement("teensy4_id", id, ResultAPI.UNIT_STRING)
         self.log_bullet(_bullet)
         self.logger.info("Found teensy4: {} {}, chan {}".format(driver, id, self.chan))
 
+        _, _, _bullet = ctx.record.measurement("teensy4_version_old", driver["obj"]["fw_version"],
+                                               ResultAPI.UNIT_STRING)
+        self.log_bullet(_bullet)
+
         self._teensy_usb_path = driver["obj"]["usb_path"]  # cache for after update reconnect
         # self._teensy_port = driver["obj"]["port"]  # cache for after update reconnect
         self.teensy = driver["obj"]["hwdrv"]
-
-        success = self.teensy.init()
-        if not success:
-            self.logger.error("failed to reset teensy")
-            self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
-            return
-
-        self.expect(self.teensy.reset())   # set Teensy to a known good state
 
         self.item_end()  # always last line of test
 
     def UPD010_update(self):
         """ Update the teensy Firmware
 
-        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex" },
+        - Teensys are updated one at a time, the item timeout includes the wait for the others
+
+        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex",
+                                        "timeout": 180 },
 
         :return:
         """
@@ -275,12 +291,19 @@ class teensy4_P00xx(TestItem):
                 # NOTE: there is a bug somewhere, so we have to try this twice!
                 #       see https://forum.pjrc.com/threads/69236-TeensyLoader-CLI-issues
 
-                result = subprocess.run(['./public/prism/drivers/teensy4/server/teensy_loader_cli',
-                                         '--mcu=TEENSY41',
-                                         '-w',
-                                         '-v',
-                                         file_path],
-                                        stdout=subprocess.PIPE).stdout.decode('utf-8')
+                try:
+                    result = subprocess.run(
+                        ['./public/prism/drivers/teensy4/server/teensy_loader_cli',
+                         '--mcu=TEENSY41',
+                         '-w',
+                         '-v',
+                         file_path],
+                        stdout=subprocess.PIPE,
+                        timeout=UPD_TIMEOUT_S).stdout.decode('utf-8')
+                except subprocess.TimeoutExpired as e:  # the loader is stopped
+                    self.logger.error(f"{e} {e.output}")
+                    attempts -= 1
+                    continue
                 self.logger.info(result)
 
                 # expected output looks like,

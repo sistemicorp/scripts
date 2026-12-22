@@ -179,13 +179,14 @@ class teensy400xx(TestItem):
         self.item_end()  # always last line of test
 
     def T050_read_adc(self):
-        """ In this test a GPIO is read
+        """ In this test an analog pin is read
 
-        {"id": "T050_read_adc", "enable": true, "pin_number": 5, "sample_num": 4,
+        {"id": "T050_read_adc", "enable": true, "pin_number": 14, "sample_num": 4,
          "sample_rate": 12},
 
         where,
-         pin_number: <0-41>
+         pin_number: <14-27, 38-41>, 0-13 are read as A0-A13 (pins 14-27), for example 5 reads
+                     pin 19, and 28-37 are not analog pins, they always read 0
          sample_num: number of samples to average
          sample_rate: milliseconds between each sample
         """

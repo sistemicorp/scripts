@@ -15,10 +15,12 @@ import types
 import pytest
 import serial
 from serial import SerialException, SerialTimeoutException
-from simple_rpc import io as simple_rpc_io
+from simple_rpc import Interface, io as simple_rpc_io
+from simple_rpc.protocol import parse_line
 
 from public.prism.drivers.teensy4 import Teensy4 as teensy_module
 from public.prism.drivers.teensy4 import hwdrv_teensy4 as hwdrv_module
+from public.prism.drivers.teensy4 import hwdrv_teensy4_update as update_module
 from public.prism.drivers.teensy4.Teensy4 import Teensy4
 
 CLI = os.path.join(os.path.dirname(teensy_module.__file__), "Teensy4_cli.py")
@@ -427,3 +429,115 @@ def test_hwdrv_notice_names_firmware_mismatch(fake_udev, monkeypatch):
     assert len(fw) == 1
     assert "/dev/ttyACM8" in fw[0] and "0.0.1" in fw[0] and FW_VERSION in fw[0]
     assert "teensy4_Update_0.scr" in fw[0]
+
+
+class WireConnection:
+    """Serial port of a real simple_rpc Interface, records the bytes sent to the Teensy"""
+    timeout = None
+
+    def __init__(self):
+        self.sent = b""
+        self.answer = b'{"success": true, "method": "x", "result": {}}\0'
+
+    def write(self, data):
+        self.sent += data
+
+    def read(self, size=1):
+        data, self.answer = self.answer[:size], self.answer[size:]
+        return data
+
+
+@pytest.mark.parametrize("pin, sent", [
+    (14, b"\x03\x0e\0"),
+    # [Unhappy] simple_rpc had already sent the method number, the Teensy then took the first
+    # bytes of the next RPC as the argument
+    (70000, b""), (None, b""), ("A0", b""), (float("inf"), b""),
+])
+def test_bad_argument_sends_nothing(pin, sent):
+    rpc = Interface("loop://", autoconnect=False)
+    rpc._connection = WireConnection()
+    rpc.device["methods"]["read_gpio"] = parse_line(3, b"s: h;read_gpio: Read a GPIO")
+    t = make_teensy(rpc)
+    r = t.read_gpio(pin)
+    assert r["success"] is bool(sent)
+    assert rpc._connection.sent == sent
+    assert t.rpc is rpc  # the port stays open
+
+
+# ---- firmware update (teensy4_Update_0.scr) ---------------------------------------------------
+
+class FakeUpdateTeensy:
+    """Stands in for Teensy4 in the update hwdrv, runs old firmware 0.1.0, connect fails on
+    /dev/ttyACM9, a BOND is on /dev/ttyACM4, version fails on /dev/ttyACM5."""
+    closed = []
+
+    def __init__(self, port, loggerIn=None):
+        self.port = port
+        self.port_in_use = port == "/dev/ttyACM8"
+
+    def connect(self):
+        return self.port not in ("/dev/ttyACM8", "/dev/ttyACM9")
+
+    def init(self):
+        raise AssertionError("the update hwdrv must not call init(), it checks the version")
+
+    def list(self):
+        methods = ["version", "unique_id", "reboot_to_bootloader"]
+        return methods + ["bist_voltage"] if self.port == "/dev/ttyACM4" else methods
+
+    def version(self):
+        return {"success": self.port != "/dev/ttyACM5", "result": {"version": "0.1.0"}}
+
+    def unique_id(self):
+        return {"success": True, "result": {"unique_id": "uid-" + self.port}}
+
+    def close(self):
+        FakeUpdateTeensy.closed.append(self.port)
+
+
+@pytest.fixture
+def update_udev(fake_udev, monkeypatch):
+    """the udev device list, and the notices the update hwdrv publishes"""
+    monkeypatch.setattr(update_module, "Teensy4", FakeUpdateTeensy)
+    notices = []
+    monkeypatch.setattr(update_module, "pub_notice", lambda msg, **k: notices.append(msg))
+    FakeUpdateTeensy.closed = []
+    return fake_udev, notices
+
+
+def test_update_hwdrv_accepts_other_firmware_version(update_udev):
+    """[Unhappy] teensy4_Update_0.scr used hwdrv_teensy4, which refuses a Teensy4 running another
+    firmware version, so an old Teensy4 could never be updated"""
+    devices, _ = update_udev
+    devices += [FakeUdevDevice("/dev/ttyACM2", "/usb3/3-10"),
+                FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2")]
+    num, driver_type, drivers = update_module.HWDriver().discover_channels()
+    assert num == 2 and driver_type == "TEENSY4_UPDATE"
+    assert [(d["id"], d["port"]) for d in drivers] == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM2")]
+    assert drivers[0]["fw_version"] == "0.1.0"
+    assert drivers[0]["unique_id"] == "uid-/dev/ttyACM1"
+    assert "play" not in drivers[0]
+    assert FakeUpdateTeensy.closed == []
+
+
+def test_update_hwdrv_skips_bond(update_udev):
+    """[Edge] a BOND is a Teensy too, it must not get the teensy4 firmware"""
+    devices, _ = update_udev
+    devices += [FakeUdevDevice("/dev/ttyACM4", "/usb3/3-1"),
+                FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2")]
+    num, _, drivers = update_module.HWDriver().discover_channels()
+    assert num == 1 and drivers[0]["port"] == "/dev/ttyACM1"
+    assert FakeUpdateTeensy.closed == ["/dev/ttyACM4"]
+
+
+@pytest.mark.parametrize("port, notice", [
+    ("/dev/ttyACM9", "no Teensy found"), ("/dev/ttyACM5", "no Teensy found"),
+    ("/dev/ttyACM8", "no Teensy found, in use by another script or program: /dev/ttyACM8")])
+def test_update_hwdrv_failure_closes_port(update_udev, port, notice):
+    """[Unhappy]"""
+    devices, notices = update_udev
+    devices.append(FakeUdevDevice(port, "/usb3/3-2"))
+    num, _, drivers = update_module.HWDriver().discover_channels()
+    assert num == -1 and drivers == []
+    assert FakeUpdateTeensy.closed == [port]
+    assert len(notices) == 1 and notices[0].endswith(notice)

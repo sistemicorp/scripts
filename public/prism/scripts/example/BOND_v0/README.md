@@ -54,7 +54,7 @@ Unit tests for the driver, CLI and HW drivers are in `tests/test_a4401_bond.py`,
       ~/git/scripts$ python prism_dev.py --script public/prism/scripts/example/BOND_v0/bond_progfresh_0.scr
 
   A new Teensy may not enter its bootloader by itself, press its program button when
-  `PROG020_program` waits.  After a Teensy memory wipe (program button held 15 s, which also
+  `PROG020_program` waits (60 s).  After a Teensy memory wipe (program button held 15 s, which also
   erases the board config) the Teensy is not on USB, press its program button once before
   running the script.  `PROG040_config` then asks which parts are fitted on this BOND
   (the shunts R50 and R27, 200 or 50 mOhm, and the battery emulator), check the board or its BOM.

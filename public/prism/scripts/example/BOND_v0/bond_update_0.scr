@@ -18,6 +18,8 @@
 //    With prism_dev.py give the name with --sub BondName=<name>.  prism_dev.py only runs
 //    channel 0 (the first BOND by USB path), so with more than one BOND attached run it once
 //    per BOND name.
+// 6) BONDs are updated one at a time, the UPD010_update timeout includes the wait for the
+//    others, make it longer for more than 4 BONDs.
 //
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 {
@@ -47,7 +49,7 @@
       },
       "items": [
         {"id": "UPD000_SETUP",     "enable": true, "timeout": 30 },
-        {"id": "UPD010_update",    "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "UPD010_update",    "enable": true, "file": "teensy4_server.ino.hex", "timeout": 180 },
         {"id": "UPD020_verify",    "enable": true, "delay": 24, "timeout": 30 },
         {"id": "PROG990_TEARDOWN", "enable": true}
       ]

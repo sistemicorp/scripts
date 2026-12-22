@@ -1,11 +1,14 @@
 // Example: Teensy 4 board example script to program attached Teensy4s
 // !! NOTE: Only works if there is a Teensy 4 board on USB !!
-// !!       See public/prism/drivers/teensy4/README.txt for provision instructions
+// !!       See public/prism/drivers/teensy4/server/README.md for provision instructions
 // !!
 // 1) Only ONE Teensy should be plugged in at a time for this script.
 //    TODO: support multiple devices plugged in.
 // 2) The Teensy is a "fresh" (never programmed before) unit.  Or has been Memory Wiped.
-// 3) As an alternative to this script, use
+// 3) A Teensy after a memory wipe (program button held 15 s) runs a blink sketch without USB, so
+//    PROG010_check does not find it: press the program button once before running this script.
+//    PROG020_program waits 60 s for the Teensy, press the program button if it does not start.
+// 4) As an alternative to this script, use
 //    martin@martin-virtual-machine:~/git/scripts/public/prism/scripts/example/teensy4_v0$ ../../../drivers/teensy4/server/teensy_loader_cli --mcu=TEENSY41 -w -v assets/teensy4_server.ino.hex
 {
   "info": {
@@ -28,7 +31,7 @@
       "items": [
         {"id": "PROG000_SETUP",   "enable": true },
         {"id": "PROG010_check",   "enable": true },
-        {"id": "PROG020_program", "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG020_program", "enable": true, "file": "teensy4_server.ino.hex", "timeout": 90 },
         {"id": "PROG030_verify",  "enable": true, "delay": 5 },
         {"id": "PROG990_TEARDOWN", "enable": true }
       ]

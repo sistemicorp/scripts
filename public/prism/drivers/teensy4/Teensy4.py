@@ -6,12 +6,14 @@ Owen Li, Martin Guthrie
 
 """
 import errno
+import io
 import os
 import json
 import threading
 import re
 import struct
 from simple_rpc import Interface
+from simple_rpc.io import write as simple_rpc_write
 from serial import SerialException, SerialTimeoutException
 
 try:
@@ -244,6 +246,7 @@ class Teensy4:
                 if connection is not None and connection.timeout != timeout_s:
                     connection.timeout = timeout_s
 
+                self._check_args(method, args)
                 answer = self.rpc.call_method(method, *args)
 
             except SerialTimeoutException as e:
@@ -261,11 +264,28 @@ class Teensy4:
                 self.rpc = None
                 return self._error(method, f"{e}, {self._closed_reason}")
 
-            except (SerialException, OSError, ValueError, TypeError, struct.error) as e:
+            except (SerialException, OSError, ValueError, TypeError, OverflowError,
+                    struct.error) as e:
                 self.logger.error(f"{method}: {e}")
                 return self._error(method, str(e))
 
             return self._rpc_validate(answer, squelch)
+
+    def _check_args(self, method, args):
+        """ Encode the RPC arguments like simple_rpc does, without sending them
+        - simple_rpc sends the method number before it encodes the arguments.  With an argument
+          that can't be encoded (out of range, None, text for a number) the Teensy would wait for
+          it, and take the first bytes of the next RPC, for example a reset(), as the argument
+        - an unknown method, or the wrong number of arguments, fails in call_method() before
+          anything is sent
+
+        :raises: struct.error, ValueError, TypeError or OverflowError for a bad argument
+        """
+        device = self.rpc.device
+        parameters = device['methods'].get(method, {}).get('parameters', [])
+        for parameter, arg in zip(parameters, args):
+            simple_rpc_write(io.BytesIO(), device['endianness'], device['size_t'],
+                             parameter['fmt'], arg)
 
     def _error(self, method, error):
         return {'success': False, 'method': method, 'result': {'error': error}}
@@ -419,8 +439,10 @@ class Teensy4:
         """ Read an ADC pin
         - This is a BLOCKING function
         - result is raw ADC value, client needs to scale to VREF (3.3V)
+        - the analog pins are 14-27 (A0-A13) and 38-41 (A14-A17).  0-13 are read as A0-A13, for
+          example 5 reads pin 19 (A5), not pin 5.  28-37 are not analog pins, they always read 0
 
-        :param pin_number: (0 - 41)
+        :param pin_number: (14 - 27, 38 - 41)
         :param sample_num: Number of samples to average over, 1-1000
         :param sample_rate_ms: Millisecond delay between samples
         :return: {'success': True, 'method': 'read_adc', 'result': {'reading': <int>}}
