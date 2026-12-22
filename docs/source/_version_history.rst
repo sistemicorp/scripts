@@ -102,6 +102,10 @@ screenshots.
 * REST API, a program on the same computer or LAN can start a loaded script, exchange JSON with it
   and read its result, with the new `rest` driver.  It is off until `rest_api_token` is set in
   `settings.json`.  See :ref:`prism_drivers:rest`.
+* The example `settings.json` disk space rules warn at 20% free, show an error at 10% and stop testing
+  at 5%.  Before, a disk larger than 2 GB had no warning before testing stopped at 10%.  Copy the
+  new rules to the `settings.json` of each computer, see :ref:`settings_json:Disk Space Rules`
+* New example `first_test`, see :doc:`Your First Test <first_test>`
 * A script can name its test jigs, and is then only listed and run on the Prism computers of those
   jigs, see :ref:`Jigs.JSON File <jigs-file>`
 * Barcode scanner counting example, see :doc:`Barcode Count Example <prism_barcode_count>`

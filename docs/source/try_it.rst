@@ -136,7 +136,6 @@ The station stays enrolled, and the results are kept.
 Next
 ****
 
-* See what an example test looks like, `public/prism/scripts/example/prod_v0`, and read
-  :doc:`Scripts <prism_scripts>` and :doc:`Programs <prism_programs>`
+* Write a test yourself, see :doc:`Your First Test <first_test>`
 * Plan your system, see :doc:`System <_system>` and :doc:`Production Planning <_prodplan>`
 * Talk to us, info@sistemi.ca
