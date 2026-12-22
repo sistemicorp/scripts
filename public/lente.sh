@@ -56,7 +56,7 @@ start () {
             --network=${flag_network}\
             --hostname=${HOSTNAME}${flag_instno} \
             --restart=${flag_restart} \
-            -v $(pwd):/app/public \
+            -v "$(pwd)":/app/public \
             --name lente${flag_instno} \
             ${flag_image} \
 	    ${flag_verbose}
@@ -64,7 +64,7 @@ start () {
         docker run -d \
             --network=${flag_network}\
             --hostname=${HOSTNAME}${flag_instno} \
-            -v $(pwd):/app/public \
+            -v "$(pwd)":/app/public \
             --name lente${flag_instno} \
             --rm \
             ${flag_image} \
@@ -80,7 +80,10 @@ docker_pull () {
     fi
 
     echo docker pull ${pull_image}
-    docker pull ${pull_image}
+    if ! docker pull ${pull_image}; then
+        echo "docker pull failed, nothing was changed" >&2
+        exit 1
+    fi
     docker update --restart=no lente${flag_instno}
     echo Stopping Lente...
     docker stop lente${flag_instno}
@@ -100,6 +103,7 @@ handle_command () {
   case $1 in
     start)
       start
+      exit $?
       ;;
 
     update)
@@ -120,13 +124,22 @@ handle_command () {
   exit 0
 }
 
+# need_value "$@": the flag $1 must have a value after it
+need_value () {
+  if [[ $# -lt 2 ]]; then
+    echo "$1 requires an argument" >&2
+    exit 1
+  fi
+}
+
 # see https://stackoverflow.com/questions/192249/how-do-i-parse-command-line-arguments-in-bash
 
+command=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    -r) flag_restart="$2"; shift 2;;
-    -n) flag_instno="$2"; shift 2;;
-    -i) flag_image="$2"; shift 2;;
+    -r) need_value "$@"; flag_restart="$2"; shift 2;;
+    -n) need_value "$@"; flag_instno="$2"; shift 2;;
+    -i) need_value "$@"; flag_image="$2"; shift 2;;
     -b) flag_network="bridge"; shift 1;;
     -v) flag_verbose="--verbose"; shift 1;;
 
@@ -137,6 +150,12 @@ while [ "$#" -gt 0 ]; do
 #    --restart|--pidfile) echo "$1 requires an argument" >&2; exit 1;;  example of adding more
 
     -*) echo "unknown option: $1" >&2; exit 1;;
-    *) handle_command "$1"; shift 1;;
+    *)
+      if [[ -n $command ]]; then
+        echo "only one command is allowed: $command, $1" >&2
+        exit 1
+      fi
+      command="$1"; shift 1;;
   esac
 done
+handle_command "$command"

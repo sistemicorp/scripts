@@ -1,4 +1,5 @@
-"""public/prism.sh, with a fake docker that records its command lines."""
+"""public/prism.sh, with a fake docker that records its command lines.
+What it does the same way as lente.sh is in test_lente_sh.py."""
 import os
 import subprocess
 from pathlib import Path
