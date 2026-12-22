@@ -1,0 +1,23 @@
+{
+  "site_key": "<your site key>",
+  "root_authority": true,       // false when there is a Lente above this one
+  "result_server_url": null,    // or the address of the Lente above this one
+  "auto_sync_scripts": true,
+  "health_checks": {
+    "disk_space": {
+      "enable": true,
+      "rules": [
+        {"free": "5%",  "level": "Critical"},
+        {"free": "10%", "level": "Error"},
+        {"free": "20%", "level": "Warn"}
+      ]
+    }
+  },
+  "postgres": {
+    "resultbasekeysv1": {
+      "user": "postgres",
+      "pw": "<your database password>",
+      "ip": "127.0.0.1"
+    }
+  }
+}

@@ -40,14 +40,14 @@ Notes:
   * this computer should have a fixed IP address as every Prism is configured
     to look for Lente
   * Lente can be configured to send its results upstream to another Lente
-    (`result_server_url` in :ref:`settings.json <deploy-settings-file>`), after it is
+    (`result_server_url` in :doc:`settings.json <settings_json>`), after it is
     :ref:`enrolled <station-enrolment>` there
   * Lente can be run in the cloud
 
     * Local Lente can be configured to send their results upstream to a cloud
-      based Lente, thus all you results can end up in one place
+      based Lente, thus all your results can end up in one place
     * As noted above, you don't want to have your production LAN connected to the
-      internet for security and reliablity reasons, therefore, at some regular
+      internet for security and reliability reasons, therefore, at some regular
       interval you will remove a local Lente from the production LAN and connect it
       to the internet so it can find the upstream Lente and upload results to it
 
@@ -75,7 +75,7 @@ this case, two factories are supplying results to a central Lente.
 
 .. image:: static/Screenshot_system_network_02.png
 
-What follows is a description of lables A-F...
+What follows is a description of labels A-F...
 
 * A
 
@@ -112,7 +112,7 @@ What follows is a description of lables A-F...
 Notes:
 
 #. The Result JSON is backed up at each level, in `public/result/.../bkup`.  These backups can be turned
-   off with `"result_bkup_dir": null` in :ref:`settings.json <deploy-settings-file>`.
+   off with `"result_bkup_dir": null` in :doc:`settings.json <settings_json>`.
 #. Any Lente dashboard can be accessed with web browser.  The results that can be seen
    will be that which is local to that Lente.
 

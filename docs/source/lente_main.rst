@@ -21,12 +21,3 @@ Lente is a backend server that has two main functions.
 
 
 .. image:: static/lente_main_01.png
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Contents:
-
-   lente_demo
-   lente_screenshots
-   lente_accounts
-   lente_cloud

@@ -9,7 +9,7 @@ until the system is operating correctly and only then able encryption and other 
 Settings.json
 =============
 
-Most of the security of the system is set by :ref:`settings.json <deploy-settings-file>`.
+Most of the security of the system is set by :doc:`settings.json <settings_json>`.
 
 `settings.json` file is unique to each Prism/Lente in the deployment.  It is common for
 multiple Prism computers sitting below Lente to have the same `settings.json`, assuming the settings are the same.
@@ -25,9 +25,9 @@ Prism computers should remove the Lente section of the `settings.json` file.
 Manifest Checking
 =================
 
-Enable Manifest checking in the :ref:`settings.json <deploy-settings-file>`. file.
+Enable Manifest checking in the :doc:`settings.json <settings_json>` file.
 
-The Manifest (file) is created by Lente to ensure the integrity of the all the scripts and supporting files.
+The Manifest (file) is created by Lente to ensure the integrity of all the scripts and supporting files.
 The manifest is a list of files and corresponding hashes, which Prism will use to validate there are no
 changes to the files it will use to test.  The Manifest file itself is encrypted with the `site_key`
 and cannot be viewed.
@@ -129,7 +129,7 @@ The following are further suggestions to improve security,
 
 * encrypt the hard disk by the OS
 * strong admin password
-* set a unique `site_key`, see :ref:`settings.json <deploy-settings-file>`
+* set a unique `site_key`, see :doc:`settings.json <settings_json>`
 * enable result encryption
 * regularly purge the backups from the disk, (or disable backups, not recommended)
 * use Account Roles for users
@@ -144,7 +144,7 @@ Postgres DB
 
 * Change the default password!
 
-  * Also remember to use the same password in :ref:`settings.json <deploy-settings-file>`.
+  * Also remember to use the same password in :doc:`settings.json <settings_json>`.
 
 
 .. _https:
@@ -199,7 +199,7 @@ organization information, if desired.  Prism/Lente use `public/cert.pem` and `pu
 
 * Generate the cert/key files once for the site, and copy both to `public/` on every Prism/Lente
   computer, along with `settings.json`.  Keep `key.pem` private, like `site_key`.
-* See the :ref:`settings.json <deploy-settings-file>` to enable HTTPS.
+* See the :doc:`settings.json <settings_json>` to enable HTTPS.
   With `use_https` on, Prism/Lente do not start if `cert.pem` or `key.pem` is missing.
 * An upstream Lente (`result_server_url`) is not checked against the site certificate.  Over HTTPS
   it needs a certificate signed by a public certificate authority, for example from Let's Encrypt.
