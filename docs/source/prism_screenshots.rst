@@ -44,6 +44,8 @@ Variables Script
 Test Portal
 ***********
 
+* For the supervisor and the test developer, the operator looks at the jig, see the
+  :doc:`Test Portal Guide <test_portal_guide>`
 * The result after 4 channels of the demo script have finished
 * For each channel a log table is shown
 * Historical stats of your testing are shown in the plot on the left

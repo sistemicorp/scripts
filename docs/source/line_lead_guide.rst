@@ -2,10 +2,12 @@ Line Lead Guide
 ###############
 
 This page is for the person who runs a production line with Prism stations.  It covers the operator
-accounts, the travellers, what to do with failed units, and watching the yield in Lente.
+accounts, the travellers, what to do with failed units, and watching the yield in Lente.  To watch one
+station while it tests, see the :doc:`Test Portal Guide <test_portal_guide>`.
 
 The stations and Lente must already be installed, see the :doc:`Installation Guide <install_guide>`.
-Give each operator the :doc:`Operator Guide <operator_guide>`.
+Give each operator the :doc:`Operator Guide <operator_guide>`.  Operators look at the PASS/FAIL lights or
+display on the jig, not at the Prism screen, so tell them what your jig shows.
 
 
 1. Operator Accounts
@@ -69,10 +71,23 @@ lots, and change the bins when the ranking changes.
 .. image:: static/Screenshot_lente_pareto.png
    :alt: The Failure Pareto in Lente
 
-The operator chooses the bin from the end of the log on the screen.  It shows the failure code and message
-from the test script, or the name of the test item when the script has none.  Ask your test
-developer to add codes that match your bins, see :ref:`prism_programs:Binning Failures`.  The Pareto counts
-test items, not codes.
+The operator only sees what the jig shows, and that decides who can sort the units,
+
+* **The jig has PASS/FAIL lights.**  The operator uses one bin for all failures.  Sort them later, away from
+  the line: find each unit in `Result Search` in Lente by its serial number, the result has the reason
+* **The jig has a display.**  The operator can sort, if the display shows the test item that failed.  Ask your
+  test developer, the jig's driver sets what the display shows, see
+  :ref:`Discover Channels <prism_drivers:Discover Channels>`
+
+Don't have the operator read the reason from the Test Portal.  It slows the line, and with several jigs it is easy
+to read the wrong one.
+
+The result has the failure code and message from the test script, or the name of the test item when the
+script has none.  Ask your test developer to add codes that match your bins, see
+:ref:`prism_programs:Binning Failures`.  The Pareto counts test items, not codes.
+
+Units with an `INTERNAL_ERROR` result get the FAIL light too, but may be good.  Take them out of the failure bin,
+see :ref:`test_portal_guide:Failures That Are Not the Unit`.
 
 
 4. Keep Repair Off the Line
@@ -88,7 +103,7 @@ Don't debug or repair failed units at the station during a production run.
 
 Repair the bins later, as a separate process.  To see what failed on a unit, find its
 result in `Result Search`, by serial number when the script saves one.  The result has every
-measurement with its limits, and the log the operator saw.
+measurement with its limits, and the log from the Test Portal.
 
 After the repair, test the unit again from the start.  Lente then has two results for it, and the count selector
 in the next step sets how they are counted.
@@ -96,6 +111,9 @@ in the next step sets how they are counted.
 
 5. Watch the Line
 *****************
+
+Lente shows all the stations.  To see what one station is doing now, and why a unit just failed, use its
+:doc:`Test Portal <test_portal_guide>`.
 
 `Home` in Lente shows the throughput and yield, and a table of the stations with their health and
 the time of the last ping.

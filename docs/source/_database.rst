@@ -64,7 +64,7 @@ and `test_item`.
 log
 ===
 A large string that represents the `log_bullet()` messages that appear in the GUI.  This
-represents what was shown to the operator during the test.
+represents what was shown in the Test Portal during the test.
 
 The log ends with the result summary line, such as `PASS Duration`.  When the test fails, it is
 followed by the `fid` and `msg` of each failed test item, see :ref:`prism_programs:Binning Failures`.

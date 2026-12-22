@@ -95,6 +95,10 @@ does.  A driver can set `play_poll_sec` to change this, from 0.2 to 2 seconds, f
 restarts sooner after the jig closes.  A value outside the range is logged and set to the nearest
 limit, and a value that is not a number is logged and the default of 1 second is used.
 
+`show_pass_fail` and `show_msg` are how the operator sees the result, they look at the jig and not at the Test
+Portal.  Set at least `show_pass_fail` for a production jig, see
+:ref:`Operator Indicators <_jigs:Operator Indicators>`.
+
 
 Shared Drivers
 --------------

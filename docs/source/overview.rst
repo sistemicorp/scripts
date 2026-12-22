@@ -2,8 +2,8 @@ What is Prism/Lente?
 ####################
 
 If you make an electronic product, every unit must be tested before it ships.  The tests
-themselves are specific to your product, but the system around them is not: a screen for the
-operator, a results database, a dashboard, user accounts, version control and deployment.  Building
+themselves are specific to your product, but the system around them is not: a program that runs
+the tests, a results database, a dashboard, user accounts, version control and deployment.  Building
 that system can take as much work as the product.
 
 Prism/Lente is that system.  You write the tests, in Python, and it does the rest.
@@ -11,8 +11,9 @@ Prism/Lente is that system.  You write the tests, in Python, and it does the res
 The Two Programs
 ****************
 
-* **Prism** runs on the computer at each test station.  It is connected to your test jig, shows the
-  operator what to do, runs your tests, and shows pass or fail.
+* **Prism** runs on the computer at each test station.  It is connected to your test jig, runs your
+  tests, and shows the operator pass or fail on the jig's lights or display.  Its
+  :doc:`Test Portal <test_portal_guide>` page shows the supervisor every measurement as it happens.
 * **Lente** is the server.  It collects the results of every Prism in a Postgres database, shows
   yield and failures on a dashboard, and sends your test scripts and users to the stations.
 
@@ -34,7 +35,8 @@ How a Test Works
    A limit can be changed there, without changing code.
 #. Each test in the script runs a function in your **Python test code**, which uses **drivers** to
    control the jig and the test equipment.
-#. Prism shows pass or fail, with the reason, and saves every measurement in a result record.
+#. The jig shows the operator pass or fail.  Prism shows the reason in the Test Portal, for the
+   supervisor, and saves every measurement in a result record.
 #. Lente stores the record in the database, where you can search it, chart it, or read it with SQL.
 
 
