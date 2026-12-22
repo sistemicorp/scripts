@@ -176,7 +176,8 @@ find, so a second script must find other hardware, or it fails to load.
   Equipment`_.
 * A script that must be the only one loaded, for example one that reprograms the jig
   controller, sets `"exclusive": true` in its `config`, see :ref:`prism_scripts:config`.
-* `nrfprog` and `stlinkv3mods` claim their probes.  `segger`, `nrfprog` and `stlinkv3mods`
+* `nrfprog` and `stlinkv3mods` claim their probes, `brother_ql` its printers and
+  `agilent_dso_usb_1` its scopes, when they are not shared.  `segger`, `nrfprog` and `stlinkv3mods`
   have no name to select a probe by, so the first script takes every probe.  Two scripts using
   the same kind of probe can't be loaded together.
 
@@ -444,11 +445,14 @@ Teensy 4 based jig controller, the reference :doc:`Interface Controller <_jigs>`
 runs the Prism simpleRPC server firmware, from `teensy4/server`, which gives Python access to
 its pins.
 
-* Driver types: `TEENSY4`, and `TEENSY4_PROG` for `hwdrv_teensy4_prog`
+* Driver types: `TEENSY4`, `TEENSY4_PROG` for `hwdrv_teensy4_prog`, and `TEENSY4_UPDATE` for
+  `hwdrv_teensy4_update`
 * `hwdrv_teensy4` makes one channel per Teensy4, in USB path order.  The jig closed GPIO, if
   set, is its `play` function, and it has `show_pass_fail` and `jig_reset` functions.
 * `hwdrv_teensy4_prog` programs the firmware into a new Teensy4, with one Teensy4 connected,
-  `teensy4_ProgFresh_0.scr`.  `teensy4_Update_0.scr` updates the firmware.
+  `teensy4_ProgFresh_0.scr`.  `teensy4_Update_0.scr` updates the firmware, with the driver
+  `hwdrv_teensy4_update`, which accepts any firmware version.  It updates every attached Teensy4
+  that runs a Prism server, except BONDs, so unplug a jig with other firmware first.
 * The firmware version is checked, a Teensy4 running another version is not used, and an error
   notice names its port, its firmware version and the version the driver needs.
 * A call that gets no answer within 10 s (`Teensy4.RPC_TIMEOUT_S`, `read_adc` adds its sampling

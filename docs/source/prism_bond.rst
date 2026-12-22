@@ -347,10 +347,15 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
   VDUT and latches the fault: `vdut_get_fault` returns `latched: True`, and `vdut_con(True)`
   returns an error until `reset` (start and end of each test) or `vdut_reset`.  The DUT
   capacitance charging at `vdut_con(True)` does not latch.  (BOND firmware 0.3.1)
+  `vdut_reset` and `vdut_en(True)` do not open the relay, so a DUT that is still connected gets
+  5V until the next `vdut_set`.  Call `vdut_con(False)` first
 * battery emulator (VBAT, 1.5-5V): `vbat_set` sets the voltage, `iox_vbat_con` connects it to
   the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
   low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.
   After `iox_vbat_en(False)` it has no output, and `vbat_set` fails with `VBAT not enabled`
+* current range: `vdut_read` and `vbat_read` measure up to ~0.4 A with the default 200 mOhm
+  shunts, and up to 1.0 A with 50 mOhm shunts.  Above that they return an error, as the real
+  current is not known.  Keep the `max` limit of a current measurement below the range
 * averaging: `vdut_read(avg)` and `vbat_read(avg)` average the voltage and current over `avg`
   samples, 1 (default), 4, 16, 64, 128, 256 or 512.  Each sample is 2.2 ms, so the read takes
   `avg` x 2.2 ms (512 is ~1.1 s).  Use it for a load that is not steady, such as a PWM driven

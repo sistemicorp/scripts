@@ -143,7 +143,7 @@ Example commands to create (and push) a tag,
         git tag 1.0
         git push origin --tags
 
-The version uses the most recent tag (`git describe --tags`).  For example, version `0.9.12` is
+The version uses the most recent tag (`git describe --tags`).  For example, version `0.9-12` is
 the 12th commit after tag `0.9`.  Without a tag the `pre-commit` hook stops the commit and says
 so.  `scripts` already has tags (for example
 `0.8`), you can remove them from your fork,
@@ -188,7 +188,8 @@ The command line help,
 ::
 
         (.venv) martin@computer:~/git/scripts$ python prism_dev.py --help
-        usage: prism_dev.py [-h] --script SCRIPT [--lint] [--result-scan]
+        usage: prism_dev.py [-h] --script SCRIPT [--lint] [--sub KEY=VALUE]
+                            [--result-scan]
 
         prism_dev
 
@@ -196,12 +197,14 @@ The command line help,
           -h, --help       show this help message and exit
           --script SCRIPT  Path to script file to run
           --lint           Only lint the script and its test code, exit 1 on errors
+          --sub KEY=VALUE  Value of a script sub, instead of its default, can be
+                           repeated
           --result-scan    Scan result file for correctness
 
         Usage examples:
             python prism_dev.py --script ./public/prism/scripts/example/prod_v0/prod_0.scr
-            python prism_dev.py --script ./public/prism/scripts/example/pybrd_v0/pybrd_0.scr
             python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
+            python prism_dev.py --script ./public/prism/scripts/example/BOND_v0/bond_update_0.scr --sub BondName=EXAMPLE
 
         Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
 
@@ -238,6 +241,8 @@ Notes about the command line development environment,
 * an item that returns without `item_end()`, or calls `item_end([])`, is recorded as
   INTERNAL_ERROR.  With `fail_fast`, the enabled items that did not run are recorded as INC
   (incomplete), and a SKIP item does not end the run.
+* `item_end(_next=...)` is not followed, the items in between run.  A warning is logged.
+* a module with `"enable": false` in its `options` is skipped, and nothing is recorded for it
 
 After your script is running in the command line mode, you can try it in the Prism GUI.
 
@@ -330,12 +335,15 @@ Errors,
 * ``args`` and ``options`` must be objects
 * ``fail`` must be a list of ``{"fid": ..., "msg": ...}``, each ``msg`` a string of at most 64
   characters
-* after substitution, no ``"%%<key>"`` may be left in the script
+* after substitution, no ``"%%<key>"`` may be left in the script.  One left inside a longer string
+  is a warning.
 
 Checks of the ``subs`` section, when linting a script before substitution (see
 :ref:`prism_scripts:subs`),
 
-* each ``"%%<key>"`` in the script must be defined in ``subs``, or as an inner sub (error)
+* each ``"%%<key>"`` in the script must be defined in ``subs``, or as an inner sub (error).  This
+  includes a key inside a longer string, like ``"fw_%%Ver.hex"``.
+* a `num` sub inside a longer string is not replaced (warning)
 * each sub must have a ``type`` of `str` or `num`, and a ``widget`` of `textinput` or `select`;
   a `select` must have ``choices`` (error)
 * a ``regex`` must compile, and the ``default`` must match it (error)

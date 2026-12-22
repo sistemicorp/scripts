@@ -367,11 +367,86 @@ Bug fixes,
   drivers now lock their port, and skip a port in use, see
   :ref:`prism_drivers:Teensy Ports in Use`
 * [BUGFIX] `teensy4_Update_0.scr` left the Teensy4's port open after the update
+* [BUGFIX] A bad argument to a BOND or Teensy4 call (out of range, or text for a number) left the
+  call half sent, and the next call, for example the teardown's `reset()`, was lost.  The bad call
+  now returns an error and nothing is sent
+* [BUGFIX] `brother_ql`: two printers printing at the same time could print each other's label.
+  Each print now uses its own temporary folder, `drivers/brother_ql/wip` can be deleted
+* [BUGFIX] `vdut_read` and `vbat_read` returned the highest current BOND can measure for every
+  current above it (~0.4 A with the default 200 mOhm shunts), so a higher `max` limit never
+  failed.  They now return an error, see Migration Guide
+* [BUGFIX] `bond_update_0.scr` and `bond_config_0.scr` took a Teensy4 that is not a BOND for a
+  BOND named `EXAMPLE`, and an update could load the BOND firmware on it.  They now skip it
+* [BUGFIX] `teensy4_Update_0.scr` could not update a Teensy4 running another firmware version.  It
+  now uses `hwdrv_teensy4_update`, which accepts any firmware version, see Migration Guide
+* [BUGFIX] Programming a BOND or Teensy4 waited forever for its bootloader.  `PROG020_program`
+  now stops after 60 s, and each attempt of `UPD010_update` after 20 s, see Migration Guide
+* [BUGFIX] A BOND script with `JIG_CLOSE_GPIO = None` waited forever for the jig to close
+* [BUGFIX] A BOND that was found but failed its setup was only reported as `no BOND named X
+  found`.  An error notice now names the port and the reason.  A BOND of another jig, with its own
+  name and firmware version, no longer raises the notice to update it
+* [BUGFIX] `teensy4_ProgFresh_0.scr` did not count a Teensy that is in its bootloader
+* [BUGFIX] `A4401_BOND_cli.py vdut_get_fault` reset BOND first, so it never showed a fault
+* [BUGFIX] `agilent_dso_usb_1` (USB) and `stlinkv3mods` skipped a scope or probe that did not
+  answer, and the next one moved to the wrong channel.  The script now fails to load, and the
+  notice names the scope or probe
+* `brother_ql` and `agilent_dso_usb_1` claim their devices when not shared, a second script that
+  uses the same one is refused, see :ref:`prism_drivers:Hardware in Use`
+* `nrfprog` and `stlinkv3mods` show the error `no J-Link probe found` or `no STLINK-V3 probe
+  found`, it was `Found 0!`
+* [BUGFIX] `prod_v0` example: a failed test played the pass sound, and the button and text prompts
+  ended after 10 s, also with a longer item `timeout`.  Fix copies of it the same way
+* [BUGFIX] `ctx.record.blob()`: a `name` key in the blob replaced the blob's checked name, see
+  Migration Guide
+* [BUGFIX] Script linter: `self.item_end()` in a `try` with a `finally` that only cleans up was an
+  error, a sub inside a longer string (`"fw_%%Ver.hex"`) was not checked, and a script without a
+  `config` section stopped the linter
+* [BUGFIX] `prism_dev.py` ran the items of a module with `"enable": false` in its `options`,
+  crashed when a test had no `options`, and stopped when text that is not a number was typed at a
+  button prompt.  It logs a warning for `item_end(_next=...)`, which it does not follow
+* [BUGFIX] `prism.sh` and `lente.sh`: `update` stopped the running container also when the new
+  image could not be pulled.  Flags after the command (`./lente.sh stop -n 2`) were ignored, they
+  now work.  `start` returns an error when Docker could not start the container, works in a folder
+  with a space in its path, and a short flag without its value no longer hangs
+* [BUGFIX] Proxy: `./proxy.sh setup` after `setup --test` kept the self-signed test certificate.
+  Run `./proxy.sh stop`, `setup` and `start` to replace it.  `setup` can be run again as a normal
+  user to change a setting, saves the domain in lowercase, and `none` clears the CDN ranges
+* [SECURITY] Proxy: `setup` no longer suggests a public address for Lente's port 6595, and warns
+  about one
+* [SECURITY] `check_exposed.sh` said PASS for an open port 6595 or 5432 on a computer without the
+  `timeout` command, such as a Mac.  Run it again if you checked from a Mac
+* [SECURITY] The Postgres instructions opened port 5432 to the whole network, see
+  :ref:`Postgres <lente-demo-postgres>` and Migration Guide
+* [SECURITY] The Prism Assistant could read the Postgres password and keys made by the proxy
+  setup, and copies of `settings.json` such as `settings.json.bak`
+* [BUGFIX] The Prism Assistant refused to read files when the path to `scripts` has a symbolic
+  link, and one unfinished `.scr` stopped its list of scripts
+* [BUGFIX] `git_pull_watcher.sh`: a `git pull` cut off by a power loss blocked every later one
+* [BUGFIX] `sudo ./udev-install-usbusers.sh` failed on a fresh clone, as it was not executable
 
 
 Migration Guide
 ---------------
 
+* `vdut_read` and `vbat_read` return the error `current over range` above what BOND can measure,
+  ~0.4 A with the default 200 mOhm shunts and 1.0 A with 50 mOhm.  With `self.expect()` the item
+  ends as `INTERNAL_ERROR`, also when it only checks the voltage.  To check only the voltage, call
+  it without `self.expect()` and use `response["result"]["v"]`.
+* A copy of `teensy4_Update_0.scr` that uses the example's `teensy4_P00xx` module must change its
+  driver to `public.prism.drivers.teensy4.hwdrv_teensy4_update`.
+* Copies of the BOND and Teensy4 program and update scripts need an item `timeout` longer than the
+  loader's: 90 for `PROG020_program` and 180 for `UPD010_update`.
+* A BOND test copied from the BOND driver README passed whatever it measured, end it with
+  `self.item_end(_result)`.
+* Two blobs in one test item with the same first argument of `ctx.record.blob()` are now refused
+  as duplicates, also when their own `name` keys differ.  Give each its own first argument, and
+  look up blobs in the database by the full name, `<module>.<item>.<name>`.
+* `prism_dev.py` result files have the full item and measurement names, like Prism, for example
+  `example.prod_v0.tst00xx.TST010_meas.apples`.  Change a tool that reads the short names.
+* `prism_dev.py --lint` reports an undefined `%%<key>` inside a longer string as an error.
+* A Postgres container made with `-p 5432:5432` is open to the whole network.  To close it, stop
+  and remove the container (the results are in the data folder on the host, keep it), and run the
+  command in :ref:`Postgres <lente-demo-postgres>` with the same folder and password.
 * The `prism_play` driver is removed, use the `rest` driver, see :ref:`prism_drivers:rest`.
   `prism_play_cli.py` is replaced by `prism_rest_cli.py`.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate

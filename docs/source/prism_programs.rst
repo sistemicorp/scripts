@@ -444,7 +444,8 @@ Example of measurement API is show in the example above, but are reviewed here i
 
 ::
 
-    def measurement(self, name, value, unit=ResultAPI.UNIT_NONE, min=None, max=None, force_fail=False):
+    def measurement(self, name, value, unit=ResultAPI.UNIT_NONE, min=None, max=None,
+                    force_fail=False, fail=None):
         """ Check and store a measurement
         - performs a check on the value, returning one of ResultAPI.RECORD_RESULT_*
         - all values are stored as strings in the dB, converted here
@@ -452,9 +453,12 @@ Example of measurement API is show in the example above, but are reviewed here i
         :param name: must be unique per test item
         :param force_fail: when set, forces measurement to fail
         :param min: min limit (int or float), None to ignore
-        :param max: min limit (int or float), None to ignore
+        :param max: max limit (int or float), None to ignore
+          (only min or only max: a one sided check)
         :param value: any
         :param unit: one of self.UNIT_*
+        :param fail: a script "fail" entry (ctx.item.fail[i]), attached to the record
+                     with fail_msg() when the measurement fails, None to ignore
         :return: success, result, msg
             success: True: measurement accepted
                      False: a error occurred

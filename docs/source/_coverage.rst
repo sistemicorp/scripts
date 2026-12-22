@@ -90,7 +90,7 @@ These are what a test can use, list them before you start the analysis.
   GPO or a GPI (0-10V), see `Pin Budget`_.  The ADC input impedance is only about 100k, so a
   high impedance net needs a buffer, see `ADC Source Impedance`_.  Check the MAX11311 datasheet
   for the DAC output current when it drives a load.
-* DUT supply (VDUT), 1-12V, with current measurement.
+* DUT supply (VDUT), 1-20V, with current measurement.
 * Battery emulator (VBAT), 1.5-5V, sources and sinks current, with current measurement.
 * An adjustable LDO, 600-3900 mV, on header 1 pin 1.
 * SWD/JTAG programmer (header 3), UART (header 1) and I2C (header 2) to the DUT, USB to the DUT.
@@ -486,5 +486,6 @@ Limits
 * Check that the fault a test is meant to find falls outside the limits, for example a resistor
   one E-series step off, or a capacitor missing, and note it.  If it doesn't, mark the fault `P`.
 
-Put the limits in the script `args`, so they can be tightened without changing code, see
+Put the limits on the test item in the script (`"min": 4900, "max": 5100`), so they can be
+tightened without changing code, see
 :ref:`_prodplan:Planning Your Test Stages`.
