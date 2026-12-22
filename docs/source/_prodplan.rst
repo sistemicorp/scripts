@@ -18,7 +18,7 @@ Lente script sync is used to deploy scripts to Prism stations.  Each station rec
 Lente `public/prism` folder (drivers and scripts), see :ref:`_security:Script Sync Exclusions`.
 Stations get the scripts from Lente; Lente never connects to a station.  Lente can sync stations
 automatically when the scripts version changes (`auto_sync_scripts` in
-:ref:`settings.json <deploy-settings-file>`), and the root Lente can `git pull` new scripts from the
+:doc:`settings.json <settings_json>`), and the root Lente can `git pull` new scripts from the
 Station Manager page.
 
 `settings.json` is not synced.  Each Prism and Lente computer has its own copy, set up when the
@@ -149,7 +149,7 @@ Constraints:
 * files the tests need, such as firmware images, go in an ``assets`` folder next to the script,
   so they are versioned and synced with the script
 * the scripts package sent to the stations has a maximum size (`scripts_zip_max_mb` in
-  :ref:`settings.json <deploy-settings-file>`).  Leave large files that the stations don't need
+  :doc:`settings.json <settings_json>`).  Leave large files that the stations don't need
   out of it with ``public/prism/scripts_zip.exclude``, see :ref:`_security:Script Sync Exclusions`
 
 Naming Conventions
@@ -521,7 +521,7 @@ What follows is a simple design for allocating the IP addresses of Prism and Len
 computers.  You may decide to do this differently.
 
 Connections only go up the hierarchy.  A Prism connects to its Lente, and a Lente connects to
-the Lente above it (`result_server_url` in :ref:`settings.json <deploy-settings-file>`).  Nothing
+the Lente above it (`result_server_url` in :doc:`settings.json <settings_json>`).  Nothing
 connects down to a Prism or to a lower Lente.
 
 Assumptions:

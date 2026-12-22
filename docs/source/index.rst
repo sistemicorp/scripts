@@ -28,6 +28,7 @@ Start Here
    * - Install and look after the computers
      - :doc:`Installation Guide <install_guide>`, :doc:`Deployment <_deployment>`,
        :doc:`Security <_security>`,
+       :doc:`settings.json <settings_json>`,
        :ref:`Prism Computer Names <prism-computer-names>`,
        :ref:`IP Addressing <_prodplan:IP Addressing>`
    * - Run tests on the production floor
@@ -96,5 +97,6 @@ Questions?  Email info@sistemi.ca.
    :hidden:
    :caption: Reference
 
+   settings.json <settings_json>
    _database
    _version_history

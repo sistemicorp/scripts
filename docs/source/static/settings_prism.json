@@ -1,0 +1,14 @@
+{
+  "site_key": "<your site key>",
+  "auto_sync_scripts": true,
+  "health_checks": {
+    "disk_space": {
+      "enable": true,
+      "rules": [
+        {"free": "5%",  "level": "Critical"},
+        {"free": "10%", "level": "Error"},
+        {"free": "20%", "level": "Warn"}
+      ]
+    }
+  }
+}
