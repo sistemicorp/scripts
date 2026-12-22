@@ -4,10 +4,6 @@ Production Planning
 What follows is a general discussion of a production flow, and how Lente/Prism
 is configured for it.
 
-.. contents::
-   :local:
-
-
 Production Infrastructure Cycle
 *******************************
 

@@ -5,10 +5,6 @@ Lente has the concept of Users and Roles.
 
 
 
-.. contents::
-   :local:
-
-
 Users
 *****
 

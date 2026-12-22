@@ -18,6 +18,9 @@ Open _build/html/index.html.  The _build folder is not committed.
 
 The build fails on any warning, for example a broken :ref: link.
 
+Don't use the contents directive.  Furo has its own list of the page's sections, and shows an
+error on the page instead.
+
 
 Publish
 -------

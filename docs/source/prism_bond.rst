@@ -13,10 +13,6 @@ your DUT, that plugs into the BOND headers.
 * Pogo board template: `a5800-BONDPogo <https://github.com/sistemicorp/a5800-BONDPogo>`_,
   see `Designing the Pogo Board`_
 
-.. contents::
-   :local:
-
-
 Getting Started
 ***************
 

@@ -6,10 +6,6 @@ System
 This section describes system related considerations to building your test system with
 Prism and Lente.
 
-.. contents::
-   :local:
-
-
 Architecture
 ************
 
