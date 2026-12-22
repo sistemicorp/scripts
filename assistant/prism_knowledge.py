@@ -43,8 +43,9 @@ MIN_TERM_LEN = 2
 # never returned by read_file, matched on the repo relative path
 DENY_DIRS = (".git", ".venv", ".venv312", "venv", "log", "public/log", "public/result",
              "public/traveller", "public/postgdata", "public/tools", "public/.ssh",
+             "public/proxy/generated", "public/proxy/letsencrypt", "public/proxy/certbot_www",
              "docs/build", "__pycache__", ".idea", ".vscode")
-DENY_NAMES = ("settings*.json", ".env", "*.pem", "*.key", "*.lic", "*.sqlite", "*.crypt",
+DENY_NAMES = ("settings*.json*", ".env*", "*.pem", "*.key", "*.lic", "*.sqlite", "*.crypt",
               "id_*", "known_hosts", ".git_*", "*.pyc", "*.zip")
 
 RST_UNDERLINE_RE = r"^([=\-*#^~+\"'`])\1{2,}\s*$"
@@ -92,7 +93,8 @@ class KnowledgeError(Exception):
 
 
 def repo_root():
-    return os.path.abspath(os.environ.get(REPO_ENV, DEFAULT_REPO))
+    # links are resolved, resolve() compares with the real path of a file
+    return os.path.realpath(os.environ.get(REPO_ENV, DEFAULT_REPO))
 
 
 def _rel(path, root):
@@ -112,7 +114,7 @@ def _denied(rel):
 def resolve(path, root=None, check_deny=True):
     """ Repo path -> absolute path, refuses paths outside the repo and secrets
     """
-    root = root or repo_root()
+    root = os.path.realpath(root or repo_root())
     full = os.path.realpath(os.path.join(root, path))
     if full != root and not full.startswith(root + os.sep):
         raise KnowledgeError(f"{path}: outside the scripts repo")
@@ -338,6 +340,20 @@ def _load_script(full):
     return jstyleson.loads(_read_text(full))
 
 
+def _script_summary(s):
+    """ Summary lines of a script dict, raises when a section is not of the expected type """
+    info = s.get("info", {})
+    drivers = [d[0] if isinstance(d, list) else d
+               for d in s.get("config", {}).get("drivers", [])]
+    tests = s.get("tests", [])
+    modules = [t.get("module", "?") for t in tests if isinstance(t, dict)]
+    n_items = sum(len(t.get("items", [])) for t in tests if isinstance(t, dict))
+    subs = list(s.get("subs", {}).keys())
+    return (f"\n    product: {info.get('product')}, items: {n_items}"
+            f"\n    drivers: {', '.join(drivers)}\n    modules: {', '.join(modules)}"
+            + (f"\n    subs: {', '.join(subs)}" if subs else ""))
+
+
 def list_scripts(root=None):
     """ The .scr files under public/prism/scripts, with product, drivers and modules
     """
@@ -353,20 +369,11 @@ def list_scripts(root=None):
             full = os.path.join(dirpath, name)
             rel = _rel(full, root)
             try:
-                s = _load_script(full)
+                out.append(f"- {rel}{_script_summary(_load_script(full))}")
             except (ValueError, KnowledgeError) as e:
                 out.append(f"- {rel}: cannot parse: {e}")
-                continue
-            info = s.get("info", {}) if isinstance(s, dict) else {}
-            drivers = [d[0] if isinstance(d, list) else d
-                       for d in s.get("config", {}).get("drivers", [])]
-            tests = s.get("tests", [])
-            modules = [t.get("module", "?") for t in tests if isinstance(t, dict)]
-            n_items = sum(len(t.get("items", [])) for t in tests if isinstance(t, dict))
-            subs = list(s.get("subs", {}).keys())
-            out.append(f"- {rel}\n    product: {info.get('product')}, items: {n_items}"
-                       f"\n    drivers: {', '.join(drivers)}\n    modules: {', '.join(modules)}"
-                       + (f"\n    subs: {', '.join(subs)}" if subs else ""))
+            except (AttributeError, TypeError, IndexError, KeyError):
+                out.append(f"- {rel}: malformed, run lint_script on it")
     return "\n".join(out)
 
 
@@ -452,8 +459,9 @@ def check_settings(path=None, role=None, root=None):
                 add(LEVEL_ERROR, f"use_https is on but {name} is not next to settings.json")
 
     if role == "lente":
-        pg = s.get("postgres", {}).get("resultbasekeysv1", {})
-        if not pg:
+        pg = s.get("postgres")
+        pg = pg.get("resultbasekeysv1") if isinstance(pg, dict) else None
+        if not isinstance(pg, dict) or not pg:
             add(LEVEL_ERROR, "postgres.resultbasekeysv1 (user, pw, ip) is not set")
         elif pg.get("pw") == EXAMPLE_POSTGRES_PW and not demo:
             add(LEVEL_WARN, "postgres pw is the example value, set a real password")

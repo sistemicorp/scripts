@@ -87,6 +87,11 @@ def repo(tmp_path):
     write(root, "public/sistemi.lic", "secret")
     write(root, "public/.ssh/id_ed25519", "secret")
     write(root, "deploy/lente/settings.json", SETTINGS_GOOD)
+    write(root, "public/settings.json.bak", SETTINGS_GOOD)
+    write(root, "public/proxy/.env.old", "secret")
+    write(root, "public/proxy/generated/postgres_password", "secret")
+    write(root, "public/proxy/letsencrypt/accounts/x/private_key.json", "secret")
+    write(root, "public/proxy/certbot_www/x", "secret")
     write(root, "public/prism/api.py", '"""api"""\nclass ResultAPI:\n    PASS = "PASS"\n')
     return root
 
@@ -141,7 +146,11 @@ def test_search_code_scope(repo):
 
 
 @pytest.mark.parametrize("path", ["public/settings.json", "deploy/lente/settings.json",
-                                  "public/sistemi.lic", "public/.ssh/id_ed25519"])
+                                  "public/sistemi.lic", "public/.ssh/id_ed25519",
+                                  "public/settings.json.bak", "public/proxy/.env.old",
+                                  "public/proxy/generated/postgres_password",
+                                  "public/proxy/letsencrypt/accounts/x/private_key.json",
+                                  "public/proxy/certbot_www/x"])
 def test_read_file_refuses_secrets(repo, path):
     """[Unhappy]"""
     with pytest.raises(pk.KnowledgeError, match="not readable"):
@@ -161,6 +170,21 @@ def test_read_file_refuses_symlink_out_of_repo(repo, tmp_path_factory):
     os.symlink(target, os.path.join(repo, "link.txt"))
     with pytest.raises(pk.KnowledgeError, match="outside"):
         pk.read_file("link.txt", root=repo)
+
+
+def test_repo_path_with_symlink(repo, tmp_path_factory, monkeypatch):
+    """[Edge] the repo is reached through a link, e.g. ~/git is on a data disk"""
+    link = str(tmp_path_factory.mktemp("home") / "git")
+    os.symlink(repo, link, target_is_directory=True)
+    monkeypatch.setenv(pk.REPO_ENV, link)
+    rel = "docs/source/_deployment.rst"
+    assert f"# {rel} lines" in pk.read_file(rel)
+    assert f"# {rel} lines" in pk.read_file(os.path.join(link, rel))  # a full path
+    assert pk.read_file(rel, root=link)
+    with pytest.raises(pk.KnowledgeError, match="outside"):
+        pk.read_file("../x")
+    with pytest.raises(pk.KnowledgeError, match="not readable"):
+        pk.read_file("public/settings.json")
 
 
 def test_read_file_lines(repo):
@@ -192,6 +216,18 @@ def test_list_scripts_bad_json(repo):
     """[Unhappy]"""
     write(repo, "public/prism/scripts/mine/bad.scr", "{ nope")
     assert "bad.scr: cannot parse" in pk.list_scripts(root=repo)
+
+
+@pytest.mark.parametrize("script", [
+    "[]", '{"config": null}', '{"config": {"drivers": [[]]}}', '{"config": {"drivers": [{}]}}',
+    '{"tests": null}', '{"info": null}', '{"subs": []}',
+])
+def test_list_scripts_malformed(repo, script):
+    """[Unhappy] valid JSON with an unfinished section, the other scripts are still listed"""
+    write(repo, "public/prism/scripts/mine/bad.scr", script)
+    out = pk.list_scripts(root=repo)
+    assert "- public/prism/scripts/mine/bad.scr: malformed, run lint_script on it" in out
+    assert "product: widget, items: 2" in out
 
 
 def test_lint_example_script():
@@ -228,6 +264,8 @@ def test_check_settings_never_shows_values(repo):
     ('{"manifest_pw": "x"}', "INFO manifest_pw: no longer used"),
     ('{"use_https": true}', "ERROR use_https is on but cert.pem"),
     ('{"postgres": {}, "result_server_url": "http://x"}', "INFO result_server_url is set, enrol"),
+    ('{"postgres": null}', "ERROR postgres.resultbasekeysv1 (user, pw, ip) is not set"),
+    ('{"postgres": {"resultbasekeysv1": "x"}}', "ERROR postgres.resultbasekeysv1"),
 ])
 def test_check_settings_problems(repo, settings, expect):
     """[Unhappy]"""

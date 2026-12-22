@@ -152,6 +152,10 @@ class ResultBaseKeysV1(ResultBaseClass):
 
         d = {"name": lname}
         d.update(blob)
+        if d["name"] != lname:
+            # the checked name is the one stored
+            self.logger.warning("blob {}, its own name {} is not stored".format(lname, d["name"]))
+            d["name"] = lname
 
         try:  # validate this can be turned into JSON
             _ = json.dumps(d)
