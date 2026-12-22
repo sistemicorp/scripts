@@ -209,6 +209,9 @@ you start Lente, copy the files back to `public`, and load the results::
     docker exec lente_postgres createdb -U postgres resultbasekeysv1
     docker exec -i lente_postgres pg_restore -U postgres -d resultbasekeysv1 < results.dump
 
+If you use the :ref:`station log purge <_database:Purge Old Station Logs>`, make its user first, see
+:ref:`Restore a Backup <_database:Restore a Backup>`.
+
 Try a restore on a spare computer before you need it.
 
 
