@@ -1,0 +1,30 @@
+# Runs the tests of the drivers, examples and helper scripts
+name: tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    # not in customer forks
+    if: github.repository == 'sistemicorp/scripts'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # only what the tests import, as some of requirements.txt needs system libraries to
+      # build; -c takes the versions from the requirements files
+      - name: Install the packages the tests import
+        run: >-
+          pip install -c requirements.txt -c assistant/requirements.txt
+          arduino-simple-rpc bleak cbor2 fpdf jstyleson mcp numpy pillow PyPubSub pyserial
+          pytest pyudev pyusb pyvisa PyVISA-py qrcode requests setuptools
+      - run: python -m pytest tests
