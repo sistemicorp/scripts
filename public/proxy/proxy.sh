@@ -91,7 +91,7 @@ EOF
 
   if [[ ! -f $PUBLIC_DIR/cert.pem ]]; then
     echo "Making the site certificate public/cert.pem and key.pem (HTTPS section of the docs)"
-    (cd "$PUBLIC_DIR" && openssl req -x509 -quiet -newkey rsa:4096 -nodes -out cert.pem \
+    (cd "$PUBLIC_DIR" && openssl req -x509 -newkey rsa:4096 -nodes -out cert.pem \
         -keyout key.pem -days 3650 -config openssl_req.cnf)
   fi
 
