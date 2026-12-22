@@ -15,8 +15,8 @@ You need a PC with
 * Docker, and your user in the `docker` group, see the Prism Demo
   :ref:`Requirements <prism_demo:Requirements>`
 
-This demo uses simple passwords and is not secure.  Use it on a network you trust, and see
-:doc:`Deployment <_deployment>` for a real installation.
+This demo uses simple passwords and is not secure.  Use it on a network you trust, and see the
+:doc:`Installation Guide <install_guide>` for a real installation.
 
 
 1. Start Lente

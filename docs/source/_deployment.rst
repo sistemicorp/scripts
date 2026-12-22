@@ -10,6 +10,9 @@ hierarchy.
 
 A deployment plan should be discussed with a Sistemi support engineer.
 
+For the steps of a new installation, in order, see the :doc:`Installation Guide <install_guide>`.  This
+page has the details.
+
 
 .. index:: Settings
 

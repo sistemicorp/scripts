@@ -97,12 +97,15 @@ Demo Users and the First Admin
 The `@here.com` users exist only because `public/settings.json` has `"demo": true`.  On a fresh install
 with `"demo": false` there are no users, and nobody can log in.
 
-For a real deployment, on Lente and on each Prism,
+For a real deployment, on Lente, and on a Prism that has no Lente,
 
 1. start with `"demo": true` and log in as `admin@here.com`
 2. in Account Management, create your own admin account
 3. log in as your admin, and delete all the `@here.com` accounts (recommended)
 4. set `"demo": false` and restart
+
+A Prism with a Lente never needs ``"demo": true``.  Lente sends it the accounts with `Sync Users`, see
+the :doc:`Installation Guide <install_guide>`.
 
 With `"demo": false` any remaining `@here.com` accounts are deactivated at startup, and turning
 demo back on reactivates them.  There is no self sign up, accounts are created by an Admin.
