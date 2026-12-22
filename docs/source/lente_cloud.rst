@@ -136,6 +136,7 @@ It lists the :ref:`settings.json <deploy-settings-file>` values to change, for e
   ``setup`` refuses an origin that would match other people's domains, like ``https://*.com``.
 * To change a setting, run ``./proxy.sh setup`` again, or edit ``.env``, then
   ``./proxy.sh start``.
+  Answer ``none`` to the CDN question to remove CDN address ranges that were set before.
 * To update, run ``./proxy.sh update``, ``./proxy.sh stop``, then ``./proxy.sh start``.
 * The Let's Encrypt certificate renews by itself.
 * The results database is in the Docker volume ``lente_postgres_data``.
@@ -155,3 +156,5 @@ Every line should say PASS.
 To try the setup on a LAN first, without a domain or CDN, use ``./proxy.sh setup --test``.
 It makes a self-signed certificate, so check with
 ``./check_exposed.sh --insecure --resolve <address> ...``.
+Before the real ``./proxy.sh setup``, run ``./proxy.sh stop``, as Let's Encrypt needs port 80.
+It replaces the self-signed certificate.
