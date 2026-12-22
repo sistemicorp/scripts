@@ -3,7 +3,8 @@ Software Architecture
 
 .. image:: static/Screenshot_teensy4_1.png
 
-Referring to the above diagram:
+The diagram shows the parts of a test, and how a result gets to the database.  The sections below describe
+each part.  To write a test yourself, start with :doc:`Your First Test <first_test>`.
 
 
 Script
