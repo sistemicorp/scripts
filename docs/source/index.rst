@@ -26,7 +26,8 @@ Start Here
    * - Decide if Prism/Lente fits
      - :doc:`What is Prism/Lente? <overview>`, :doc:`Try It <try_it>`, :doc:`System <_system>`
    * - Install and look after the computers
-     - :doc:`Deployment <_deployment>`, :doc:`Security <_security>`,
+     - :doc:`Installation Guide <install_guide>`, :doc:`Deployment <_deployment>`,
+       :doc:`Security <_security>`,
        :ref:`Prism Computer Names <prism-computer-names>`,
        :ref:`IP Addressing <_prodplan:IP Addressing>`
    * - Run tests on the production floor
@@ -55,6 +56,7 @@ Questions?  Email info@sistemi.ca.
    :hidden:
    :caption: Install and Run
 
+   install_guide
    _deployment
    prism_demo
    lente_demo
