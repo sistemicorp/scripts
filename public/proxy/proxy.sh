@@ -8,6 +8,7 @@ usage () {
   echo ""
   echo "  setup [--test]   Ask for the settings, write .env, make the certificates."
   echo "                   --test uses a self-signed certificate, to try it on a LAN."
+  echo "  admin <email>    Add an admin account, asks for its password. A new Lente has no users."
   echo "  start            Start the proxy, Lente and Postgres. Run again after editing .env."
   echo "  stop             Stop them."
   echo "  update           Pull newer images, then use start."
@@ -46,6 +47,19 @@ compose () {
 helper () {
   docker run --rm --user "$(id -u):$(id -g)" --entrypoint python \
       -v "$PUBLIC_DIR":/app/public -w /app/public/proxy "$LENTE_IMAGE" proxy_config.py "$1"
+}
+
+# runs as root like Lente does, which owns users.sqlite
+admin () {
+  if [[ $# != 1 ]]; then
+    echo "Usage: proxy.sh admin <email>"
+    exit 1
+  fi
+  load_env
+  local tty=()
+  [[ -t 0 ]] && tty=(-t)
+  docker run --rm -i "${tty[@]}" --entrypoint python -v "$PUBLIC_DIR":/app/public \
+      "$LENTE_IMAGE" -m web_app.common.add_admin "$1"
 }
 
 # ask VAR "question" default: keeps the current value on Enter
@@ -115,7 +129,8 @@ EOF
     compose run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone \
         -d "$LENTE_DOMAIN" -m "$LETSENCRYPT_EMAIL" --agree-tos -n
   fi
-  echo "Setup done, now run ./proxy.sh start"
+  echo "Setup done. On a new Lente run ./proxy.sh admin <email>, to add your admin account."
+  echo "Then run ./proxy.sh start"
 }
 
 start () {
@@ -143,6 +158,7 @@ check () {
 
 case ${1:-} in
   setup)  shift; setup "$@" ;;
+  admin)  shift; admin "$@" ;;
   start)  start ;;
   stop)   load_env; compose down ;;
   update) load_env; compose pull ;;

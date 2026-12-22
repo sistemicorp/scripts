@@ -122,6 +122,7 @@ Then,
 
     cd ~/git/scripts/public/proxy
     ./proxy.sh setup
+    ./proxy.sh admin you@example.com
     ./proxy.sh start
     ./proxy.sh status
 
@@ -130,6 +131,15 @@ address for Python Prism, and the CDN's address ranges.
 It makes the site certificate if there is none, see :ref:`https`.
 It lists the :doc:`settings.json <settings_json>` values to change, for example
 ``use_https`` on, ``demo`` off, and ``"postgres"`` as the Postgres ``ip``.
+Change them and run ``setup`` again, until it says "Setup done".
+
+``admin`` adds your admin account, and asks for its password (at least 12 characters).
+A new Lente has no users, and the demo users do not work behind the proxy.
+Skip it if ``public/users.sqlite`` already has your admin.
+
+When ``status`` shows Lente as healthy, open ``https://<VPN address>:6595`` from the VPN and
+log in with that account.
+Add the other users in Account Management.
 
 * Station app origins may have wildcards, like ``https://*.example.com`` or
   ``https://app[1-9].example.com``.

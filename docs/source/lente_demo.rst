@@ -104,6 +104,9 @@ For a real deployment, on Lente, and on a Prism that has no Lente,
 3. log in as your admin, and delete all the `@here.com` accounts (recommended)
 4. set `"demo": false` and restart
 
+A Lente behind the proxy does not use the demo users, its first admin is made with
+``./proxy.sh admin``, see :ref:`lente-proxy`.
+
 A Prism with a Lente never needs ``"demo": true``.  Lente sends it the accounts with `Sync Users`, see
 the :doc:`Installation Guide <install_guide>`.
 
