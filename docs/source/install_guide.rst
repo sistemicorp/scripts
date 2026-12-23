@@ -241,6 +241,8 @@ If Something Is Wrong
    * - Lente does not show `dB Connected`
      - Postgres is running (`docker ps`), and `pw` in `settings.json` is the password it was first
        started with.
+   * - Lente doesn't start, `docker logs lente` shows `can't start new thread`
+     - Docker is too old, see :ref:`System Requirements <_deployment:System Requirements>`.
    * - The page of a new Prism doesn't open
      - `docker logs prism` shows `new station setup failed` and the reason.  Lente can't be reached, the station is not
        enrolled, or `site_key` is not the same as on Lente.
