@@ -1,5 +1,9 @@
 # Sistemi Prism Demo Example Scripts
 
+## first_test
+* A small board test, the start of Your First Test in the documentation
+* Uses the "fake" HWDRV and pretend readings, no hardware is needed
+
 ## prod_v0
 * Three examples
   * prod_0
@@ -9,7 +13,7 @@
   * prod_2
     * how multiple tests work
 * These examples use the "fake" HWDRV, which sets the number of channels
-  * As an experiment, edit the driver (./public/prism/drivers/fake/hwdrv_fake.py) and change NUM_CHANNELS up to 8
+  * As an experiment, edit the driver (./public/prism/drivers/fake/hwdrv_fake.py) and change NUM_CHANNELS, up to 8
 
 ## headless_v0
 * Runs an external command, reads its output and records measurements
@@ -27,7 +31,7 @@
 * example connecting to an Agilent DSO7104B using the VISA modules, on USB or Ethernet
   * one scope shared by all channels (`{"shared": true}`), or one scope per channel
   * without the DSO, the system will fail to run the script
-* As an experiment, if you have a similiar Agilent DSO, you should be able to modify the driver and use your scope
+* As an experiment, if you have a similar Agilent DSO, you should be able to modify the driver and use your scope
   * see ./public/prism/drivers/agilent_dso_usb_1
 
 ## teensy4_v0

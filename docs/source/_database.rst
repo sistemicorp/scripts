@@ -1,7 +1,7 @@
 Results Database
 ################
 
-All things databse related.
+Lente stores the test results in a Postgres database.  This page describes its tables, and how to query them.
 
 Database Schema
 ***************
@@ -10,7 +10,7 @@ This diagram shows the dB schema and relationships,
 
 .. image:: static/db_schema_01.png
 
-All of the tables are connected together thru the (foriegn key) `record_id`.
+All of the tables are connected together thru the foreign key `record_id`.
 
 
 record
@@ -64,7 +64,7 @@ and `test_item`.
 log
 ===
 A large string that represents the `log_bullet()` messages that appear in the GUI.  This
-represents what was shown to the operator during the test.
+represents what was shown in the Test Portal during the test.
 
 The log ends with the result summary line, such as `PASS Duration`.  When the test fails, it is
 followed by the `fid` and `msg` of each failed test item, see :ref:`prism_programs:Binning Failures`.
@@ -300,3 +300,150 @@ The `lente_hook()` that calls the above function,
     $function$
     ;
 
+
+Purge Old Station Logs
+**********************
+
+Prism and Lente can send their own log files to the database, with `Send Logs` in the `Admin` menu or with
+`send_logs_on_startup`, see :ref:`settings_json:Logs Sent at Startup`.  They help with a recent problem, and
+old ones are not useful, but Lente does not delete them.  Your database admin can add a job to Postgres
+that deletes them every night.
+
+* The job is optional.  Without it Lente works the same, and the logs build up
+* It deletes station logs older than 90 days, the records whose `meta_script` starts with `PRISMSENDLOG`
+  or `LENTESENDLOG`, and their rows in the other tables
+* It never deletes test results, or the logs of test results
+* It does not delete files.  The copies of the results in the `bkup` folders stay, see
+  :doc:`System <_system>`
+* Each Lente has its own database.  Set up the job on each one that needs it
+
+The job is run by `pg_cron <https://github.com/citusdata/pg_cron>`_, a Postgres extension.  The template is
+`public/postgres/station_log_purge.sql`.
+
+
+See What Would Be Deleted
+=========================
+
+This only reads, run it any time,
+
+::
+
+    select id, meta_script, info_location, meta_start
+    from record
+    where (meta_script like 'PRISMSENDLOG%' or meta_script like 'LENTESENDLOG%')
+      and meta_start < (now() at time zone 'utc') - interval '90 days'
+    order by meta_start;
+
+`info_location` is the name of the computer that sent the log.
+
+
+Install pg_cron
+===============
+
+`pg_cron` is not in the `postgres:16` Docker image.  `public/postgres/Dockerfile` adds it, and has the
+settings it needs.
+
+#. Back up the database, see :ref:`Back Up Lente <install_guide:7. Back Up Lente>`
+#. Make the image, on the computer that runs Postgres::
+
+       cd ~/git/scripts
+       docker build -t lente-postgres:16 public/postgres
+
+#. Replace the Postgres container.  The data stays, it is in the folder.  Use the same options as when you
+   first started it, with the new image name at the end.  If they were ``-p 5432:5432``, use
+   ``-p 127.0.0.1:5432:5432``, or the database is open to the whole network.  For example::
+
+       docker stop lente_postgres
+       docker rm lente_postgres
+       docker run --name lente_postgres --restart=always -p 127.0.0.1:5432:5432 \
+           -v ~/lente_postgres_data/datadir:/var/lib/postgresql/data \
+           -e POSTGRES_PASSWORD='<db password>' -d lente-postgres:16
+
+Lente connects again by itself.  Until then the stations keep their results.
+
+If `docker logs lente_postgres` shows a `collation version mismatch`, the new image has a newer Linux than the
+old one.  Run ``REINDEX DATABASE resultbasekeysv1;`` and then
+``ALTER DATABASE resultbasekeysv1 REFRESH COLLATION VERSION;``
+
+For a Postgres that is not in Docker, install the package `postgresql-16-cron`, set these in
+`postgresql.conf`, and restart Postgres.  A managed Postgres service may offer `pg_cron` as an option,
+follow its instructions.
+
+::
+
+    shared_preload_libraries = 'pg_cron'
+    cron.use_background_workers = on
+
+
+Set Up the Job
+==============
+
+Run the template as the Postgres superuser,
+
+::
+
+    cd ~/git/scripts
+    docker exec -i lente_postgres psql -U postgres -v ON_ERROR_STOP=1 < public/postgres/station_log_purge.sql
+
+It ends with a table that shows the job.  The template,
+
+* adds the function `purge_station_logs()` to the results database.  It deletes everything or, if there is an
+  error, nothing
+* adds the user `lente_purge` for the job.  It has no password, and can only read and delete results, so the job
+  does not use the user Lente connects with
+* adds the job, every day at 03:00 GMT
+
+To keep the logs for another number of days, run it again with the number, for example ``-v days=30`` after
+``ON_ERROR_STOP=1``.  To change the time, edit the schedule in the template and run it again.
+
+
+Check That It Ran
+=================
+
+In the `postgres` database, not in the results database,
+
+::
+
+    docker exec lente_postgres psql -U postgres -c \
+        "select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5"
+
+The `status` is `succeeded`.  The number of logs deleted is in the Postgres log,
+
+::
+
+    docker logs lente_postgres 2>&1 | grep 'purge_station_logs:'
+
+To run it now, without waiting for the night,
+
+::
+
+    docker exec lente_postgres psql -U postgres -d resultbasekeysv1 -c "select purge_station_logs(90)"
+
+The database files do not get smaller, Postgres uses the free space for new results.
+
+
+Restore a Backup
+================
+
+A backup of the results can be restored on a Postgres without `pg_cron`.  Users are not in the backup, so
+make the job's user before ``pg_restore``, or it shows `role "lente_purge" does not exist`,
+
+::
+
+    docker exec lente_postgres psql -U postgres -c "create role lente_purge login"
+
+The job is not in the backup either.  Run the template again to set it up.
+
+
+Remove the Job
+==============
+
+::
+
+    docker exec -i lente_postgres psql -U postgres -v ON_ERROR_STOP=1 <<'EOF'
+    SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'purge_station_logs';
+    \connect resultbasekeysv1
+    DROP FUNCTION public.purge_station_logs(integer);
+    DROP OWNED BY lente_purge;
+    DROP ROLE lente_purge;
+    EOF

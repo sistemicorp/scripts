@@ -97,7 +97,7 @@ Prism and Lente Station management console, Admin only.
   * `Restart` asks for confirmation when a selected station has a user logged in or a script
     loaded, because restarting aborts any running tests.  Restart stays available to recover a
     station that is not responding.
-  * with `"auto_sync_scripts": true` in :ref:`settings.json <deploy-settings-file>`, Lente syncs
+  * with `"auto_sync_scripts": true` in :doc:`settings.json <settings_json>`, Lente syncs
     scripts to stations automatically when the scripts version changes, no user is logged in,
     and the station's test runner has no script loaded.  If a user logs in before the sync starts,
     it waits and runs after they log out.
