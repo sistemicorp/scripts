@@ -454,8 +454,8 @@ Bug fixes,
   `buffalo` was misspelled
 * [BUGFIX] `prism.sh` and `lente.sh`: `update` stopped the running container when the `docker pull`
   failed, for example without a network.  It now stops with an error, and Prism/Lente keeps running
-* [BUGFIX] `prism.sh` and `lente.sh`: flags after the command were ignored, `./lente.sh stop -n 2`
-  stopped `lente`, not `lente2`.  A short flag without its value, `./lente.sh -n`, waited forever
+* [BUGFIX] `prism.sh` and `lente.sh`: flags after the command were ignored, for example
+  `./lente.sh update -i <image>`.  A short flag without its value, `./lente.sh -i`, waited forever
 * [BUGFIX] `git_pull_watcher.sh`: after a power cut or crash during a `git pull`, every later pull
   was refused.  Restart the watcher after you update the scripts
 * [BUGFIX] `check_exposed.sh --server`: on a computer without the `timeout` command, for example a
@@ -475,6 +475,10 @@ Migration Guide
 
 * The `prism_play` driver is removed, use the `rest` driver, see :ref:`prism_drivers:rest`.
   `prism_play_cli.py` is replaced by `prism_rest_cli.py`.
+* `prism.sh` and `lente.sh`: the flags `-n` (instance number) and `-b` (bridge network) are removed,
+  and are now refused as an unknown option.  One Prism per computer is supported.  `stop` and
+  `update` don't stop a container that was started with `-n`, for example `prism2`.  Stop it with
+  ``docker update --restart=no prism2``, then ``docker stop prism2`` and ``docker rm prism2``.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
 * `ctx.record.blob(name, blob)`: a blob with its own `name` key is now stored with the name

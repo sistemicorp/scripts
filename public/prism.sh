@@ -16,7 +16,7 @@ usage () {
   echo ""
   echo "  enroll                    Enrol this station with Lente, before its first start, or when"
   echo "                            Lente refuses it.  Asks for a code from Lente.  Use the same"
-  echo "                            --server, --hostname, -n and -b as for start."
+  echo "                            --server and --hostname as for start."
   echo ""
   echo "  update                    Update the docker image, requires internet connection."
   echo "                            You will need to restart Prism with the start command."
@@ -27,9 +27,6 @@ usage () {
   echo "    --image=, -i   Docker image to use (default sistemicorp/prismng, which is :latest)."
   echo "                   To hold at a version, pass the same tag to every update and start,"
   echo "                   for example -i sistemicorp/prismng:<tag>"
-  echo "    -n             Instance number, appended to the container name and hostname,"
-  echo "                   for example -n 2 runs container prism2"
-  echo "    -b             Use the docker bridge network instead of the host network"
   echo ""
 }
 
@@ -44,9 +41,7 @@ flag_hostname=$(hostname)
 flag_restart=no
 # seconds docker stop waits: an aborted test runs its teardown item first
 STOP_TIMEOUT_SEC=20
-flag_instno=""
 flag_image="sistemicorp/prismng"
-flag_network="host"
 
 IP4=$(ip route get 1 | sed -n 's/^.*src \([0-9.]*\) .*$/\1/p')
 
@@ -98,15 +93,15 @@ start () {
     fi
     echo Using Lente IP = ${LENTEIP:-none}
     echo Using Prism Image = $flag_image
-    docker stop prism${flag_instno} 2> /dev/null
-    docker rm prism${flag_instno} 2> /dev/null
+    docker stop prism 2> /dev/null
+    docker rm prism 2> /dev/null
     if [[ $flag_restart == "always" ]]; then
         docker run -d \
-            --network=${flag_network}\
-            --hostname=${HOSTNAME}${flag_instno} \
+            --network=host \
+            --hostname=${HOSTNAME} \
             --restart=${flag_restart} \
             "${lente_env[@]}" \
-            --hostname=${flag_hostname}${flag_instno} \
+            --hostname=${flag_hostname} \
             -v $(pwd):/app/public \
             -v /dev:/dev \
             -v /var/run/dbus/:/var/run/dbus/:z \
@@ -114,16 +109,16 @@ start () {
             --privileged \
             --device /dev/snd \
             --group-add audio \
-            --name prism${flag_instno} \
+            --name prism \
             --stop-timeout=${STOP_TIMEOUT_SEC} \
             ${flag_image}
     elif [[ $flag_restart == "no" ]]; then
         docker run -d \
-            --network=${flag_network}\
-            --hostname=${HOSTNAME}${flag_instno} \
+            --network=host \
+            --hostname=${HOSTNAME} \
             "${lente_env[@]}" \
             -e HOSTIP=${IP4} \
-            --hostname=${flag_hostname}${flag_instno} \
+            --hostname=${flag_hostname} \
             -v $(pwd):/app/public \
             -v /dev:/dev \
             -v /var/run/dbus/:/var/run/dbus/:z \
@@ -131,7 +126,7 @@ start () {
             --privileged \
             --device /dev/snd \
             --group-add audio \
-            --name prism${flag_instno} \
+            --name prism \
             --stop-timeout=${STOP_TIMEOUT_SEC} \
             --rm \
             ${flag_image}
@@ -150,8 +145,8 @@ enroll () {
     fi
     # a running Prism is not stopped, it uses the new credential
     docker run --rm -i ${tty_flag} \
-        --network=${flag_network} \
-        --hostname=${flag_hostname}${flag_instno} \
+        --network=host \
+        --hostname=${flag_hostname} \
         -e LENTEIP=${LENTEIP} \
         -v "$(pwd)":/app/public \
         ${flag_image} python prism_run.pyc --enroll
@@ -169,18 +164,18 @@ docker_pull () {
         exit 1
     fi
     echo "Stopping Prism... (if its running)"
-    docker update --restart=no prism${flag_instno}
-    docker stop prism${flag_instno}
-    docker container rm prism${flag_instno}
+    docker update --restart=no prism
+    docker stop prism
+    docker container rm prism
     echo
     echo Now restart Prism: ./prism.sh --server=? --restart=always start
 }
 
 stop () {
     echo "Stopping Prism... (if its running)"
-    docker update --restart=no prism${flag_instno}
-    docker stop prism${flag_instno}
-    docker container rm prism${flag_instno}
+    docker update --restart=no prism
+    docker stop prism
+    docker container rm prism
 }
 
 handle_command () {
@@ -229,9 +224,7 @@ while [ "$#" -gt 0 ]; do
     -r) need_value "$@"; flag_restart="$2"; shift 2;;
     -h) need_value "$@"; flag_hostname="$2"; shift 2;;
     -s) need_value "$@"; flag_server_ip="$2"; shift 2;;
-    -n) need_value "$@"; flag_instno="$2"; shift 2;;
     -i) need_value "$@"; flag_image="$2"; shift 2;;
-    -b) flag_network="bridge"; shift 1;;
 
     --restart=*) flag_restart="${1#*=}"; shift 1;;
     --hostname=*) flag_hostname="${1#*=}"; shift 1;;

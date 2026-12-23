@@ -48,12 +48,12 @@ def test_update_pull_failed(helper):
     assert len(docker) == 1 and docker[0].startswith("pull ")
 
 
-@pytest.mark.parametrize("args", [("-n", "2", "stop"), ("stop", "-n", "2")])
-def test_flags_before_or_after_the_command(helper, name, args):
+@pytest.mark.parametrize("args", [("-i", "repo/image:tag", "update"),
+                                  ("update", "-i", "repo/image:tag")])
+def test_flags_before_or_after_the_command(helper, args):
     rc, _err, docker = helper(*args)
     assert rc == 0
-    assert f"stop {name}2" in docker
-    assert f"stop {name}" not in docker
+    assert docker[0] == "pull repo/image:tag"
 
 
 def test_long_flag_after_the_command(helper):
@@ -62,15 +62,16 @@ def test_long_flag_after_the_command(helper):
     assert docker[0] == "pull repo/image:tag"
 
 
-@pytest.mark.parametrize("args", [("stop", "start"), ("stop", "--bad"), ("-n", "2"), ("bad",)])
+@pytest.mark.parametrize("args", [("stop", "start"), ("stop", "--bad"), ("-i", "image"), ("bad",),
+                                  ("-n", "2", "stop"), ("-b", "stop")])
 def test_bad_command_line(helper, args):
-    """[Unhappy] two commands, an unknown flag, no command, an unknown command"""
+    """[Unhappy] two commands, an unknown flag, no command, an unknown command, removed flags"""
     rc, _err, docker = helper(*args)
     assert rc == 1
     assert docker == []
 
 
-@pytest.mark.parametrize("flag", ["-n", "-r", "-i", "-h", "-s"])
+@pytest.mark.parametrize("flag", ["-r", "-i", "-h", "-s"])
 @pytest.mark.parametrize("command", [(), ("stop",)])
 def test_short_flag_without_value(helper, name, flag, command):
     """[Unhappy]"""

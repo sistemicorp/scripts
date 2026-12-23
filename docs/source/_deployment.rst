@@ -434,12 +434,11 @@ version, pass the image with its tag using `--image=` (or `-i`), and use the sam
     ./prism.sh --image=sistemicorp/prismng:<tag> update
     ./prism.sh --image=sistemicorp/prismng:<tag> --server=192.168.0.10 --restart=always start
 
-The available tags are listed on Docker Hub.  Both helper scripts also take these flags:
+The available tags are listed on Docker Hub.  To start Lente with verbose logging, add `-v` to
+its `start`.
 
-* `-n <number>`, instance number, appended to the container name and hostname, for example
-  `-n 2` runs container `lente2`.  Use the same number for `update` and `stop`.
-* `-b`, use the Docker bridge network instead of the host network.
-* `-v`, Lente only, start Lente with verbose logging.
+One Prism per computer is supported.  Nothing prevents you from running more than one, but the helper
+scripts don't do it, and Sistemi does not support it.
 
 Run `./lente.sh --help` or `./prism.sh --help` for the full list.
 

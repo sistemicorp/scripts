@@ -29,8 +29,6 @@ There is no hardware.  Use it with any other drivers, or on its own.
 
 Two loaded scripts can't have the same `name`.  The Start button and jig switches still work.
 
-`prism.sh -b` (bridge network) does not publish the port, so clients on the LAN can't use it.
-
 ## Test Program
 
 ```python
