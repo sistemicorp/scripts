@@ -395,6 +395,9 @@ def _lint_code(script, root, out):
         for i_idx, item in enumerate(test["items"]):
             items_after.append((t_idx, i_idx, item["id"]))
 
+    config = script.get("config")
+    if not isinstance(config, dict):
+        config = None  # already reported, ctx.config use is not checked
     parsed = {}
     for t_idx, test in enumerate(script["tests"]):
         module = test["module"]
@@ -414,7 +417,7 @@ def _lint_code(script, root, out):
                 continue
             later = {i for t, ii, i in items_after if (t, ii) > (t_idx, i_idx)}
             ctx = {"item": item, "options": test.get("options", {}),
-                   "config": script["config"], "later": later}
+                   "config": config, "later": later}
             for line, level, msg in _MethodLint(fn, ctx).run():
                 out.append(Finding(level, "{}:{} {}".format(_rel(path), line, item["id"]), msg))
 
@@ -596,9 +599,10 @@ class _MethodLint:
             self._lint_handler(handler)
             out |= self._block(handler.body, handler_in)
         if stmt.finalbody:
-            # finally runs on every path, but only falls through if the try did
-            final = self._block(stmt.finalbody, out | handler_in)
-            out = final if out else set()
+            # finally runs on every path, so check it with all of them, but only the paths
+            # that fall out of the try go on after it
+            self._block(stmt.finalbody, out | handler_in)
+            out = self._block(stmt.finalbody, out)
         return out
 
     def _lint_handler(self, handler):
@@ -665,7 +669,7 @@ class _MethodLint:
                    ("config",): (self.ctx["config"], "config")}
         if tuple(path) in sources:
             d, name = sources[tuple(path)]
-            if key not in d:
+            if d is not None and key not in d:
                 self.add(node, LEVEL_ERROR, "ctx.{}.{} is not in the script item {}".format(
                     ".".join(path), key, name))
         elif path == ["item"] and key not in item:

@@ -152,6 +152,12 @@ def test_example_scripts_have_no_errors(scr):
     # [Unhappy] code after item_end in the try can raise into a handler that ends again
     ("ctx = self.item_start()\ntry:\n    self.item_end()\n    go()\n"
      "except Exception:\n    self.item_end('FAIL')", "item_end() may already have been called"),
+    # [Unhappy] finally only cleans up, the handler does not end the item
+    ("ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\nexcept Exception:\n"
+     "    log()\nfinally:\n    cleanup()", "can return without item_end()"),
+    # [Unhappy] a return in finally drops the exception, before item_end
+    ("ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\nfinally:\n    return",
+     "return before item_end()"),
     # [Unhappy] a loop that may not run leaves item_end unreached
     ("ctx = self.item_start()\nfor i in x:\n    self.item_end()\n    return",
      "can return without item_end()"),
@@ -168,6 +174,12 @@ def test_item_start_end_paths(lint, body, expect):
     "except Exception:\n    self.item_end('FAIL')",
     # [Edge] item_end in finally
     "ctx = self.item_start()\ntry:\n    go()\nfinally:\n    self.item_end()",
+    # [Edge] scripts#82: item_end then return in the handler, finally only cleans up
+    "ctx = self.item_start()\ntry:\n    go()\nexcept Exception:\n    self.item_end('FAIL')\n"
+    "    return\nfinally:\n    cleanup()\nself.item_end()",
+    # [Edge] the same, item_end in the try and in the handler
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\nexcept Exception:\n"
+    "    self.item_end('FAIL')\n    return\nfinally:\n    cleanup()",
     # [Edge] a while True loop only leaves by return
     "ctx = self.item_start()\nwhile True:\n    if self.sleep(1):\n        self.item_end()\n"
     "        return",
@@ -209,6 +221,19 @@ def test_ctx_use_must_match_script(lint, use, expect):
     body = "ctx = self.item_start()\nx = {}\nself.item_end()".format(use)
     findings = lint(_method("A", body), _one_item("A", args={"min": 0}))
     assert expect in _msgs(errors(findings))
+
+
+@pytest.mark.parametrize("config", [None, [], "x"])
+def test_config_section_missing(lint, config):
+    # [Unhappy] scripts#82: only the missing section is reported, not each ctx.config use
+    script = _one_item("A")
+    script["config"] = config
+    if config is None:
+        del script["config"]
+    body = "ctx = self.item_start()\nx = ctx.config.myVar\nself.item_end()"
+    findings = lint(_method("A", body), script)
+    assert [f.where for f in findings] == ["config"]
+    assert _msgs(errors(findings)) == ["section missing or not an object"]
 
 
 def test_ctx_get_with_default_is_accepted(lint):

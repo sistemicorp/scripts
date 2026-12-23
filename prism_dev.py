@@ -106,6 +106,11 @@ def item_enabled(item):
     return bool(enable)
 
 
+def module_enabled(test):
+    """a module is disabled with "enable": false in its options, the same check as Prism"""
+    return bool(test.get("options", {}).get("enable", True))
+
+
 # jig closed poll period, a driver can set "play_poll_sec", same limits as Prism
 PLAY_POLL_SEC = 1
 PLAY_POLL_MIN_SEC = 0.2
@@ -353,7 +358,11 @@ class ChanCon(object):
         tests = self.script["tests"]
         for t_idx, test in enumerate(tests):
             fail_fast = self.script["config"].get("fail_fast", True)
-            self._options = test["options"]
+            self._options = test.get("options", {})
+            if not module_enabled(test):
+                self.logger.info("Module: {}, disabled in its options, not run".format(
+                    test["module"]))
+                continue
             if "fail_fast" in self._options:
                 fail_fast = self._options["fail_fast"]
 
@@ -393,7 +402,8 @@ class ChanCon(object):
             if fail_fast and (stop or self._failed()):
                 # the enabled items that did not run, and the modules after this one
                 for _test in tests[t_idx + 1:]:
-                    not_run += _test["items"]
+                    if module_enabled(_test):
+                        not_run += _test["items"]
                 self._record_not_run(not_run)
                 break
 

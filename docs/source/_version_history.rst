@@ -440,6 +440,14 @@ Bug fixes,
   items have a longer `timeout`
 * [BUGFIX] BOND_v0 and teensy4_v0 examples: after Abort-All, `UPD010_update` still updated the
   boards that waited for their turn
+* [BUGFIX] Script linter: an item that ends in the `try` or `except`, with a `finally` that only
+  cleans up, was refused with `can return without item_end()`.  A script without a `config` section
+  crashed the linter, it now reports the missing section
+* [BUGFIX] `prism_dev.py` ran a module that is disabled with `"enable": false` in its `options`, and
+  crashed when a test has no `options`, or when the text typed at a button prompt is not a number.
+  That text now counts as a timeout, like a number out of range
+* [BUGFIX] `ctx.record.blob()`: a `name` key in the blob replaced the blob's name, and passed the
+  checks for a duplicate or too long name.  See Migration Guide
 
 
 Migration Guide
@@ -449,6 +457,9 @@ Migration Guide
   `prism_play_cli.py` is replaced by `prism_rest_cli.py`.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
+* `ctx.record.blob(name, blob)`: a blob with its own `name` key is now stored with the name
+  `<module>.<item>.<name>`, like every other blob, and its own `name` is not stored.  Rename that key
+  in your test code to keep its value, and change any query that looks for the old name.
 * `stlinkv3mods`: the probe serial number (`unique_id`, `serial_num`, recorded as `stlink_sn`
   in the example) keeps its leading zeros, it no longer matches records made before.  Pass
   `cli_cmd()` each part of the connect option as its own string, `["-c", "port=SWD"]`, a

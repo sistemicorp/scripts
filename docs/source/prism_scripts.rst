@@ -278,6 +278,8 @@ one test definition will be shown later.
 
 See ``public/prism/scripts/example/prod_v0/tst00xx.py`` for usage.
 
+To disable all the items of a module, set ``"enable": false`` in its ``options``.
+
 ::
 
   "tests": [

@@ -135,6 +135,46 @@ def test_no_fail_fast_runs_everything(jig):
     assert con.record.record_meta_get_result() == FAIL
 
 
+def test_disabled_module_is_not_run(jig):
+    # [Unhappy] scripts#82: "enable": false in the options, the teardown does not run either
+    script = make_script(["A0", "A9_TEARDOWN"], ["B0", "B9_TEARDOWN"], ["C0", "C9_TEARDOWN"])
+    script["tests"][1]["options"] = {"enable": False}
+    con, items = run(script)
+    assert fake_dev_items.ran == ["A0", "A9_TEARDOWN", "C0", "C9_TEARDOWN"]
+    assert [i[0] for i in items] == fake_dev_items.ran
+    assert con.record.record_meta_get_result() == PASS
+
+
+def test_disabled_module_is_not_recorded_after_fail_fast(jig):
+    # [Edge] only modules that would have run are INC
+    script = make_script([("A0", {"result": FAIL}), "A9_TEARDOWN"], ["B0", "B9_TEARDOWN"],
+                         ["C0", "C9_TEARDOWN"])
+    script["tests"][1]["options"] = {"enable": False}
+    con, items = run(script)
+    assert items == [("A0", FAIL), ("A9_TEARDOWN", PASS), ("C0", INC), ("C9_TEARDOWN", INC)]
+
+
+def test_module_without_options_runs(jig):
+    # [Edge] options is not required, by the linter or Prism
+    script = make_script([("A0", {"result": FAIL}), "A9_TEARDOWN"], ["B0", "B9_TEARDOWN"])
+    for test in script["tests"]:
+        del test["options"]
+    con, items = run(script)
+    assert items == [("A0", FAIL), ("A9_TEARDOWN", PASS), ("B0", INC), ("B9_TEARDOWN", INC)]
+
+
+@pytest.mark.parametrize("text, button", [("1", 1), ("2", None), ("-1", None), ("yes", None),
+                                          ("", None)])
+def test_input_button(monkeypatch, text, button):
+    # [Unhappy] scripts#82: text that is not a button number is a timeout, not a crash
+    monkeypatch.setattr("builtins.input", lambda prompt: text)
+    item = test_item.TestItem(None, 0, None)
+    response = item.input_button([{"value": "a"}, {"value": "b"}])
+    assert response["success"] is (button is not None)
+    assert response["button"] == button
+    assert response["err"] == (None if button is not None else "Timeout")
+
+
 def test_item_without_item_end_is_internal_error(jig):
     # [Unhappy] an item that returns without item_end() does not pass
     script = make_script([("A0", {"no_end": True}), "A9_TEARDOWN"], fail_fast=False)
