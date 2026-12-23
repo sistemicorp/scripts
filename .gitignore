@@ -34,6 +34,9 @@ public/.git_trigger
 public/.git_pull*
 public/*.pem
 
+# GitHub action runner with its private key, see README_github_prism_ci.md
+public/actions-runner/
+
 public/prism/manifest
 
 # vendor datasheets, reference only, not redistributed

@@ -46,9 +46,12 @@ MAIN_BRANCHES = ("main", "master")
 # never returned by read_file, matched on the repo relative path
 DENY_DIRS = (".git", ".venv", ".venv312", "venv", "log", "public/log", "public/result",
              "public/traveller", "public/postgdata", "public/tools", "public/.ssh",
+             "public/proxy/generated", "public/proxy/letsencrypt", "actions-runner",
              "docs/build", "__pycache__", ".idea", ".vscode")
-DENY_NAMES = ("settings*.json", ".env", "*.pem", "*.key", "*.lic", "*.sqlite", "*.crypt",
-              "id_*", "known_hosts", ".git_*", "*.pyc", "*.zip")
+DENY_NAMES = ("*settings*.json", "settings.bak", "settings.old", "*.env", "*.pem", "*.key",
+              "key.bak", "key.old", "*.lic", "*.sqlite", "*.crypt", "id_*", "known_hosts",
+              "postgres_password", "private_key.json", ".credentials", ".git_*", "*.pyc", "*.zip")
+COPY_SUFFIX = "[!a-zA-Z]*"  # key.pem.old, settings.json~, .env_1, but not P1.keypad_0.scr
 
 RST_UNDERLINE_RE = r"^([=\-*#^~+\"'`])\1{2,}\s*$"
 MD_HEADING_RE = r"^(#{1,6})\s+(.*)$"
@@ -107,13 +110,21 @@ def _rel(path, root):
 
 
 def _denied(rel):
-    parts = rel.split("/")
+    parts = rel.lower().split("/")  # on a Mac Settings.JSON opens settings.json
     for d in DENY_DIRS:
         d_parts = d.split("/")
         for i in range(len(parts) - len(d_parts) + 1):
             if parts[i:i + len(d_parts)] == d_parts:
                 return True
-    return any(fnmatch.fnmatch(parts[-1], n) for n in DENY_NAMES)
+    return any(fnmatch.fnmatch(parts[-1], n) or fnmatch.fnmatch(parts[-1], n + COPY_SUFFIX)
+               for n in DENY_NAMES)
+
+
+def _is_settings_in_use(rel, root):
+    """ public/settings.json can be a link to a file with any name, such as deploy/station1.json
+    """
+    in_use = os.path.realpath(os.path.join(root, SETTINGS_FILE))
+    return os.path.realpath(os.path.join(root, rel)).lower() == in_use.lower()
 
 
 def resolve(path, root=None, check_deny=True):
@@ -124,8 +135,9 @@ def resolve(path, root=None, check_deny=True):
     if full != root and not full.startswith(root + os.sep):
         raise KnowledgeError(f"{path}: outside the scripts repo")
     rel = _rel(full, root)
-    if check_deny and _denied(rel):
-        raise KnowledgeError(f"{rel}: not readable by the assistant (secret or generated file)")
+    asked = _rel(os.path.normpath(os.path.join(root, path)), root)  # a link by its own name
+    if check_deny and (_denied(rel) or _denied(asked) or _is_settings_in_use(rel, root)):
+        raise KnowledgeError(f"{asked}: not readable by the assistant (secret or generated file)")
     if not os.path.exists(full):
         raise MissingFileError(f"{rel}: does not exist")
     return full
@@ -241,7 +253,7 @@ def _read_text_at(root, path, ref):
     rel = os.path.normpath(path).replace(os.sep, "/")
     if os.path.isabs(rel) or rel.split("/")[0] == "..":
         raise KnowledgeError(f"{path}: outside the scripts repo")
-    if _denied(rel):
+    if _denied(rel) or _is_settings_in_use(rel, root):
         raise KnowledgeError(f"{rel}: not readable by the assistant (secret or generated file)")
     commit, _ = _git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
     if not commit:

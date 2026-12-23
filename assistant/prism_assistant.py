@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.2"
+SERVER_VERSION = "0.6.3"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
