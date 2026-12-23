@@ -75,7 +75,22 @@ Run these commands to install `scripts`,
     git clone https://github.com/sistemicorp/scripts.git
 
 
-Follow :ref:`these <lente-demo-postgres>` instructions to start postgres server.
+Start Postgres, with your own database password in place of `<db password>`,
+
+::
+
+    mkdir -p ~/lente_postgres_data
+    docker run --name lente_postgres --restart=always -p 127.0.0.1:5432:5432 \
+        -v ~/lente_postgres_data/datadir:/var/lib/postgresql/data \
+        -e POSTGRES_PASSWORD='<db password>' -d postgres:16
+
+**Keep the** ``127.0.0.1:`` **in this command.**
+Without it Docker opens the database port on every network of the VM, and a firewall on the VM (ufw)
+does not stop that.
+Don't use the commands of the demo pages in the cloud, their password is public.
+
+Set the same password as `pw` in `public/settings.json`, see
+:ref:`Install Lente <install_guide:3. Install Lente>`.
 
 
 Run the Lente start script

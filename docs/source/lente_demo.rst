@@ -37,13 +37,14 @@ Postgres is run as a Docker container, with its data stored in a folder on the h
 ::
 
     mkdir -p ~/lente_postgres_data
-    docker run --name lente_postgres --restart=always -p 5432:5432 \
+    docker run --name lente_postgres --restart=always -p 127.0.0.1:5432:5432 \
         -v ~/lente_postgres_data/datadir:/var/lib/postgresql/data \
         -e POSTGRES_PASSWORD=qwerty -d postgres:16
 
 * `--restart=always` starts Postgres every time the computer boots.
 * The password (`qwerty` above) must match `postgres.resultbasekeysv1.pw` in `public/settings.json`.
-  Use a real password for a deployment.
+  This password is public, use the :doc:`Installation Guide <install_guide>` for a deployment.
+* `127.0.0.1:` lets only this computer reach the database.
 * Lente creates the `resultbasekeysv1` database and its tables on first start.
 * Postgres logs: `docker logs -f lente_postgres`
 
