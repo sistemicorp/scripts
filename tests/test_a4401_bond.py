@@ -3,6 +3,7 @@
 Run from the scripts repo root: python -m pytest tests
 No BOND hardware is used, the simpleRPC link is replaced with a fake.
 """
+import io
 import itertools
 import json
 import logging
@@ -21,6 +22,7 @@ from simple_rpc import Interface, io as simple_rpc_io, simple_rpc as simple_rpc_
 from simple_rpc.protocol import parse_line
 
 from core.const import NOTICE_TYPE
+from core.test_item import TestItemStopped
 from public.prism.api import ResultAPI
 from public.prism.drivers.A4401_BOND import A4401_BOND as bond_module
 from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND as hwdrv_module
@@ -1073,6 +1075,31 @@ def test_rpc_timeout_closes_port(close_raises):
     assert r["result"]["error"].startswith("not connected, ")
     assert "closed after vbat_read timed out" in r["result"]["error"]
     assert rpc.names() == ["vbat_read"]  # version() never reached the port
+
+
+@pytest.mark.parametrize("stop", [TestItemStopped, KeyboardInterrupt])
+@pytest.mark.parametrize("left, closed", [
+    (b'result": 1}\0', False),  # [Unhappy] the next call returned this answer as its own
+    (b'result"', True),  # [Edge] the rest never comes, the port can't be used again
+])
+def test_stopped_call_leaves_no_answer_in_the_port(stop, left, closed):
+    rpc = ClosingRPC(raises={"vbat_read": stop()})
+    port = io.BytesIO(left + (b"" if closed else b"next"))
+
+    def read(size):
+        data = port.read(size)
+        if not data:
+            raise SerialTimeoutException("no answer")
+        return data
+
+    rpc._connection.read = read
+    dev = make_bond(rpc=rpc)
+    with pytest.raises(stop):  # the item still stops
+        dev.vbat_read()
+    assert rpc.closed == closed and (dev.rpc is None) == closed
+    assert port.read() == (b"" if closed else b"next")
+    if closed:
+        assert "closed after vbat_read was stopped" in dev.version()["result"]["error"]
 
 
 def test_struct_error_is_a_failed_response():

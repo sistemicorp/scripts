@@ -3,6 +3,7 @@
 Run from the scripts repo root: python -m pytest tests
 No Teensy hardware is used, the simpleRPC link is replaced with a fake.
 """
+import io
 import itertools
 import json
 import logging
@@ -21,6 +22,7 @@ from simple_rpc import Interface, io as simple_rpc_io, simple_rpc as simple_rpc_
 from simple_rpc.protocol import parse_line
 
 from core.const import NOTICE_TYPE
+from core.test_item import TestItemStopped
 from public.prism.drivers.teensy4 import Teensy4 as teensy_module
 from public.prism.drivers.teensy4 import hwdrv_teensy4 as hwdrv_module
 from public.prism.drivers.teensy4 import hwdrv_teensy4_update as update_module
@@ -337,6 +339,31 @@ def test_rpc_timeout_closes_port(close_raises):
     assert r["result"]["error"].startswith("not connected, ")
     assert "closed after read_gpio timed out" in r["result"]["error"]
     assert [c[0] for c in rpc.calls] == ["read_gpio"]  # version() never reached the port
+
+
+@pytest.mark.parametrize("stop", [TestItemStopped, KeyboardInterrupt])
+@pytest.mark.parametrize("left, closed", [
+    (b'result": 1}\0', False),  # [Unhappy] the next call returned this answer as its own
+    (b'result"', True),  # [Edge] the rest never comes, the port can't be used again
+])
+def test_stopped_call_leaves_no_answer_in_the_port(stop, left, closed):
+    rpc = ClosingRPC(raises={"read_gpio": stop()})
+    port = io.BytesIO(left + (b"" if closed else b"next"))
+
+    def read(size):
+        data = port.read(size)
+        if not data:
+            raise SerialTimeoutException("no answer")
+        return data
+
+    rpc._connection.read = read
+    dev = make_teensy(rpc)
+    with pytest.raises(stop):  # the item still stops
+        dev.read_gpio(5)
+    assert rpc.closed == closed and (dev.rpc is None) == closed
+    assert port.read() == (b"" if closed else b"next")
+    if closed:
+        assert "closed after read_gpio was stopped" in dev.version()["result"]["error"]
 
 
 def test_struct_error_is_a_failed_response():

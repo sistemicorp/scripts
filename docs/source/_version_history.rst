@@ -367,6 +367,10 @@ Bug fixes,
   drivers now lock their port, and skip a port in use, see
   :ref:`prism_drivers:Teensy Ports in Use`
 * [BUGFIX] `teensy4_Update_0.scr` left the Teensy4's port open after the update
+* [BUGFIX] After Prism stopped a test item during a BOND or Teensy4 call (item timeout, Abort-All),
+  every later call returned the answer of the call before it, also for the next DUT, until the
+  script was loaded again.  The answer is now read and dropped, or the port is closed.  Take this
+  into your copy of these drivers
 * [BUGFIX] With a BOND and a Teensy4 on one computer, each driver reported the other board as one to
   update, and `teensy4` used a BOND with firmware 0.2.0 as a Teensy4.  Each now skips the other board
 * [BUGFIX] A Teensy with a sketch that prints text all the time made every BOND and Teensy4 script
@@ -457,7 +461,9 @@ Migration Guide
 * `vdut_read` and `vbat_read` return the error `current over range` above what BOND can measure,
   ~0.4 A with the default 200 mOhm shunts and 1.0 A with 50 mOhm.  With `self.expect()` the item
   ends as `INTERNAL_ERROR`, also when it only checks the voltage.  To check only the voltage, call
-  it without `self.expect()` and use `response["result"]["v"]`.
+  it without `self.expect()` and use `response["result"]["v"]`.  To record a DUT that draws too much
+  as a FAIL with its fail message, do the same with `response["result"].get("ima")`, it is the
+  highest current BOND can measure.  It is `None` when BOND did not answer.
 * A copy of `teensy4_Update_0.scr` that uses the example's `teensy4_P00xx` module must change its
   driver to `public.prism.drivers.teensy4.hwdrv_teensy4_update`.  This driver programs every attached
   Teensy that runs a simpleRPC server, whatever its firmware, except a BOND.  Unplug a jig
