@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.1"
+SERVER_VERSION = "0.6.2"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -39,7 +39,9 @@ Ground every answer in this repo, using the tools:
   (test_item, record, result_api).  Examples are in public/prism/scripts/example.
 - lint_script after writing or changing any .scr or its test code.
 - check_settings for settings.json (it never shows secret values).
-- repo_status for the scripts version and how far the fork is behind Sistemi's scripts.
+- repo_status for the scripts version and how far the fork is behind its own origin and
+  Sistemi's scripts.  When it is behind Sistemi's, the docs in the fork are old: for an update
+  or migration read them with read_doc and ref="<Sistemi remote>/master".
 If the docs and code don't answer a question, say so, and suggest contacting {CONTACT}.
 Don't guess at Prism/Lente internals.
 
@@ -233,6 +235,8 @@ PROMPT_MIGRATE = """\
 Help me migrate my Prism/Lente deployment from version {from_version} to {to_version}.
 
 1. Run repo_status to see my scripts version and whether my fork can take Sistemi's updates.
+   Fix each WARN with me before the merge.  Until the merge is done, read the docs below with
+   read_doc and ref="<Sistemi remote>/master", the ones in my fork are old.
 2. Read docs/source/_version_history.rst: the Upgrading section, and the Migration Guide of
    every version after {from_version} up to {to_version}.
 3. Ask me (numbered) how many Lente and Prism computers I have, whether Lente chains to an
@@ -252,8 +256,7 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
 7. Run the tests of the repo, `python -m pytest tests`, before and after the merge, see
    docs/source/_development.rst Run the Tests and Getting Updates From Sistemi.  Every new
    failure must be explained.  If you can't run the commands of steps 6 and 7, give them to me
-   and ask for the output.  My repo may not have these pages before the merge, then read them
-   online.
+   and ask for the output.
 8. Give me an ordered checklist for my deployment: repo merge and tests, my own admin account
    with SERVERSYNC, settings changes per computer, vendor tools, licence, image tags, staged
    results sent, backup of the results database and the Lente files copied to another computer
@@ -576,13 +579,15 @@ def create_server():
         return _call(pk.list_docs)
 
     @mcp.tool()
-    def read_doc(path: str, section: str = "") -> str:
+    def read_doc(path: str, section: str = "", ref: str = "") -> str:
         """Read a documentation page, or one section of it by heading text.
 
         path: a path from list_docs, for example docs/source/_deployment.rst
         section: optional heading text, for example "Settings.JSON File"
+        ref: optional branch, tag or commit to read it from, for example "scripts/master" for
+            Sistemi's newest docs before they are merged into the fork (as of the last fetch)
         """
-        return _call(pk.read_doc, path, section or None)
+        return _call(pk.read_doc, path, section or None, ref or None)
 
     @mcp.tool()
     def search_docs(query: str, scope: str = "docs", max_results: int = 10) -> str:
@@ -634,8 +639,9 @@ def create_server():
 
     @mcp.tool()
     def repo_status() -> str:
-        """Scripts version, branch, remotes, and how far the repo is behind Sistemi's scripts
-        (from the last fetch)."""
+        """Scripts version, branch, remotes, and how far the repo is from its own origin and from
+        Sistemi's scripts (from the last fetch).  Warns when the version comes from Sistemi's
+        tags, or the branch or main branch is behind origin."""
         return _call(pk.repo_status)
 
     @mcp.prompt(title="Migrate to a new version")

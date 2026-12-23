@@ -102,14 +102,17 @@ example `/mcp__prism-assistant__migrate_version`,
 The tools the AI assistant can use,
 
 * `list_docs`, `read_doc`, `search_docs` - this documentation, and the driver and example
-  READMEs
+  READMEs.  `read_doc` can also read a page from another branch, for example `scripts/master`, to see
+  Sistemi's newest Migration Guide before you merge it
 * `read_file` - read files in your scripts repo
 * `list_scripts`, `lint_script` - your scripts, and the :ref:`_development:Script Lint`
 * `check_settings` - check a `settings.json` for the current version, without showing any
   passwords or keys
 * `list_drivers`, `python_api` - the drivers with their documentation, and the Prism APIs
   used by test code
-* `repo_status` - your scripts version, and how far your fork is behind Sistemi's scripts
+* `repo_status` - your scripts version, and how far your fork is behind its own `origin` and Sistemi's
+  scripts.  It warns when your version comes from Sistemi's tags, or when your branch or main branch
+  misses commits of `origin`.  It uses your last `git fetch`
 
 
 What the Assistant Is Told

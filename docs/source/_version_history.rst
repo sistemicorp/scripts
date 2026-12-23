@@ -303,6 +303,9 @@ screenshots.
 * The Prism Assistant's `migrate_version` prompt also covers the backup, station enrolment, a cloud
   Lente, the drivers changed in your fork and the tests of the repo, and `plan_deployment`
   follows the :doc:`Installation Guide <install_guide>` (Prism Assistant 0.6.1)
+* The Prism Assistant helps more when you merge Sistemi's updates into your fork: it can read
+  Sistemi's newest docs before the merge, and warns when your version comes from Sistemi's tags or your
+  branch misses commits of your own `origin` (Prism Assistant 0.6.2)
 * `nrfprog` and `stlinkv3mods` stop the programmer tool after `timeout_s` (default 60 s), the
   call returns return code 124.  A hung `nrfjprog` or `STM32_Programmer_CLI` held the channel
 
