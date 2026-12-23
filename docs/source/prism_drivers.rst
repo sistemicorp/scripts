@@ -95,6 +95,10 @@ does.  A driver can set `play_poll_sec` to change this, from 0.2 to 2 seconds, f
 restarts sooner after the jig closes.  A value outside the range is logged and set to the nearest
 limit, and a value that is not a number is logged and the default of 1 second is used.
 
+`show_pass_fail` and `show_msg` are how the operator sees the result, they look at the jig and not at the Test
+Portal.  Set at least `show_pass_fail` for a production jig, see
+:ref:`Operator Indicators <_jigs:Operator Indicators>`.
+
 
 Shared Drivers
 --------------
@@ -162,7 +166,7 @@ Hardware in Use
 ~~~~~~~~~~~~~~~
 
 Prism can run more than one script at the same time, up to `max_runners` in `settings.json`
-(see :ref:`settings.json <deploy-settings-file>`).  A script takes all the hardware its drivers
+(see :doc:`settings.json <settings_json>`).  A script takes all the hardware its drivers
 find, so a second script must find other hardware, or it fails to load.
 
 * A driver that holds its device open, like a serial port, opens it exclusively, see
@@ -561,7 +565,7 @@ tests firmware in CI.  There is no hardware, Prism has the web server.
 * Driver type: `REST`
 * `{"name": <str>, "channels": <#>}` - `name` is required, clients use it as the target.
   `channels` is 1 to 8, default 1, the same as the script's other drivers.
-* The API is off until `rest_api_token` is set in :ref:`settings.json <deploy-settings-file>`.
+* The API is off until `rest_api_token` is set in :doc:`settings.json <settings_json>`.
   With plain HTTP the token can be read on the network, so `use_https` is recommended.
 * Each target is claimed as `rest:<name>`, see `Hardware in Use`_.
 * Clients use HTTP, or the command line client `prism_rest_cli.py`.  See

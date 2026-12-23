@@ -65,9 +65,10 @@
       "enable": true,
       "rules": [
         // free format: <value> [MB|GB|%]
-        {"free": "10%",    "level": "Critical"},
-        {"free": "100 MB", "level": "Error"},
-        {"free": "200 MB", "level": "Warn"}
+        // most severe first, the first rule that matches is used
+        {"free": "5%",  "level": "Critical"},
+        {"free": "10%", "level": "Error"},
+        {"free": "20%", "level": "Warn"}
       ]
     }
   },
@@ -123,7 +124,7 @@
       // !! This user/pw must match your postgres deployment too,
       "user": "postgres",
       "pw": "qwerty",
-      // ip address of the postgres database, use `127.0.0.1` if locahost
+      // ip address of the postgres database, use `127.0.0.1` if localhost
       "ip": "127.0.0.1"
     }
   }

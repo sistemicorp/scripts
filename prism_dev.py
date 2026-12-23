@@ -1,7 +1,7 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
 """
-Sistemi Corporation, copyright, all rights reserved, 2019-2025
+Sistemi Corporation, copyright, all rights reserved, 2019-2026
 Martin Guthrie
 
 """
@@ -467,13 +467,14 @@ def parse_args():
     epilog = """
 Usage examples:
     python prism_dev.py --script ./public/prism/scripts/example/prod_v0/prod_0.scr
+    python prism_dev.py --script ./public/prism/scripts/example/first_test/P001_BLT_00.scr
     python prism_dev.py --lint --script ./public/prism/scripts/example/prod_v0/prod_1.scr
-    python prism_dev.py --script ./public/prism/scripts/example/BOND_v0/bond_update_0.scr \
+    python prism_dev.py --script ./public/prism/scripts/example/BOND_v0/bond_update_0.scr \\
         --sub BondName=EXAMPLE
 
 Exit code 0 if the result is PASS (and --result-scan finds no errors), else 1.
 
-Sistemi Corporation, copyright, all rights reserved, 2019-2025
+Sistemi Corporation, copyright, all rights reserved, 2019-2026
     """
     parser = argparse.ArgumentParser(description='prism_dev',
                                      formatter_class=argparse.RawDescriptionHelpFormatter,

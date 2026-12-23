@@ -1,6 +1,8 @@
 Scripts
 =======
 
+This page describes every part of a script.  For a first look, see :doc:`Your First Test <first_test>`.
+
 ``Scripts``
 
 * define the test sequence and operating modes of the test being run
@@ -59,7 +61,7 @@ Here is a full example of what `subs` section could look like (taken from exampl
     //                           Start Testing enables after a successful Validate
     //   "choices": [<choice1>, <choice2>, ...],  // only for widget == select
     //   "default": <default>,
-    //   "subs": // inner dependant subs
+    //   "subs": // inner dependent subs
     //           { <key1> : { "subs_name1": {"val": <>, "type": "<str|num>" }, ...},
     //             <key2> : { "subs_name1": {"val": <>, "type": "<str|num>" }, ...}
     //           }
@@ -76,7 +78,7 @@ Here is a full example of what `subs` section could look like (taken from exampl
       "title": "Location",
       "type" : "str", "widget": "select", "choices": ["canada/ontario/milton",
                                                       "us/newyork/buffalo"],
-      // inner dependant substitutions based on user input
+      // inner dependent substitutions based on user input
       "subs" : {"canada/ontario/milton": { "TST010Min": { "val": 0.1, "type": "num" }},
                 "us/newyork/buffalo":    { "TST010Min": { "val": 0.2, "type": "num" }}
       }
@@ -181,9 +183,11 @@ info
 This section is a list of fields that correspond to fields that exist in the backend database and are typically
 used for database searches.
 
-You cannot add or delete fields from this section.  If there are missing fields, an error will occur downstream as the
-result record is checked to have these fields.  New fields can be added, but that requires a request to customize
-the backend database.  See TBD.
+You cannot add or delete fields from this section, the script linter shows an error.  To store something
+else with a result,
+
+* a value to search for, such as a serial number, is a key, see :doc:`Traceability <_traceability>`
+* any other value is a measurement, see :ref:`prism_programs:Measurements`
 
 Note that the example here, two fields are using the `subs` section to get their values from the Operator
 in the Test Configuration page.
@@ -326,11 +330,11 @@ See ``public/prism/scripts/example/prod_v0/tst00xx.py`` for usage.
   * ``id`` - A unique identifier of the test, which is also the Python (class) function name in `module`.
   * ``enable`` - `true` or `false`, can be omitted if always enabled
   * ``timeout`` - seconds allowed for this test item, overrides ``options`` ``timeout``
-  * ``fail`` - a list of failure messages to present to the Operator and to store in the result database
+  * ``fail`` - a list of failure messages to show in the Test Portal and to store in the result database
 
     * These failure modes are accessed programmatically by your test code
     * ``fid`` - a unique ID for this failure mode
-    * ``msg`` - message to show operator, at most 64 characters, a short hint like
+    * ``msg`` - message for the supervisor or repair technician, at most 64 characters, a short hint like
       ``"3V_OUT low: check U7 R49"``
     * the test code attaches it to the result when a measurement fails, with
       ``ctx.record.measurement(..., fail=ctx.item.fail[0])``, see
@@ -385,7 +389,7 @@ A good script looks like this,
   reads every number on the line as a limit.  The test code passes only that limit,
   ``ctx.record.measurement(..., max=ctx.item.max)``
 * a comment says why a test is disabled
-* a ``fail`` message is a terse hint for the operator or repair technician, at most 64
+* a ``fail`` message is a terse hint for the supervisor or repair technician, at most 64
   characters, like ``"3V_OUT low: check U7 R49"``.  Not the full list of parts a test covers,
   that belongs in the coverage analysis, see :ref:`_coverage:PCBA Test Coverage`
 * the same test may run more than once, with a different ``name``, when only the limits change,
@@ -457,7 +461,8 @@ file or class, other than the drivers and the Prism APIs.  So,
   and ``self.log_bullet(bullet)``, with the measurement name written out in full.  The units
   are the ``ResultAPI.UNIT_*`` constants in ``public/prism/api.py``: write the constant in each
   call (``ResultAPI.UNIT_MILLIVOLTS``), with no map, alias or short names of your own for them.
-  Every measurement is followed by ``self.log_bullet(bullet)``, so the operator sees it
+  Every measurement is followed by ``self.log_bullet(bullet)``, so it shows
+  in the Test Portal log and is saved with the result
 * record a check that passes or fails, such as a DUT line that must be low, as a bool that is
   ``True`` when the check passes, named after the passing state,
   ``ctx.record.measurement("T304a_dsr_off", r["dsr"] is False, ResultAPI.UNIT_BOOLEAN)``.  Don't
@@ -537,6 +542,7 @@ Don't,
 
 
 
-.. [1] ``Scripts`` CAN BE LOCKED DOWN so that a production user cannot change them.  Locking down the Prism is covered TBD.
+.. [1] ``Scripts`` can be locked down.  With manifest checking, Prism does not load a script when a file was
+   changed on the station, see :ref:`Manifest Checking <_security:Manifest Checking>`.
 
 
