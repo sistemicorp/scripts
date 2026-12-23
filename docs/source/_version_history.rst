@@ -443,6 +443,8 @@ Bug fixes,
 * [BUGFIX] Script linter: an item that ends in the `try` or `except`, with a `finally` that only
   cleans up, was refused with `can return without item_end()`.  A script without a `config` section
   crashed the linter, it now reports the missing section
+* Script linter: a test module that imports a ``public.`` module that does not exist, for example a
+  library removed from your fork, is an error, see :ref:`_development:Script Lint`
 * [BUGFIX] `prism_dev.py` ran a module that is disabled with `"enable": false` in its `options`, and
   crashed when a test has no `options`, or when the text typed at a button prompt is not a number.
   That text now counts as a timeout, like a number out of range

@@ -18,6 +18,7 @@ left over is an error).
 """
 import ast
 import difflib
+import glob
 import os
 import re
 import sys
@@ -61,6 +62,8 @@ ITEM_RESULTS = (ResultAPI.RECORD_RESULT_PASS, ResultAPI.RECORD_RESULT_FAIL,
 # TestItem methods that let a timeout or abort stop a loop
 STOPPABLE_CALLS = ("sleep", "check_abort", "input_button", "input_textbox")
 DICT_METHODS = ("get", "keys", "items", "values")
+PUBLIC_PACKAGE = "public"  # only imports of the repo's own code are checked
+COMPILED_MODULES = (".pyc", ".*so", ".*pyd")  # file name endings, glob patterns
 ITEM_START = "item_start"
 ITEM_END = "item_end"
 NEXT_ARG = "_next"
@@ -389,6 +392,50 @@ def _module_file(module, root):
     return None
 
 
+def _import_found(module, root):
+    """True if module is a folder, a .py file or a compiled module, without importing it."""
+    if _module_file(module, root) is not None:
+        return True
+    for base in [root or os.getcwd()] + sys.path:
+        path = os.path.join(base, *module.split("."))
+        if os.path.isdir(path):
+            return True
+        if any(glob.glob(glob.escape(path) + end) for end in COMPILED_MODULES):
+            return True
+    return False
+
+
+def _is_plain_folder(module, root):
+    """True if module is only a folder, so a name imported from it must be a module."""
+    return (_import_found(module, root) and _module_file(module, root) is None
+            and _module_file(module + ".__init__", root) is None
+            and not _import_found(module + ".__init__", root))
+
+
+def _lint_imports(tree, path, root, out):
+    """Check that each "public." module imported by a test module exists.
+    - an import in a try with an except is skipped, the code handles that it is missing
+    """
+    optional = {id(n) for t in ast.walk(tree) if isinstance(t, ast.Try) and t.handlers
+                for stmt in t.body for n in ast.walk(stmt)}
+    for node in ast.walk(tree):
+        if id(node) in optional:
+            continue
+        if isinstance(node, ast.Import):
+            modules = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            modules = [node.module]
+            if node.module.split(".")[0] == PUBLIC_PACKAGE and _is_plain_folder(node.module, root):
+                modules = ["{}.{}".format(node.module, a.name) for a in node.names
+                           if a.name != "*"]
+        else:
+            continue
+        for module in modules:
+            if module.split(".")[0] == PUBLIC_PACKAGE and not _import_found(module, root):
+                out.append(Finding(LEVEL_ERROR, "{}:{}".format(_rel(path), node.lineno),
+                                   "imported module {} not found".format(module)))
+
+
 def _lint_code(script, root, out):
     items_after = []  # (test_idx, item_idx, id) in run order, for _next
     for t_idx, test in enumerate(script["tests"]):
@@ -439,6 +486,7 @@ def _parse_module(module, root, where, out):
     except (OSError, SyntaxError, ValueError) as e:
         out.append(Finding(LEVEL_ERROR, where, "cannot parse {}: {}".format(path, e)))
         return None
+    _lint_imports(tree, path, root, out)
     klass = module.split(".")[-1]
     classes = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == klass]
     if not classes:
