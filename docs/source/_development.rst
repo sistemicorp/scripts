@@ -4,6 +4,9 @@ Development
 This page describes how to set up your own development: a repo for your scripts, the Python environment,
 and the tools.  To write a first test before that, see :doc:`Your First Test <first_test>`.
 
+An AI assistant can help you write, lint and review tests, see :doc:`Prism Assistant <_assistant>` for how
+to install and run it.
+
 Your Own Git Repo
 *****************
 

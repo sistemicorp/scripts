@@ -38,7 +38,10 @@ Start Here
        :doc:`Travellers <prism_travellers>`
    * - Write tests for your product
      - :doc:`Your First Test <first_test>`, :doc:`Scripts <prism_scripts>`,
-       :doc:`Programs <prism_programs>`, :doc:`Prism Assistant <_assistant>`
+       :doc:`Programs <prism_programs>`
+   * - Get help from an AI assistant
+     - :doc:`Prism Assistant <_assistant>`, how to install and run it, for writing tests, deployment and
+       upgrades
 
 Questions?  Email info@sistemi.ca.
 
