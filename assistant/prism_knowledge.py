@@ -39,6 +39,9 @@ DEFAULT_MAX_RESULTS = 10
 SNIPPET_LINES = 3
 GIT_TIMEOUT_S = 10
 MIN_TERM_LEN = 2
+GIT_REF_RE = r"^[A-Za-z0-9_][\w./-]*$"  # a branch, tag or commit, never an option or a range
+NO_TAGS = "--no-tags"
+MAIN_BRANCHES = ("main", "master")
 
 # never returned by read_file, matched on the repo relative path
 DENY_DIRS = (".git", ".venv", ".venv312", "venv", "log", "public/log", "public/result",
@@ -91,6 +94,10 @@ class KnowledgeError(Exception):
     pass
 
 
+class MissingFileError(KnowledgeError):
+    pass
+
+
 def repo_root():
     return os.path.abspath(os.environ.get(REPO_ENV, DEFAULT_REPO))
 
@@ -120,7 +127,7 @@ def resolve(path, root=None, check_deny=True):
     if check_deny and _denied(rel):
         raise KnowledgeError(f"{rel}: not readable by the assistant (secret or generated file)")
     if not os.path.exists(full):
-        raise KnowledgeError(f"{rel}: does not exist")
+        raise MissingFileError(f"{rel}: does not exist")
     return full
 
 
@@ -214,17 +221,74 @@ def list_docs(root=None):
     return "\n".join(out)
 
 
-def read_doc(path, section=None, root=None):
+def _sistemi_remote(root):
+    """ Name of the remote that points to Sistemi's scripts repo, or None
+    """
+    remotes, _ = _git(root, "remote", "-v")
+    for line in (remotes or "").splitlines():
+        name, url = line.split()[:2]
+        if re.search(SISTEMI_REMOTE_RE, url):
+            return name
+    return None
+
+
+def _read_text_at(root, path, ref):
+    """ A file of another branch, tag or commit, with the same limits as resolve()
+    :return: (repo relative path, text)
+    """
+    if not re.match(GIT_REF_RE, ref) or ".." in ref:
+        raise KnowledgeError(f"{ref}: not a branch, tag or commit")
+    rel = os.path.normpath(path).replace(os.sep, "/")
+    if os.path.isabs(rel) or rel.split("/")[0] == "..":
+        raise KnowledgeError(f"{path}: outside the scripts repo")
+    if _denied(rel):
+        raise KnowledgeError(f"{rel}: not readable by the assistant (secret or generated file)")
+    commit, _ = _git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    if not commit:
+        raise KnowledgeError(f"{ref}: no such branch, tag or commit here, it may need a "
+                             "'git fetch' first")
+    blob = f"{commit}:{rel}"
+    kind, _ = _git(root, "cat-file", "-t", blob)
+    if kind != "blob":
+        raise MissingFileError(f"{rel}: does not exist in {ref}")
+    size, _ = _git(root, "cat-file", "-s", blob)
+    if int(size) > MAX_FILE_BYTES:
+        raise KnowledgeError(f"{rel}: larger than {MAX_FILE_BYTES} bytes")
+    text, err = _git(root, "show", blob)
+    if text is None:
+        raise KnowledgeError(f"{rel}: {err}")
+    return rel, text
+
+
+def _upstream_hint(root):
+    """ Where to look for a page or section that this repo doesn't have (yet)
+    """
+    sistemi = _sistemi_remote(root)
+    if sistemi is None:
+        return ("It may be in a newer version of Sistemi's scripts, see the online docs, "
+                + ONLINE_DOCS.format("index"))
+    return ("It may be in a newer version of Sistemi's scripts, try "
+            f"ref=\"{sistemi}/{UPSTREAM_BRANCH}\" (as of the last 'git fetch {sistemi}')")
+
+
+def read_doc(path, section=None, ref=None, root=None):
     """ A doc page, or one section of it (heading text, case insensitive)
+    - ref reads it from another branch, tag or commit, such as scripts/master
     """
     root = root or repo_root()
-    full = resolve(path, root)
-    rel = _rel(full, root)
-    text = _read_text(full)
+    hint = "" if ref else ". " + _upstream_hint(root)
+    if ref:
+        rel, text = _read_text_at(root, path, ref)
+    else:
+        try:
+            full = resolve(path, root)
+        except MissingFileError as e:
+            raise MissingFileError(f"{e}{hint}")
+        rel, text = _rel(full, root), _read_text(full)
     is_rst = rel.endswith(".rst")
     lines = text.splitlines()
     url = _online_url(rel)
-    header = f"# {rel}" + (f"\nOnline: {url}" if url else "")
+    header = f"# {rel}" + (f" (from {ref})" if ref else "") + (f"\nOnline: {url}" if url else "")
     if not section:
         return header + "\n\n" + text
 
@@ -241,7 +305,7 @@ def read_doc(path, section=None, root=None):
         return header + f"\nSection: {title}\n\n" + "\n".join(lines[idx:end])
 
     titles = ", ".join(t for _, _, t in heads)
-    raise KnowledgeError(f"{rel}: no section '{section}', sections are: {titles}")
+    raise KnowledgeError(f"{rel}: no section '{section}', sections are: {titles}{hint}")
 
 
 def _terms(query):
@@ -561,8 +625,8 @@ def python_api(target, include_private=False, root=None):
 
 def _git(root, *args):
     try:
-        r = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True,
-                           timeout=GIT_TIMEOUT_S)
+        r = subprocess.run(["git", "-C", root] + list(args), capture_output=True,
+                           encoding="utf-8", errors="replace", timeout=GIT_TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, str(e)
     if r.returncode != 0:
@@ -574,8 +638,75 @@ def _strip_credentials(url):
     return re.sub(r"//[^/@]+@", "//", url)
 
 
+def _ahead_behind(root, ref, base="HEAD"):
+    """ :return: (commits base has and ref hasn't, commits ref has and base hasn't), or None """
+    counts, _ = _git(root, "rev-list", "--left-right", "--count", f"{base}...{ref}")
+    return tuple(int(n) for n in counts.split()) if counts else None
+
+
+def _origin_main(root):
+    """ The main branch of origin, such as origin/main, or None
+    """
+    head, _ = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    for ref in [head] + [f"origin/{b}" for b in MAIN_BRANCHES]:
+        if ref and _git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/{ref}")[0]:
+            return ref
+    return None
+
+
+def _origin_status(root, branch):
+    """ The current branch against its upstream, and the main branch against origin
+    - a branch made from an old main repeats old merges and misses the fork's newer commits
+    """
+    out = []
+    upstream, _ = _git(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+    counts = _ahead_behind(root, upstream) if upstream else None
+    if counts:
+        out.append(f"vs {upstream}, the upstream of {branch} (last fetch): {counts[0]} commits "
+                   f"ahead, {counts[1]} behind")
+    else:
+        out.append(f"{branch} has no upstream branch")
+
+    main_ref = _origin_main(root)
+    if main_ref is None:
+        return out
+    main = main_ref.split("/", 1)[1]
+    counts = _ahead_behind(root, main_ref, f"refs/heads/{main}")
+    if counts and counts[1]:
+        out.append(f"{LEVEL_WARN} local {main} is {counts[1]} commits behind {main_ref}, update it "
+                   f"before you make a branch from it: git checkout {main} && git pull")
+    counts = _ahead_behind(root, main_ref)
+    if branch != main and counts and counts[1]:
+        out.append(f"{LEVEL_WARN} {branch} misses {counts[1]} commits of {main_ref}.  For a branch "
+                   f"that merges Sistemi's updates, start again from an up to date {main}")
+    return out
+
+
+def _tag_status(root, sistemi):
+    """ Warn when the version of a fork comes from Sistemi's tags
+    - a tag on one of Sistemi's commits is taken as Sistemi's, this needs no network
+    """
+    if sistemi == "origin":  # a clone of Sistemi's repo, not a fork
+        return []
+    out = []
+    see = "see docs/source/_development.rst 'Getting Updates From Sistemi'"
+    tag, _ = _git(root, "describe", "--tags", "--abbrev=0")
+    if tag:
+        on_sistemi, _ = _git(root, "merge-base", "--is-ancestor", f"refs/tags/{tag}",
+                             f"{sistemi}/{UPSTREAM_BRANCH}")
+        if on_sistemi is not None:
+            out.append(f"{LEVEL_WARN} the version comes from tag {tag}, which is on one of "
+                       "Sistemi's commits, so it is probably Sistemi's tag and not your version.  "
+                       f"Delete Sistemi's tags and make your own V.v tag, {see}")
+    tagopt, _ = _git(root, "config", "--get", f"remote.{sistemi}.tagopt")
+    if tagopt != NO_TAGS:
+        out.append(f"{LEVEL_WARN} 'git fetch {sistemi}' also gets Sistemi's tags, turn it off: "
+                   f"git config remote.{sistemi}.tagopt {NO_TAGS}, {see}")
+    return out
+
+
 def repo_status(root=None):
-    """ Scripts version, branch, remotes, and how far behind Sistemi's scripts it is
+    """ Scripts version, branch, remotes, and how far it is from origin and Sistemi's scripts
     - uses only what was last fetched, it does not fetch
     """
     root = root or repo_root()
@@ -592,26 +723,28 @@ def repo_status(root=None):
         out.append(f"uncommitted changes: {len(status.splitlines())} files")
 
     remotes, _ = _git(root, "remote", "-v")
-    sistemi = None
     for line in (remotes or "").splitlines():
-        if not line.endswith("(fetch)"):
-            continue
-        name, url = line.split()[:2]
-        out.append(f"remote {name}: {_strip_credentials(url)}")
-        if re.search(SISTEMI_REMOTE_RE, url):
-            sistemi = name
+        if line.endswith("(fetch)"):
+            name, url = line.split()[:2]
+            out.append(f"remote {name}: {_strip_credentials(url)}")
+    if branch:
+        out += _origin_status(root, branch)
+
+    sistemi = _sistemi_remote(root)
     if sistemi is None:
         out.append("No remote points to sistemicorp/scripts, so Sistemi updates can't be "
                    "merged, see docs/source/_development.rst 'Getting Updates From Sistemi'.")
         return "\n".join(out)
 
     ref = f"{sistemi}/{UPSTREAM_BRANCH}"
-    counts, err = _git(root, "rev-list", "--left-right", "--count", f"HEAD...{ref}")
+    counts = _ahead_behind(root, ref)
     if counts:
-        ahead, behind = counts.split()
-        out.append(f"vs {ref} (last fetch): {ahead} commits ahead, {behind} behind")
+        out.append(f"vs {ref} (last fetch): {counts[0]} commits ahead, {counts[1]} behind")
         last, _ = _git(root, "log", "-1", "--format=%cs %s", ref)
         out.append(f"{ref} last commit: {last}")
+        if counts[1]:
+            out.append(f"The docs in this repo are older than Sistemi's, read the newest with "
+                       f"read_doc and ref=\"{ref}\"")
     else:
-        out.append(f"{ref}: {err}, run 'git fetch {sistemi}'")
-    return "\n".join(out)
+        out.append(f"{ref}: not fetched yet, run 'git fetch {sistemi}'")
+    return "\n".join(out + _tag_status(root, sistemi))

@@ -75,6 +75,15 @@ def test_migrate_prompt_covers_deployment_and_fork():
     # lint alone does not find a broken merge
     assert "python -m pytest tests" in text
     assert "/master...HEAD -- public/prism/drivers" in text
+    assert 'ref="<Sistemi remote>/master"' in text  # the fork's docs are old before the merge
+
+
+def test_read_doc_tool_takes_a_ref():
+    async def go(c):
+        return await c.call_tool("read_doc", {"path": "README.md", "ref": "HEAD"})
+    r = run(go)
+    assert not r.is_error
+    assert "from HEAD" in r.content[0].text
 
 
 def test_deploy_prompt_reads_install_and_cloud_docs():

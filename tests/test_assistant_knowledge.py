@@ -4,6 +4,7 @@ Run from the scripts repo root: python -m pytest tests
 Most tests build a small scripts repo in tmp_path, so they don't depend on the docs.
 """
 import os
+import subprocess
 import sys
 import textwrap
 
@@ -298,3 +299,121 @@ def test_repo_status_without_sistemi_remote(repo):
 
 def test_strip_credentials():
     assert pk._strip_credentials("https://user:tok@github.com/a/b") == "https://github.com/a/b"
+
+
+def git(root, *args):
+    r = subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t",
+                        "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                        "-c", "tag.gpgsign=false"] + list(args),
+                       capture_output=True, text=True, check=True)
+    return r.stdout.strip()
+
+
+def commit(root, rel, text):
+    write(str(root), rel, text)
+    git(root, "add", "-f", rel)
+    git(root, "commit", "-q", "-m", rel)
+
+
+@pytest.fixture
+def fork(tmp_path):
+    """ A fork with its own tag 1.0, its origin, and Sistemi's repo with tag 0.8 as remote
+    'scripts'.  Sistemi has one page and section that the fork has not merged yet. """
+    sistemi, origin, root = (tmp_path / "sistemicorp" / "scripts", tmp_path / "origin.git",
+                             tmp_path / "fork")
+    sistemi.mkdir(parents=True)
+    git(sistemi, "init", "-q", "-b", "master")
+    commit(sistemi, "docs/source/page.rst", "Page\n####\n\nOld\n***\n\nold text\n")
+    git(sistemi, "tag", "0.8")
+    git(tmp_path, "clone", "-q", "--bare", str(sistemi), str(origin))
+    git(origin, "tag", "-d", "0.8")
+    git(tmp_path, "clone", "-q", str(origin), str(root))
+    commit(root, "mine.txt", "mine")
+    git(root, "tag", "1.0")
+    git(root, "push", "-q", "origin", "master")
+    commit(sistemi, "docs/source/page.rst",
+           "Page\n####\n\nOld\n***\n\nold text\n\nNew\n***\n\nnew \u2126 text\n")
+    commit(sistemi, "docs/source/new.rst", "New Page\n########\n")
+    commit(sistemi, "public/settings.json", '{"site_key": "secret"}')
+    git(root, "remote", "add", "--no-tags", "scripts", str(sistemi))
+    git(root, "fetch", "-q", "scripts")
+    return root
+
+
+def test_read_doc_from_sistemi_before_the_merge(fork):
+    out = pk.read_doc("docs/source/page.rst", "new", ref="scripts/master", root=str(fork))
+    assert "from scripts/master" in out
+    assert "new \u2126 text" in out
+    assert "old text" not in out
+
+
+@pytest.mark.parametrize("path, section", [("docs/source/new.rst", None),
+                                           ("docs/source/page.rst", "New")])
+def test_read_doc_missing_points_to_sistemi(fork, path, section):
+    """[Unhappy] a page, or a section, that the fork has not merged yet"""
+    with pytest.raises(pk.KnowledgeError, match='ref="scripts/master"'):
+        pk.read_doc(path, section, root=str(fork))
+
+
+def test_read_doc_missing_without_sistemi_remote(repo):
+    """[Unhappy] no remote to read from, so the online docs"""
+    with pytest.raises(pk.KnowledgeError, match="does not exist.*online docs"):
+        pk.read_doc("docs/source/nope.rst", root=repo)
+
+
+@pytest.mark.parametrize("path, ref, match", [
+    ("public/settings.json", "scripts/master", "not readable by the assistant"),
+    ("docs/../public/settings.json", "scripts/master", "not readable by the assistant"),
+    ("../x", "scripts/master", "outside the scripts repo"),
+    ("/etc/passwd", "scripts/master", "outside the scripts repo"),
+    ("docs/source/page.rst", "--output=x", "not a branch"),
+    ("docs/source/page.rst", "HEAD:public/settings.json", "not a branch"),
+    ("docs/source/page.rst", "nope/master", "git fetch"),
+    ("docs/source/nope.rst", "scripts/master", "does not exist in scripts/master"),
+    ("docs/source", "scripts/master", "does not exist in scripts/master"),
+])
+def test_read_doc_ref_refuses(fork, path, ref, match):
+    """[Unhappy] a ref gives no way around the rules for secrets and paths"""
+    with pytest.raises(pk.KnowledgeError, match=match):
+        pk.read_doc(path, ref=ref, root=str(fork))
+
+
+def test_repo_status_good_fork(fork):
+    out = pk.repo_status(root=str(fork))
+    assert "vs origin/master, the upstream of master (last fetch): 0 commits ahead, 0 behind" in out
+    assert "vs scripts/master (last fetch): 1 commits ahead, 3 behind" in out
+    assert 'ref="scripts/master"' in out
+    assert "WARN" not in out
+
+
+def test_repo_status_warns_of_sistemi_tags(fork):
+    """[Unhappy] the remote was added without --no-tags, and the fork has no tag of its own"""
+    git(fork, "tag", "-d", "1.0")
+    git(fork, "config", "--unset", "remote.scripts.tagopt")
+    git(fork, "fetch", "-q", "--tags", "scripts")
+    out = pk.repo_status(root=str(fork))
+    assert "WARN the version comes from tag 0.8" in out
+    assert "git config remote.scripts.tagopt --no-tags" in out
+
+
+def test_repo_status_warns_of_old_main_and_sync_branch(fork):
+    """[Unhappy] a sync branch made from a local master that was not pulled"""
+    git(fork, "reset", "-q", "--hard", "HEAD~1")
+    out = pk.repo_status(root=str(fork))
+    assert "WARN local master is 1 commits behind origin/master" in out
+    assert "misses" not in out
+    git(fork, "checkout", "-q", "-b", "scripts-sync")
+    out = pk.repo_status(root=str(fork))
+    assert "scripts-sync has no upstream branch" in out
+    assert "WARN local master is 1 commits behind origin/master" in out
+    assert "WARN scripts-sync misses 1 commits of origin/master" in out
+
+
+def test_repo_status_clone_of_sistemi(fork):
+    """[Edge] a clone of Sistemi's repo, not a fork, its tags are right"""
+    git(fork, "remote", "remove", "origin")
+    git(fork, "remote", "rename", "scripts", "origin")
+    git(fork, "fetch", "-q", "--tags", "origin")
+    out = pk.repo_status(root=str(fork))
+    assert "vs origin/master (last fetch)" in out
+    assert "tag" not in out
