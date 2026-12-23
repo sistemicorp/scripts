@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.0"
+SERVER_VERSION = "0.6.1"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -236,13 +236,30 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
 2. Read docs/source/_version_history.rst: the Upgrading section, and the Migration Guide of
    every version after {from_version} up to {to_version}.
 3. Ask me (numbered) how many Lente and Prism computers I have, whether Lente chains to an
-   upstream Lente, whether I use HTTPS, and which drivers my scripts use.
+   upstream Lente, whether Lente is in the cloud and how the stations reach it (VPN, proxy or
+   open to the internet), whether I use HTTPS, the Docker version of each computer, which
+   accounts are not demo users, and which drivers my scripts use.  For a Lente in the cloud
+   read docs/source/lente_cloud.rst, Upgrade a Cloud Lente.
 4. Run check_settings on my settings.json files (public/settings.json and any under deploy/).
 5. Lint each of my scripts with lint_script, skipping public/prism/scripts/example.
    Note the test code that still checks driver responses or failed measurements by hand, it
    can move to self.expect() and fail= with the migrate_test_code prompt.
-6. Give me an ordered checklist for my deployment: repo merge, settings changes per computer,
-   vendor tools, licence, image tags, and the order to upgrade Lente and the Prisms.
+   0 lint errors does not mean the merge is good, lint does not import the code.
+6. List the Sistemi drivers that my fork changed or deleted, a merge can break them without a
+   conflict: `git diff --stat <Sistemi remote>/master...HEAD -- public/prism/drivers` (three
+   dots), after a `git fetch` of that remote.  For each one of Sistemi's drivers in the list,
+   compare it with Sistemi's version.
+7. Run the tests of the repo, `python -m pytest tests`, before and after the merge, see
+   docs/source/_development.rst Run the Tests and Getting Updates From Sistemi.  Every new
+   failure must be explained.  If you can't run the commands of steps 6 and 7, give them to me
+   and ask for the output.  My repo may not have these pages before the merge, then read them
+   online.
+8. Give me an ordered checklist for my deployment: repo merge and tests, my own admin account
+   with SERVERSYNC, settings changes per computer, vendor tools, licence, image tags, staged
+   results sent, backup of the results database and the Lente files copied to another computer
+   (before the new Lente starts, it changes the database), the order to upgrade Lente and the
+   Prisms, enrolment of every station when the Migration Guide asks for it, then Sync Users,
+   and how to go back with the backup.
 """
 
 PROMPT_TEST_SCRIPT = """\
@@ -477,16 +494,22 @@ and test versions.
 PROMPT_DEPLOY = """\
 Help me plan and install my Prism/Lente deployment.
 
-1. Read docs/source/_system.rst, _deployment.rst (including Typical Deployment and Settings),
-   _security.rst and the IP Addressing section of _prodplan.rst.
+1. Read docs/source/install_guide.rst, which has the install steps in order, then _system.rst,
+   _deployment.rst (including Typical Deployment and Settings), _security.rst and the IP
+   Addressing section of _prodplan.rst.
 2. Ask me (numbered) how many production lines, test stations and factories I have, whether
    results must reach a cloud or head office Lente, and whether the LAN has internet access.
+   If a Lente is in the cloud, read docs/source/lente_cloud.rst and ask how the stations will
+   reach it: a VPN for Prism stations and users, the proxy for browser stations.  Never
+   propose opening port 6595 or 5432 to the internet, or the Postgres command of the demo
+   pages.
    Ask if any tests run without an operator, they can use headless mode instead of the Prism
    GUI, see docs/source/prism_headless.rst.
 3. Propose the computers, the Lente hierarchy, IP addresses, image tags, and which settings
    are the same on every computer (site_key).
-4. Give me the install steps for Lente, then for each Prism with its enrolment, and use
-   check_settings on my settings files.
+4. Give me the install steps for Lente, then for each Prism with its enrolment, following
+   install_guide.rst, and use check_settings on my settings files.  Include the backup of the
+   results database and the Lente files, and for a cloud Lente the VPN and firewall first.
 """
 
 PROMPT_PRISM_COMPUTER = """\

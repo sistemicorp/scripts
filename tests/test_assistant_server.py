@@ -64,6 +64,39 @@ def test_migrate_prompt_has_versions():
     assert "_version_history.rst" in text
 
 
+def test_migrate_prompt_covers_deployment_and_fork():
+    async def go(c):
+        return await c.get_prompt("migrate_version", {})
+    text = run(go).messages[0].content.text
+    assert "lente_cloud.rst" in text
+    assert "backup of the results database" in text
+    assert "enrolment of every station" in text
+    assert "SERVERSYNC" in text
+    # lint alone does not find a broken merge
+    assert "python -m pytest tests" in text
+    assert "/master...HEAD -- public/prism/drivers" in text
+
+
+def test_deploy_prompt_reads_install_and_cloud_docs():
+    async def go(c):
+        return await c.get_prompt("plan_deployment", {})
+    text = run(go).messages[0].content.text
+    assert "install_guide.rst" in text
+    assert "lente_cloud.rst" in text
+    assert "Never\n   propose opening port 6595 or 5432 to the internet" in text
+
+
+@pytest.mark.parametrize("page, section", [
+    ("lente_cloud.rst", "Upgrade a Cloud Lente"),
+    ("_development.rst", "Run the Tests"),
+    ("_development.rst", "Getting Updates From Sistemi"),
+])
+def test_sections_named_in_prompts_exist(page, section):
+    async def go(c):
+        return await c.call_tool("read_doc", {"path": f"docs/source/{page}", "section": section})
+    assert not run(go).is_error
+
+
 def test_add_equipment_prompt_reads_drivers_doc():
     async def go(c):
         return await c.get_prompt("add_equipment", {"equipment": "a power supply"})

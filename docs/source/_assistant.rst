@@ -43,7 +43,12 @@ Connect an AI Assistant
 
 **Claude Code** reads `.mcp.json` at the top of the scripts repo, which starts the assistant
 from `.venv`.  Start Claude Code in the repo, approve the `prism-assistant` server when asked,
-and check it with `/mcp`.
+and check it with `/mcp`,
+
+::
+
+    cd ~/git/scripts
+    claude
 
 **Claude Desktop** and other MCP clients need the full paths, for example in Claude Desktop's
 `claude_desktop_config.json`,
@@ -73,7 +78,8 @@ your repo.
 The assistant also has prompts for longer tasks.  In Claude Code they are slash commands, for
 example `/mcp__prism-assistant__migrate_version`,
 
-* `migrate_version` - plan a version migration of your deployment
+* `migrate_version` - plan a version migration: your fork and its changed drivers, the tests, backups,
+  and the upgrade and enrolment of each computer
 * `write_test_script` - write a script and its test code for one test stage
 * `review_test_script` - review a script and its test code, see
   :ref:`prism_scripts:Script Design`
@@ -90,7 +96,7 @@ example `/mcp__prism-assistant__migrate_version`,
 * `add_equipment` - add test equipment to a jig, one per jig or shared, with its driver
 * `plan_test_stages` - lay out the test stages of a product
 * `plan_traceability` - plan what your results record
-* `plan_deployment` - plan and install Lente and the Prism computers
+* `plan_deployment` - plan and install Lente and the Prism computers, also with Lente in the cloud
 * `setup_prism_computer` - set up and check one Prism computer
 
 The tools the AI assistant can use,
