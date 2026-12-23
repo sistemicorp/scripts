@@ -53,10 +53,9 @@ To uninstall, delete `~/prism/public/tools/STM32CubeProgrammer`.
 
 To debug running `STM32_Programmer_CLI` you can do the following,
 
-* Edit the `hwdrv_stlinkv3mods.py` file by changing the import and commenting out the `pub_notice()` function
-* Run the script locally from the command line,
+* Run the driver locally from the command line,
 
-      (.venv) martin@martin-ThinkPad-L13-Gen-2a:~/git/scripts$ python public/prism/drivers/stlinkv3mods/hwdrv_stlinkv3mods.py
+      (.venv) martin@martin-ThinkPad-L13-Gen-2a:~/git/scripts$ python -m public.prism.drivers.stlinkv3mods.hwdrv_stlinkv3mods
       INFO:hwdrv_stlinkv3mods.py:Start
       INFO:hwdrv_stlinkv3mods.py:STM32CubeProgrammer version: 2.22.0
       INFO:hwdrv_stlinkv3mods.py:Found device: b'STLINK-V3', sn 003600383234511733353533, /devices/pci0000:00/0000:00:08.1/0000:07:00.4/usb3/3-2/3-2.4

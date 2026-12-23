@@ -4,11 +4,11 @@
   "subs": {
     "Lot": {
       "title": "Lot (format #####)",
-      "type" : "str", "widget": "textinput", "regex": "\\d{5}", "default": "95035"
+      "type" : "str", "widget": "textinput", "regex": "^\\d{5}$", "default": "95035"
     },
     "Loc": {
       "title": "Location",
-      "type" : "str", "widget": "select", "choices": ["canada/ontario/milton", "us/newyork/bufalo"]
+      "type" : "str", "widget": "select", "choices": ["canada/ontario/milton", "us/newyork/buffalo"]
     },
     "TST010Max": {
       "title": "TST010 Max Attenuation (db)",
@@ -39,8 +39,7 @@
       "items": [
         {"id": "TST000_SETUP",    "enable": true },
         {"id": "TST010_meas",     "enable": true, "min": 0, "max": "%%TST010Max",
-                                  "fail": [ {"fid": "TST010-1", "msg": "Component apple R1"},
-                                            {"fid": "TST010-2", "msg": "Component banana R1"}] },
+                                  "fail": [ {"fid": "TST010-1", "msg": "Component apple R1"}] },
         {"id": "TST030_skip",     "enable": false },
 
         // always called, no matter if test fails above

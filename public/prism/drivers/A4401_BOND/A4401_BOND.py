@@ -14,6 +14,7 @@ import jstyleson
 import threading
 import re
 import struct
+import time
 from simple_rpc import Interface
 from simple_rpc.io import write as simple_rpc_write
 from serial import SerialException, SerialTimeoutException
@@ -52,6 +53,30 @@ def _raise_on_short_read(connection):
     connection.read = read
 
 
+def _limit_time(serial_read, timeout_s):
+    """ A read for the simpleRPC handshake, it raises SerialTimeoutException when the handshake
+    takes longer than timeout_s from its first byte
+    - a Teensy with another sketch can print text all the time.  Every read then gets its byte,
+      and simple_rpc looks for the end of the text forever
+
+    :param serial_read: read method of the serial port
+    :param timeout_s: time limit in seconds, a handshake takes milliseconds
+    :return: read method to use for the handshake only
+    """
+    deadline = None
+
+    def read(size=1):
+        nonlocal deadline
+        data = serial_read(size)
+        if deadline is None:
+            deadline = time.monotonic() + timeout_s
+        elif time.monotonic() > deadline:
+            raise SerialTimeoutException(f"no simpleRPC server, still sending after {timeout_s} s")
+        return data
+
+    return read
+
+
 def _no_duplicate_keys(pairs):
     """ json object_pairs_hook, a repeated key (header or pin number) is an error
     - json keeps only the last value of a repeated key, the earlier entry would be dropped
@@ -69,6 +94,7 @@ def _open_rpc(port, timeout_s):
     """ Open a simpleRPC Interface whose reads time out
     - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
       for a board that stays on USB but stops answering
+    - the handshake is also limited to timeout_s, see _limit_time()
     - the port is locked (exclusive) until it is closed.  The lock only stops programs that
       also ask for it, so everything that opens a Teensy port must open it exclusive
 
@@ -81,8 +107,11 @@ def _open_rpc(port, timeout_s):
     rpc._connection.timeout = timeout_s
     rpc._connection.exclusive = True
     _raise_on_short_read(rpc._connection)
+    serial_read = rpc._connection.read
+    rpc._connection.read = _limit_time(serial_read, timeout_s)
     try:
         rpc.open()
+        rpc._connection.read = serial_read
 
     except Exception as e:
         rpc._connection.close()
@@ -171,6 +200,8 @@ class A4401_BOND:
     # 1 A current range for every shunt
     SHUNT_UV_MAX = 81920
     CURRENT_MA_MAX = 1000
+    # BOND rounds the INA226 calibration down, its highest reading is up to 1.1 mA lower
+    CURRENT_MA_MARGIN = 1.5
 
     LDO_MV_MIN = 600
     LDO_MV_MAX = 3900
@@ -251,6 +282,9 @@ class A4401_BOND:
             return False
 
         if self.my_version != version_response["result"]["version"]:
+            if "bist_voltage" not in self.list():  # every BOND firmware has it
+                self.logger.info(f"{self.port} is not a BOND")
+                return False
             if self._other_bond():
                 return False
             self.fw_mismatch = version_response["result"]["version"]
@@ -689,7 +723,7 @@ class A4401_BOND:
 
         ima = answer["result"].get("ima")
         max_ma = min(self.SHUNT_UV_MAX / shunt_mohm, self.CURRENT_MA_MAX)
-        if ima is None or abs(ima) < max_ma * 0.995:
+        if ima is None or abs(ima) < max_ma - self.CURRENT_MA_MARGIN:
             return answer
 
         err = f"current over range, {max_ma:.0f} mA max with this shunt"
@@ -990,7 +1024,8 @@ class A4401_BOND:
         - current range: ~0.4 A with a 200 mOhm shunt (the default), 1.0 A with 50 mOhm, see
           bond_config_get().  Above it the read returns the error "current over range, ..." (a
           driver opened with connect() only, without init(), does not check it).  With avg, a
-          load whose peaks are above the range reads low, and is not detected
+          load whose peaks are above the range reads low, and is not detected.  With 50 mOhm
+          the reading above 1.0 A was not checked on a BOND, do not rely on the error there
 
         :return: {'success': True, 'method': 'vdut_read', 'result': {'v': 3.0, 'ima': 0.05}}
         """
@@ -1046,7 +1081,8 @@ class A4401_BOND:
         - current range: ~0.4 A with a 200 mOhm shunt (the default), 1.0 A with 50 mOhm, see
           bond_config_get().  Above it the read returns the error "current over range, ..." (a
           driver opened with connect() only, without init(), does not check it).  With avg, a
-          load whose peaks are above the range reads low, and is not detected
+          load whose peaks are above the range reads low, and is not detected.  With 50 mOhm
+          the reading above 1.0 A was not checked on a BOND, do not rely on the error there
 
         :return: {'success': True, 'method': 'vbat_read',
                   'result': {'v': 3.99875, 'ima': 20.50781}}

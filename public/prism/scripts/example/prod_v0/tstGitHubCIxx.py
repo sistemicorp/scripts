@@ -21,7 +21,7 @@ class tstGitHubCIxx(TestItem):
 
     def __init__(self, controller, chan, shared_state):
         super().__init__(controller, chan, shared_state)
-        self.logger = logging.getLogger("tst00xx.{}".format(self.chan))
+        self.logger = logging.getLogger("tstGitHubCIxx.{}".format(self.chan))
 
         self.rest = None
         self.start_data = {}
@@ -56,10 +56,6 @@ class tstGitHubCIxx(TestItem):
 
         """
         ctx = self.item_start()  # always first line of test
-
-        # play sound based on whether passing or failing
-        # NOTE: playing these sounds could have also been placed
-        #       in the driver that implements player show_pass_fail()
 
         self.item_end(ResultAPI.RECORD_RESULT_PASS)  # always last line of test
 

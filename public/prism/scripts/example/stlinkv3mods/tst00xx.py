@@ -29,7 +29,7 @@ class tst00xx(TestItem):
         ctx = self.item_start()  # always first line of test
 
         # get instance of the hardware created by HWDriver:discover_channels()
-        # per the script, the fake hw driver is used (see script config:drivers section)
+        # per the script, the stlinkv3mods driver is used (see script config:drivers section)
         # drivers are stored in the shared_state and are retrieved as,
         drivers = self.shared_state.get_drivers(self.chan, type=DRIVER_TYPE)
         self.logger.info(drivers)  # review this output to see HW attributes

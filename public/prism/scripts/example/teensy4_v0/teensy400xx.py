@@ -68,7 +68,9 @@ class teensy400xx(TestItem):
             buttons = ["ON", "Fail"]
         else:
             buttons = ["OFF", "Fail"]
-        user_select = self.input_button(buttons)
+        # the prompt has its own timeout (default 10 seconds), use the item's
+        timeout = ctx.item.get("timeout", ctx.options.get("timeout", ResultAPI.TESTITEM_TIMEOUT))
+        user_select = self.input_button(buttons, timeout=timeout)
 
         if user_select["success"]:
             b_idx = user_select["button"]

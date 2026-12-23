@@ -4,7 +4,8 @@
 // !!
 // 1) Only ONE Teensy should be plugged in at a time for this script.
 //    TODO: support multiple devices plugged in.
-// 2) The Teensy is a "fresh" (never programmed before) unit.  Or has been Memory Wiped.
+// 2) The Teensy is a "fresh" (never programmed before) unit.  Or has been Memory Wiped.  Or runs
+//    the plain Teensy4 firmware (teensy4_v0), bond_update_0.scr does not find it as a BOND.
 // 3) PROG040_config asks which parts are fitted on this BOND (R50, R27, battery emulator),
 //    check the board or its BOM.  BOND stores the answers as its board config, a wrong
 //    answer fails the BOND self test in PROG050_verify.  Change it later with bond_config_0.scr.

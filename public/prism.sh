@@ -8,7 +8,7 @@ usage () {
   echo ""
   echo "    flags, --server=, -s    (REQUIRED) Lente IP address. Use 'none' if no Lente."
   echo "           --hostname=, -h  Specify an alternative hostname for this computer (default $(hostname))"
-  echo "           --restart=, -r   <always|no> (default no) 'always' will start Lente EVERY time the"
+  echo "           --restart=, -r   <always|no> (default no) 'always' will start Prism EVERY time the"
   echo "                            computer is booted, which is typically used on a node that"
   echo "                            is in actual deployment."
   echo "                            To disable restart, use 'docker update --restart=no prism'"

@@ -583,13 +583,17 @@ while true; do
     printf '%s\n' "$pull_output" >> "$LOG_FILE"
 
     if [[ "$rc" -eq 0 ]]; then
-        summary="$(printf '%s\n' "$pull_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
+        # not always the last line, git lists the added, deleted and renamed files after it
+        summary="$(printf '%s\n' "$pull_output" | grep -E '^ [0-9]+ files? changed' | tail -n 1)"
+        if [[ -z "$summary" ]]; then
+            summary="$(printf '%s\n' "$pull_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
+        fi
         summary="${summary#"${summary%%[![:space:]]*}"}"  # strip leading spaces
         message="git pull: ${summary:-done}"
         echo "$(date -Iseconds) $message" >> "$LOG_FILE"
         write_result "true" "$message" "$started_at"
     else
-        summary="$(printf '%s\n' "$pull_output" | grep -m 1 -E '^(fatal|error):')"
+        summary="$(printf '%s\n' "$pull_output" | grep -m 1 -E '^(fatal:|error:|CONFLICT )')"
         message="git pull failed with exit code $rc${summary:+: $summary}"
         echo "$(date -Iseconds) $message" >> "$LOG_FILE"
         write_result "false" "$message" "$started_at"

@@ -140,7 +140,8 @@ the button, things should happen automatically.
     ~/git/scripts/public/prism/drivers/A4401_BOND/server$ ./teensy_loader_cli --mcu=TEENSY41 -w -v ../../../scripts/example/BOND_v0/assets/teensy4_server.ino.hex
 
 Use the hex file in `BOND_v0/assets`.  The one in `teensy4_v0/assets` has the same name, but it is the plain Teensy4
-firmware, BOND stays unpowered with it.
+firmware, BOND stays unpowered with it.  `bond_update_0.scr` skips a BOND with that firmware, program it with
+`bond_progfresh_0.scr`.
 
 NOTE: The Teensy CLI loader is used to update BOND's Teensy from a Prism script.  The Teensy
 ELF is copied to an assets folder and used by the CLI.
@@ -239,7 +240,7 @@ After programming, the teensy will show up as a serial, like so,
       376                   prism_dev.py: 142 -                      ChanCon.0:          log_bullet() INFO  : BULLET: teensy4_server.ino.hex
       376                   prism_dev.py: 142 -                      ChanCon.0:          log_bullet() INFO  : BULLET: Press Teensy Button
      1495                  bond_P00xx.py: 118 -                  teensy400xx.0:        PROG020_program() INFO  : Teensy Loader, Command Line, Version 2.2
-    Read "./public/prism/scripts/example/teensy4_v0/assets/teensy4_server.ino.hex": 70656 bytes, 0.9% usage
+    Read "./public/prism/scripts/example/BOND_v0/assets/teensy4_server.ino.hex": 116736 bytes, 1.4% usage
     Found HalfKay Bootloader
     Programming..................................................................
     Booting

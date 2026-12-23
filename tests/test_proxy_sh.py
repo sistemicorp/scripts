@@ -1,9 +1,12 @@
 """public/proxy/proxy.sh setup, with a fake docker that records its command lines, and the
-port check of check_exposed.sh."""
+server checks of check_exposed.sh."""
 import os
 import shutil
 import socket
+import ssl
 import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -177,30 +180,86 @@ def test_lan_ip_default_is_never_public(setup, host_ips, default):
 
 # --- check_exposed.sh
 
-@pytest.mark.skipif(not shutil.which("curl"), reason="needs curl")
-def test_ports_without_the_timeout_command(tmp_path):
-    """[Edge] macOS has no timeout command, an open port must not pass"""
-    # bash reads this file before the script; only the server is there, the url gives no answer
+def has_ipv6():
+    try:
+        with socket.socket(socket.AF_INET6) as s:
+            s.bind(("::1", 0))
+        return True
+    except OSError:
+        return False
+
+
+needs_curl = pytest.mark.skipif(not shutil.which("curl"), reason="needs curl")
+needs_ipv6 = pytest.mark.skipif(not has_ipv6(), reason="needs IPv6")
+
+
+def check_server(tmp_path, server, *flags, ports="", https_port=443):
+    """ (exit code, output) of the --server checks """
+    # bash reads this file before the script; macOS has no timeout command
     fakes = tmp_path / "fakes.sh"
     fakes.write_text('timeout () { return 127; }\n'
-                     'curl () { [[ "$*" == *127.0.0.1* ]] || return 7; command curl "$@"; }\n')
-    with socket.socket() as listener, socket.socket() as closed:
+                     'curl () { case "$*" in\n'
+                     '            */station/enroll) echo 429 ;;  # as the proxy should\n'
+                     '            *//typo.invalid*) echo 000; return 6 ;;  # no such name\n'
+                     '            *) command curl "$@" ;;\n'
+                     '          esac; }\n')
+    text = (PROXY / "check_exposed.sh").read_text()
+    for old, new in (("TIMEOUT_S=10", "TIMEOUT_S=3"),
+                     # without the checks of the url, they take long
+                     ("expect () {\n", "expect () {\n  return\n"),
+                     ('PRIVATE_PORTS="6595 5432"', f'PRIVATE_PORTS="{ports}"'),
+                     (":443:$server:443", f":443:$server:{https_port}")):
+        assert old in text
+        text = text.replace(old, new)
+    script = make_script(tmp_path / "check_exposed.sh", text)
+    r = subprocess.run([script, "--server", server, *flags, "https://lente.invalid",
+                        "https://app1.example.com"],
+                       env={**os.environ, "BASH_ENV": fakes.as_posix()},
+                       capture_output=True, text=True, timeout=60)
+    return r.returncode, r.stdout
+
+
+@needs_curl
+@pytest.mark.parametrize("server, address", [
+    ("127.0.0.1", "127.0.0.1"),
+    pytest.param("::1", "::1", marks=needs_ipv6),
+    pytest.param("[::1]", "::1", marks=needs_ipv6),
+])
+def test_open_port_fails(tmp_path, server, address):
+    """[Edge] without the timeout command, and with an IPv6 address"""
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    with socket.socket(family) as listener, socket.socket(family) as closed:
         for s in (listener, closed):
-            s.bind(("127.0.0.1", 0))
+            s.bind((address, 0))
         listener.listen()  # connects, but never replies
         is_open, is_closed = (s.getsockname()[1] for s in (listener, closed))
-        text = (PROXY / "check_exposed.sh").read_text()
-        for old, new in (("TIMEOUT_S=10", "TIMEOUT_S=3"), ("ENROLL_TRIES=30", "ENROLL_TRIES=1"),
-                         # without the checks of the url, they take long
-                         ("expect () {\n", "expect () {\n  return\n"),
-                         ('PRIVATE_PORTS="6595 5432"', f'PRIVATE_PORTS="{is_open} {is_closed}"')):
-            assert old in text
-            text = text.replace(old, new)
-        script = make_script(tmp_path / "check_exposed.sh", text)
-        env = {**os.environ, "BASH_ENV": fakes.as_posix()}
-        r = subprocess.run([script, "--server", "127.0.0.1", "https://lente.invalid",
-                            "https://app1.example.com"],
-                           env=env, capture_output=True, text=True, timeout=60)
-    assert f"FAIL  port {is_open} closed: it is open" in r.stdout
-    assert f"PASS  port {is_closed} closed" in r.stdout
-    assert r.returncode == 1
+        rc, out = check_server(tmp_path, server, ports=f"{is_open} {is_closed}")
+    assert f"FAIL  port {is_open} closed: it is open" in out
+    assert f"PASS  port {is_closed} closed" in out
+    assert (rc, out.count("FAIL  ")) == (1, 1)
+
+
+@needs_curl
+@pytest.mark.parametrize("server", ["typo.invalid", "127.0.0.1:443", "https://127.0.0.1"])
+def test_server_that_is_no_address_fails(tmp_path, server):
+    """[Unhappy] nothing was checked, so it must not pass"""
+    rc, out = check_server(tmp_path, server, ports="6595")
+    assert "FAIL  port 6595 closed: not checked" in out
+    assert rc == 1
+
+
+@needs_curl
+@needs_openssl
+@pytest.mark.parametrize("server", ["127.0.0.1", "localhost"])
+def test_answer_without_the_cdn_fails(tmp_path, server):
+    """[Edge] with the name of the server too"""
+    make_cert(tmp_path, "-subj", f"/CN={DOMAIN}", "-out", "cert.pem", "-keyout", "key.pem")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(tmp_path / "cert.pem", tmp_path / "key.pem")
+    with HTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as httpd:  # answers 501
+        httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        rc, out = check_server(tmp_path, server, "--cdn-only", https_port=httpd.server_port)
+        httpd.shutdown()
+    assert "FAIL  only through the CDN: the server answered 501 directly" in out
+    assert (rc, out.count("FAIL  ")) == (1, 1)

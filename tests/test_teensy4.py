@@ -3,6 +3,7 @@
 Run from the scripts repo root: python -m pytest tests
 No Teensy hardware is used, the simpleRPC link is replaced with a fake.
 """
+import itertools
 import json
 import logging
 import os
@@ -10,14 +11,16 @@ import runpy
 import struct
 import sys
 import threading
+import time
 import types
 
 import pytest
 import serial
 from serial import SerialException, SerialTimeoutException
-from simple_rpc import Interface, io as simple_rpc_io
+from simple_rpc import Interface, io as simple_rpc_io, simple_rpc as simple_rpc_module
 from simple_rpc.protocol import parse_line
 
+from core.const import NOTICE_TYPE
 from public.prism.drivers.teensy4 import Teensy4 as teensy_module
 from public.prism.drivers.teensy4 import hwdrv_teensy4 as hwdrv_module
 from public.prism.drivers.teensy4 import hwdrv_teensy4_update as update_module
@@ -251,12 +254,25 @@ def test_hwdrv_only_opens_teensy_ports(fake_udev):
     assert drivers[0]["play"] is None
 
 
-def test_hwdrv_init_failure_closes_port(fake_udev):
+def test_hwdrv_init_failure_closes_port(fake_udev, monkeypatch):
     """[Unhappy] a failed init left the serial port open, and none found returned 0"""
+    notice_types = []
+    monkeypatch.setattr(hwdrv_module, "pub_notice", lambda *a, **k: notice_types.append(k["type"]))
     fake_udev.append(FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9"))
     num, _, drivers = hwdrv_module.HWDriver().discover_channels("args ignored")
     assert num == -1 and drivers == []
     assert FakeHwdrvTeensy.closed == ["/dev/ttyACM9"]
+    assert notice_types == [NOTICE_TYPE.ERROR]
+
+
+def test_hwdrv_unique_id_failure_closes_port(fake_udev, monkeypatch):
+    """[Unhappy]"""
+    monkeypatch.setattr(FakeHwdrvTeensy, "unique_id",
+                        lambda self: {"success": False, "result": {"error": "x"}})
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"))
+    num, _, drivers = hwdrv_module.HWDriver().discover_channels()
+    assert num == -1 and drivers == []
+    assert FakeHwdrvTeensy.closed == ["/dev/ttyACM1"]
 
 
 def test_cli_without_command_fails(monkeypatch):
@@ -387,6 +403,59 @@ def test_init_open_failure_closes_port(monkeypatch):
     assert FakeInterface.opened[0]._connection.closed
 
 
+class TextConnection:
+    """Serial port of a Teensy that sends start, and then prints text all the time"""
+    timeout = exclusive = None
+
+    def __init__(self, start=b""):
+        self.data = itertools.chain(start, itertools.cycle(b"adc 512\r\n"))
+        self.stop = time.monotonic() + 3
+        self.closed = False
+
+    def open(self):
+        pass
+
+    def write(self, data):
+        pass
+
+    def read(self, size=1):
+        assert time.monotonic() < self.stop, "still reading"
+        return bytes(itertools.islice(self.data, size))
+
+    def close(self):
+        self.closed = True
+
+
+def open_text_connection(monkeypatch, connection, timeout_s):
+    """_open_rpc() with the real simple_rpc on connection"""
+    def make_interface(port, autoconnect):
+        rpc = Interface("loop://", autoconnect=autoconnect)
+        rpc._connection = connection
+        return rpc
+
+    monkeypatch.setattr(simple_rpc_module, "sleep", lambda seconds: None)  # the wait after open
+    monkeypatch.setattr(teensy_module, "Interface", make_interface)
+    return teensy_module._open_rpc("port", timeout_s)
+
+
+def test_open_rpc_gives_up_on_a_sketch_that_prints_text(monkeypatch):
+    """[Unhappy] every read got its byte, so the read timeout did not help, and loading a script
+    hung forever"""
+    connection = TextConnection()
+    with pytest.raises(SerialTimeoutException):
+        open_text_connection(monkeypatch, connection, 0.05)
+    assert connection.closed
+
+
+def test_open_rpc_time_limit_is_only_for_the_handshake(monkeypatch):
+    """[Edge] later reads only have the read timeout"""
+    handshake = b"simpleRPC\0\x03\0\0<H\0s:;version: test.\0\0"
+    rpc = open_text_connection(monkeypatch, TextConnection(handshake), 0.05)
+    assert list(rpc.device["methods"]) == ["version"]
+    time.sleep(0.1)
+    assert rpc._connection.read(3) == b"adc"
+
+
 class OldFirmwareRPC(FakeRPC):
     """A Teensy4 running firmware 0.0.1"""
 
@@ -405,10 +474,24 @@ def test_init_records_firmware_mismatch():
     assert make_teensy().fw_mismatch is None
 
 
+@pytest.mark.parametrize("rpc_class", [FakeRPC, OldFirmwareRPC])
+def test_init_refuses_a_bond(rpc_class):
+    """[Unhappy] a BOND on the same computer was reported as a Teensy4 to update, and
+    teensy4_Update_0.scr skips it.  With the same version number the BOND was used as a Teensy4,
+    the indicator GPIOs are other signals on a BOND"""
+    rpc = rpc_class()
+    rpc.device["methods"]["bist_voltage"] = {}
+    t = make_teensy(rpc)
+    assert not t.init()
+    assert t.fw_mismatch is None
+    assert rpc.calls == []
+
+
 def test_hwdrv_notice_names_firmware_mismatch(fake_udev, monkeypatch):
     """[Unhappy] a Teensy4 with old firmware only gave 'no Teensy found', or one fewer"""
     notices = []
-    monkeypatch.setattr(hwdrv_module, "pub_notice", lambda msg, **k: notices.append(msg))
+    monkeypatch.setattr(hwdrv_module, "pub_notice",
+                        lambda msg, **k: notices.append((msg, k.get("type"))))
     monkeypatch.setattr(FakeHwdrvTeensy, "fw_mismatch", None, raising=False)
     monkeypatch.setattr(FakeHwdrvTeensy, "my_version", FW_VERSION, raising=False)
     original_init = FakeHwdrvTeensy.init
@@ -425,7 +508,7 @@ def test_hwdrv_notice_names_firmware_mismatch(fake_udev, monkeypatch):
                   FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9")]
     num, _, _ = hwdrv_module.HWDriver().discover_channels()
     assert num == 1
-    fw = [n for n in notices if "firmware" in n]
+    fw = [msg for msg, notice_type in notices if notice_type == NOTICE_TYPE.ERROR]
     assert len(fw) == 1
     assert "/dev/ttyACM8" in fw[0] and "0.0.1" in fw[0] and FW_VERSION in fw[0]
     assert "teensy4_Update_0.scr" in fw[0]
@@ -468,7 +551,8 @@ def test_bad_argument_sends_nothing(pin, sent):
 
 class FakeUpdateTeensy:
     """Stands in for Teensy4 in the update hwdrv, runs old firmware 0.1.0, connect fails on
-    /dev/ttyACM9, a BOND is on /dev/ttyACM4, version fails on /dev/ttyACM5."""
+    /dev/ttyACM9, a BOND is on /dev/ttyACM4, version fails on /dev/ttyACM5, unique_id on
+    /dev/ttyACM6."""
     closed = []
 
     def __init__(self, port, loggerIn=None):
@@ -489,6 +573,8 @@ class FakeUpdateTeensy:
         return {"success": self.port != "/dev/ttyACM5", "result": {"version": "0.1.0"}}
 
     def unique_id(self):
+        if self.port == "/dev/ttyACM6":
+            return {"success": False, "result": {"error": "x"}}
         return {"success": True, "result": {"unique_id": "uid-" + self.port}}
 
     def close(self):
@@ -500,7 +586,8 @@ def update_udev(fake_udev, monkeypatch):
     """the udev device list, and the notices the update hwdrv publishes"""
     monkeypatch.setattr(update_module, "Teensy4", FakeUpdateTeensy)
     notices = []
-    monkeypatch.setattr(update_module, "pub_notice", lambda msg, **k: notices.append(msg))
+    monkeypatch.setattr(update_module, "pub_notice",
+                        lambda msg, **k: notices.append((msg, k.get("type"))))
     FakeUpdateTeensy.closed = []
     return fake_udev, notices
 
@@ -532,6 +619,7 @@ def test_update_hwdrv_skips_bond(update_udev):
 
 @pytest.mark.parametrize("port, notice", [
     ("/dev/ttyACM9", "no Teensy found"), ("/dev/ttyACM5", "no Teensy found"),
+    ("/dev/ttyACM6", "no Teensy found"),
     ("/dev/ttyACM8", "no Teensy found, in use by another script or program: /dev/ttyACM8")])
 def test_update_hwdrv_failure_closes_port(update_udev, port, notice):
     """[Unhappy]"""
@@ -540,4 +628,5 @@ def test_update_hwdrv_failure_closes_port(update_udev, port, notice):
     num, _, drivers = update_module.HWDriver().discover_channels()
     assert num == -1 and drivers == []
     assert FakeUpdateTeensy.closed == [port]
-    assert len(notices) == 1 and notices[0].endswith(notice)
+    assert len(notices) == 1 and notices[0][0].endswith(notice)
+    assert notices[0][1] == NOTICE_TYPE.ERROR

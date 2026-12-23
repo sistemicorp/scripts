@@ -37,7 +37,7 @@ def parse_args():
     $ python3 fake_cli.py version --help
 
     """
-    parser = argparse.ArgumentParser(description='teensy4_cli',
+    parser = argparse.ArgumentParser(description='fake_cli',
                                      formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog=epilog)
 

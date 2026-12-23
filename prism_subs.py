@@ -5,12 +5,12 @@ Sistemi Corporation, copyright, all rights reserved, 2023
 Martin Guthrie
 
 This is a helper script to test scripts that contain substitutions.
-Normally CLI prism_dev.py will not run a script with substitutions.
+CLI prism_dev.py fills in the substitutions by itself, see its --sub option.
 Use this script to process a script that has substitutions and save
 a new script that has processed substitutions.
 
 NOTE: the substitutions must be "set" within this script below.
-      See the # !! MODIFY !! section line ~150
+      See the # !! MODIFY !! section
 
 """
 import os
@@ -117,7 +117,7 @@ Usage examples:
     python3 prism_subs.py -w --script public/prism/scripts/example/prod_v0/prod_1.scr
 
     """
-    parser = argparse.ArgumentParser(description='prism_result_scan',
+    parser = argparse.ArgumentParser(description='prism_subs',
                                      formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog=epilog)
 
@@ -172,6 +172,8 @@ if __name__ == "__main__":
          # {"Loc": "us/newyork/buffalo"},
          {"TST010Max": "9"}
          ]
+    if "TST010Enable" in script.get("subs", {}):  # prod_1.scr has it, prod_2.scr does not
+        s.append({"TST010Enable": "true"})
     final_script_text = find_sub_items_replace(script_text, s)
     if final_script_text is None:
         logger.error("substitution failed")
