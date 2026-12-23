@@ -66,8 +66,8 @@ TEENSY_MANUFACTURER = "Teensyduino"
 def teensy_ports():
     """ Teensy serial ports
     - only ttyACM devices whose USB manufacturer is Teensyduino, other serial devices
-      (STLINK, J-Link, ...) must never be opened, the simpleRPC handshake waits forever
-      for an answer from a device that is not running a simpleRPC server
+      (STLINK, J-Link, ...) must never be opened, the simpleRPC handshake sends them a byte,
+      and waits RPC_TIMEOUT_S for an answer
 
     :return: [(<device node>, <USB device path>), ...], the USB path sets the slot order
     """
@@ -101,7 +101,8 @@ class HWDriver(object):
 
     Finds attached Teensy4s running the Prism simpleRPC server (see teensy_ports()),
     one channel per Teensy4, in USB path order.  A Teensy4 that fails init() or
-    unique_id() is skipped, and so is a port in use by another script or program.
+    unique_id() is skipped, and so is a port in use by another script or program, and a
+    BOND (A4401).
     """
     SFN = os.path.basename(__file__)
     VERSION = "0.0.1"

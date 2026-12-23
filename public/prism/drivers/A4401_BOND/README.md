@@ -124,6 +124,8 @@ arguments.
    - A new BOND is asked for its board config when it is programmed: `bond_progfresh_0.scr`
      (item `PROG040_config`) asks the operator which parts are fitted, writes the config and
      reboots BOND.  `bond_config_0.scr` asks again for a BOND that is already programmed.
+     The BOND must run the driver's firmware version, update an older one first with
+     `bond_update_0.scr`, it keeps the board config.
    - `name`: `hwdrv_A4401_BOND` only uses the BONDs with the name in its script driver
      arguments, `{"hdr_def": <file>, "name": <name>}`.  `bond_progfresh_0.scr` and
      `bond_config_0.scr` write the name in their driver arguments (`{"name": "EXAMPLE"}`),

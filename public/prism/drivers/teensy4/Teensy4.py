@@ -12,6 +12,7 @@ import json
 import threading
 import re
 import struct
+import time
 from simple_rpc import Interface
 from simple_rpc.io import write as simple_rpc_write
 from serial import SerialException, SerialTimeoutException
@@ -49,10 +50,35 @@ def _raise_on_short_read(connection):
     connection.read = read
 
 
+def _limit_time(serial_read, timeout_s):
+    """ A read for the simpleRPC handshake, it raises SerialTimeoutException when the handshake
+    takes longer than timeout_s from its first byte
+    - a Teensy with another sketch can print text all the time.  Every read then gets its byte,
+      and simple_rpc looks for the end of the text forever
+
+    :param serial_read: read method of the serial port
+    :param timeout_s: time limit in seconds, a handshake takes milliseconds
+    :return: read method to use for the handshake only
+    """
+    deadline = None
+
+    def read(size=1):
+        nonlocal deadline
+        data = serial_read(size)
+        if deadline is None:
+            deadline = time.monotonic() + timeout_s
+        elif time.monotonic() > deadline:
+            raise SerialTimeoutException(f"no simpleRPC server, still sending after {timeout_s} s")
+        return data
+
+    return read
+
+
 def _open_rpc(port, timeout_s):
     """ Open a simpleRPC Interface whose reads time out
     - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
       for a board that stays on USB but stops answering
+    - the handshake is also limited to timeout_s, see _limit_time()
     - the port is locked (exclusive) until it is closed.  The lock only stops programs that
       also ask for it, so everything that opens a Teensy port must open it exclusive
 
@@ -65,8 +91,11 @@ def _open_rpc(port, timeout_s):
     rpc._connection.timeout = timeout_s
     rpc._connection.exclusive = True
     _raise_on_short_read(rpc._connection)
+    serial_read = rpc._connection.read
+    rpc._connection.read = _limit_time(serial_read, timeout_s)
     try:
         rpc.open()
+        rpc._connection.read = serial_read
 
     except Exception as e:
         rpc._connection.close()
@@ -152,6 +181,10 @@ class Teensy4:
         self.logger.info("attempting to install Teensy on port {}".format(self.port))
 
         if not self.connect():
+            return False
+
+        if "bist_voltage" in self.list():  # every BOND firmware has it, teensy4_server not
+            self.logger.info(f"{self.port} is a BOND")
             return False
 
         version_response = self.version()

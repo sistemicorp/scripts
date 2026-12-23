@@ -95,11 +95,12 @@ class pydso(TestItem):
             return
 
         with self.shared_lock(self.dso_lock):
+            self.check_abort()  # leave the scope if the item was stopped while it waited
             # reset the scope to a known state
             self.dso.write('*RST')
             if chan != 1:  # after reset, chan 1 is already on
                 self.dso.write(':CHANnel1:DISPlay OFF')  # turn off channel 1
-                self.dso.write(':CHANnel{}:DISPlay ON'.format(chan))  # turn off channel 1
+                self.dso.write(':CHANnel{}:DISPlay ON'.format(chan))  # turn on this channel
 
             self.dso.write(':CHANnel{}:SCALe 100mV'.format(chan))
 
@@ -122,12 +123,13 @@ class pydso(TestItem):
         chan50Ohm = ctx.item.get("50Ohm", False)
 
         with self.shared_lock(self.dso_lock):
+            self.check_abort()  # leave the scope if the item was stopped while it waited
             # reset the scope to a known state
             self.logger.info("reset")
             self.dso.write('*RST')
             if self.dso_ch != 1:  # after reset, chan 1 is already on
                 self.dso.write(':CHANnel1:DISPlay OFF')  # turn off channel 1
-                self.dso.write(':CHANnel{}:DISPlay ON'.format(self.dso_ch))  # turn off channel 1
+                self.dso.write(':CHANnel{}:DISPlay ON'.format(self.dso_ch))  # turn on this channel
             self.sleep(0.5)  # give it some time to sit here, else its too fast
 
             if chan50Ohm:
@@ -153,7 +155,7 @@ class pydso(TestItem):
 
             freq = self.dso.query(':MEASure:FREQ? CHANnel{}'.format(self.dso_ch))
             freq = float(freq)
-            self.logger.info("FREQ: {}".format(dc))
+            self.logger.info("FREQ: {}".format(freq))
             success, _result, _bullet = ctx.record.measurement(
                 "FREQ{}".format(self.dso_ch), freq, ResultAPI.UNIT_FLOAT)
             self.log_bullet(_bullet)

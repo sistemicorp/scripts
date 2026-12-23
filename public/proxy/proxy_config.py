@@ -28,6 +28,7 @@ ENV_ORIGINS = "CORS_ORIGINS"
 ENV_LAN_IP = "LENTE_LAN_IP"
 ENV_CDN_RANGES = "CDN_RANGES"
 ENV_CDN_HEADER = "CDN_IP_HEADER"
+ENV_TEST = "PROXY_TEST"
 DEFAULT_CDN_HEADER = "X-Forwarded-For"
 
 POSTGRES_HOST = "postgres"  # the compose service name
@@ -120,8 +121,8 @@ def origin_regex(pattern):
 def env_problems(env):
     problems = []
     domain = env.get(ENV_DOMAIN, "")
-    if not DOMAIN_RE.match(domain):
-        problems.append(f"{ENV_DOMAIN} {domain!r} is not a domain name in lowercase")
+    if not DOMAIN_RE.match(domain.lower()):
+        problems.append(f"{ENV_DOMAIN} {domain!r} is not a domain name")
     origins = env.get(ENV_ORIGINS, "").split()
     if not origins:
         problems.append(f"{ENV_ORIGINS} is empty, no browser station could reach Lente")
@@ -137,6 +138,15 @@ def env_problems(env):
     if not HEADER_RE.match(env.get(ENV_CDN_HEADER, DEFAULT_CDN_HEADER)):
         problems.append(f"{ENV_CDN_HEADER} is not a header name")
     return problems
+
+
+def domain_warnings(env):
+    """ Only for a hand edited or older .env, setup saves the name in lowercase """
+    domain = env.get(ENV_DOMAIN, "")
+    if domain != domain.lower() and env.get(ENV_TEST) != "1":
+        return [f"{ENV_DOMAIN} {domain!r} has capitals, but the Let's Encrypt certificate is"
+                " stored in lowercase and is not found.  Run ./proxy.sh setup again"]
+    return []
 
 
 def lan_ip(env):
@@ -231,7 +241,7 @@ def main(argv):
         # not for generate, so an update never stops a site from starting; Docker Compose
         # refuses a wrong address itself
         problems += lan_ip_problems(env)
-    for warning in lan_ip_warnings(env):
+    for warning in domain_warnings(env) + lan_ip_warnings(env):
         print(f"WARNING: {warning}")
     for problem in problems:
         print(f"PROBLEM: {problem}")

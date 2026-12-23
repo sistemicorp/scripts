@@ -122,7 +122,7 @@ class Fake(object):
                 stderr=subprocess.PIPE,
                 text=True,
                 check=False,
-                timeout=15,
+                timeout=5,  # shorter than the default item timeout
             )
             if result.returncode != 0:
                 stderr = (result.stderr or "").strip()
@@ -142,7 +142,7 @@ class Fake(object):
         """ Play a sound to indicate pass/fail
         - the example TST990_TEARDOWN calls here
         - this could be called by show_pass_fail() below
-        - this is blocking, play short sounds
+        - this is blocking, play short sounds, aplay is stopped after 5 s
         """
         wav_path = self.sound_pass_path if pass_fail else self.sound_fail_path
         self._play_wav(wav_path)

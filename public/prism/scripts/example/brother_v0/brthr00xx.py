@@ -52,11 +52,17 @@ class brthr00xx(TestItem):
 
     def BRTHR010_print_ruid(self):
         """ Print the test record RUID on the label
+        - the printer takes one label at a time, the lock is named after the printer because
+          another loaded script can use the same one
+
+        {"id": "BRTHR010_print_ruid", "enable": true, "timeout": 70 },
         """
         ctx = self.item_start()   # always first line of test
 
         ruid = ctx.record.get_ruid()
-        success = self.printer.print_ruid_barcode(ruid, self.chan)
+        with self.shared_lock("{}.{}".format(BROTHER_DRIVER, self.printer.path)):
+            self.check_abort()  # no label if the item was stopped while it waited
+            success = self.printer.print_ruid_barcode(ruid, self.chan)
         if not success:
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return

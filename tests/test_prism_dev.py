@@ -8,6 +8,8 @@ No hardware: the test items and the driver are fakes installed in sys.modules.
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import types
 
@@ -279,10 +281,12 @@ def test_main_closes_drivers_on_exception(jig, monkeypatch):
     assert jig["calls"] == ["jig_reset", "close"]
 
 
-def test_disabled_module_is_not_run(jig):
-    # [Edge] options.enable false disables all items of the module, it is not even imported
+@pytest.mark.parametrize("enable", [False, "false"])
+def test_disabled_module_is_not_run(jig, enable):
+    # [Edge] options.enable false disables all items of the module, it is not even imported,
+    # "false" is from a str sub
     script = make_script(["A0", "A9_TEARDOWN"], ["B0", "B9_TEARDOWN"], ["C0", "C9_TEARDOWN"])
-    script["tests"][1].update(module="fake_dev_no_such_module", options={"enable": False})
+    script["tests"][1].update(module="fake_dev_no_such_module", options={"enable": enable})
     con, items = run(script)
     assert items == [("A0", PASS), ("A9_TEARDOWN", PASS), ("C0", PASS), ("C9_TEARDOWN", PASS)]
     assert con.record.record_meta_get_result() == PASS
@@ -295,6 +299,18 @@ def test_disabled_module_after_a_failure_is_not_recorded(jig):
     script["tests"][1]["options"] = {"enable": "false"}
     _, items = run(script)
     assert items == [("A0", FAIL), ("A9_TEARDOWN", PASS), ("C0", INC), ("C9_TEARDOWN", INC)]
+
+
+@pytest.mark.parametrize("enable", [False, "false"])
+def test_disabled_item_is_not_run(jig, enable):
+    # [Edge] a disabled item is not run and not recorded, "false" is from a str sub: before and
+    # after a failure, and as the teardown.  "True" is a str sub with the default true, it runs
+    off = {"enable": enable}
+    script = make_script([("A0", {"enable": "True"}), ("A1", off), ("A2", {"result": FAIL}),
+                          ("A3", off), ("A9_TEARDOWN", off)])
+    _, items = run(script)
+    assert items == [("A0", PASS), ("A2", FAIL)]
+    assert fake_dev_items.ran == ["A0", "A2"]
 
 
 def test_module_without_options(jig):
@@ -446,6 +462,16 @@ def test_subs_num_not_a_number(value):
 def test_subs_invalid_script_text():
     # [Unhappy]
     assert find_sub_items_replace("{not json", [{"Lot": "1"}]) is None
+
+
+def test_subs_usage_example(tmp_path):
+    # the usage example of prism_subs.py, with the values set in it, writes a script that runs
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    shutil.copy(os.path.join(root, "public/prism/scripts/example/prod_v0/prod_1.scr"), tmp_path)
+    subprocess.run([sys.executable, os.path.join(root, "prism_subs.py"), "-w",
+                    "--script", str(tmp_path / "prod_1.scr")], check=True, capture_output=True)
+    success, script = prism_dev.read_json_file_to_dict(str(tmp_path / "prod_1_sub.scr"))
+    assert success and prism_dev.lint(script, subs_applied=True)
 
 
 def test_apply_sub_defaults_bad_num_default():

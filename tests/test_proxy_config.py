@@ -50,9 +50,17 @@ def test_bad_lan_ip(run, ip):
     assert run("generate", LENTE_LAN_IP=ip)[0] == 0
 
 
-@pytest.mark.parametrize("domain", ["", "lente", "Lente.Example.com", "lente.example.com/x"])
+@pytest.mark.parametrize("domain", ["", "lente", "lente.example.com/x"])
 def test_bad_domain(run, domain):
-    """[Unhappy] with capitals too, certbot stores the certificate under the lowercase name"""
     rc, out = run("check", LENTE_DOMAIN=domain)
     assert rc == 1
     assert "PROBLEM: LENTE_DOMAIN" in out
+
+
+@pytest.mark.parametrize("test_mode, warned", [("1", False), ("0", True)])
+def test_domain_with_capitals_starts(run, test_mode, warned):
+    """[Edge] an older setup --test made a working site with such a name.  certbot stores its
+    certificate under the lowercase name, so there it is a warning"""
+    rc, out = run("generate", LENTE_DOMAIN="Lente.Example.com", PROXY_TEST=test_mode)
+    assert rc == 0
+    assert ("WARNING: LENTE_DOMAIN 'Lente.Example.com'" in out) == warned

@@ -117,8 +117,8 @@ class Scanner(object):
 
     def jig_closed_always(self):
         """ "Auto" Jig Open/Close
-        - NOTE: because Prism calls here every 1sec and because Prism needs to
-                see the Jig Open/Close, it can take up to 2sec before Prism
+        - NOTE: because Prism calls here every PLAY_POLL_SEC and because Prism needs to
+                see the Jig Open/Close, it can take up to two calls before Prism
                 is ready to Scan again
         """
         if self._player_stopped:

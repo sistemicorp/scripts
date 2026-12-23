@@ -70,9 +70,9 @@ class teensy4_P00xx(TestItem):
             return
         driver = drivers[0]
 
-        msg = "teensy4: {} {}, chan {}".format(driver, id, self.chan)
-        self.log_bullet(msg)
+        msg = "teensy4: {}, chan {}".format(driver, self.chan)
         self.logger.info(msg)
+        self.log_bullet(f"teensy4 {driver['type']} ch {self.chan}")
 
         self.item_end()  # always last line of test
 
@@ -99,7 +99,8 @@ class teensy4_P00xx(TestItem):
         self.logger.info(result)
 
         # find out how many teensys are connected, there should only be ONE!
-        _cnt = result.count('Van Ooijen Technische Informatica')
+        # a Teensy is 16c0:04xx, other products (a USBasp) also use the vendor id 16c0
+        _cnt = result.count('ID 16c0:04')
         self.log_bullet(f"Teensys on USB: {_cnt}")
         if _cnt != 1:
             self.log_bullet("Unexpected count")
@@ -178,6 +179,7 @@ class teensy4_P00xx(TestItem):
         ctx = self.item_start()  # always first line of test
         self.log_bullet(f"{ctx.item.delay}s wait for boot")
         self.sleep(ctx.item.delay)
+        self.check_abort()  # Teensy may still be booting, init() would wait for it
         self.log_bullet("done wait")
 
         port_candidates = teensy_ports()
@@ -279,12 +281,16 @@ class teensy4_P00xx(TestItem):
         # block other instances from reboot/Teensy CLI loader,
         # released even if the item is stopped
         with self.shared_lock(DRIVER_TYPE):
+            self.check_abort()  # stopped while it waited for the others, leave this Teensy as it is
+
             # close teensy connection, its going to get rebooted
             self.logger.info("reboot_to_bootloader")
             self.expect(self.teensy.reboot_to_bootloader())
 
             self.teensy.close()
 
+            # Teensy is in its bootloader now, without a serial port the update script does not find
+            # it again.  So program it, and try a failed write again, also when the item is stopped
             attempts = 2
             success = False
             while attempts:
@@ -302,6 +308,7 @@ class teensy4_P00xx(TestItem):
                         timeout=UPD_TIMEOUT_S).stdout.decode('utf-8')
                 except subprocess.TimeoutExpired as e:  # the loader is stopped
                     self.logger.error(f"{e} {e.output}")
+                    self.check_abort()  # no bootloader found, don't wait for it again
                     attempts -= 1
                     continue
                 self.logger.info(result)
@@ -369,6 +376,7 @@ class teensy4_P00xx(TestItem):
         # Teensy should be re-enumerating on USB, using a simple delay to let that happen
         self.log_bullet(f"{ctx.item.delay}s wait for boot")
         self.sleep(ctx.item.delay)
+        self.check_abort()  # Teensy may still be booting, init() would wait for it
         self.log_bullet("done wait")
 
         port = self._find_matching_ttyACM_from_usb_path(self._teensy_usb_path)

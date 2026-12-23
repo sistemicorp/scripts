@@ -44,11 +44,10 @@ class prog_P00xx(TestItem):
             return
         driver = drivers[0]
 
-        id = driver["obj"]["unique_id"]  # save the id of the teensy4 for the record
+        id = driver["obj"]["unique_id"]  # save the J-Link serial number for the record
+        _, _, _bullet = ctx.record.measurement("jlink_sn", id, ResultAPI.UNIT_STRING)
+        self.log_bullet(_bullet)
         self._nrfjprog = driver["obj"]["hwdrv"]
-
-        msg = f"nrfjprog: {id}"
-        self.log_bullet(msg)
 
         self._nrfjprog.set_target(ctx.item.target)
         self.log_bullet(ctx.item.target)
@@ -66,9 +65,9 @@ class prog_P00xx(TestItem):
 
     def PROG010_program(self):
         """ Program
-        - the file argument assume path TEENSY4_ASSETS_PATH
+        - the file argument assume path NRF52833DK_ASSETS_PATH
 
-        {"id": "PROG010_program",        "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG010_program",  "enable": true, "file": "blinky_pca10100e.hex", "timeout": 70 },
 
         """
         ctx = self.item_start()  # always first line of test

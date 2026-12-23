@@ -14,6 +14,9 @@
 //    with other firmware first.  prism_dev.py only updates channel 0 (the first by USB path).
 // 5) Teensys are updated one at a time, the UPD010_update timeout includes the wait for the
 //    others, make it longer for more than 4 Teensys.
+// 6) An update that fails or is aborted can leave the Teensy in its bootloader, where this script
+//    does not find it.  Unplug and plug in its USB, if it is still not found program it with
+//    teensy4_ProgFresh_0.scr.
 //
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 {

@@ -39,8 +39,6 @@ def usb_path_sort_key(path):
     split = m.start(1)
     parts = _USB_NUMBERS.split(path[split:])
     return path[:split], [int(p) if i % 2 else p for i, p in enumerate(parts)]
-# switch path when debugging, see main code at bottom
-# from STLINK import STLINKprog, DRIVER_TYPE, cli_version
 
 # Information:
 # USB devices are found with pyudev, see https://pyudev.readthedocs.io
@@ -81,8 +79,8 @@ class HWDriver(object):
 
     Finds attached STLINK-V3 debug probes (like STLINK-V3MODS) by the USB product
     attribute, one channel per probe, in USB path order.  The probe serial number is the
-    unique_id, and selects the probe for STM32CubeProgrammer.  A probe that fails the
-    version check is skipped.
+    unique_id, and selects the probe for STM32CubeProgrammer.  If a probe fails the version
+    check the script does not load, and an error notice names the probe.
 
     STM32CubeProgrammer must be installed on the station.
     """

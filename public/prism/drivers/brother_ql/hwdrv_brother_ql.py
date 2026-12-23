@@ -181,7 +181,7 @@ class BrotherQL(object):
         return img_file
 
     def _stop(self, proc):
-        """ Stop a helper process that timed out, and its children
+        """ Stop a helper process and its children, see _run()
         - the helper runs in its own process group (start_new_session), the create step runs
           through a shell, so the whole group is stopped
         - a print helper left running keeps the printer open, and prints its label later,
@@ -198,6 +198,21 @@ class BrotherQL(object):
         except subprocess.TimeoutExpired:
             self.logger.error("pid %s did not exit", proc.pid)
 
+    def _run(self, cmd, **kwargs):
+        """ Run a helper process, it is stopped after 30 s, and on any exception while waiting
+        for it, like Prism forcing the test item to stop, or Ctrl-C
+
+        :return: process, stdout, stderr
+        """
+        proc = subprocess.Popen(cmd, cwd='.', stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                start_new_session=True, **kwargs)
+        try:
+            out, err = proc.communicate(timeout=30)
+        except BaseException:
+            self._stop(proc)
+            raise
+        return proc, out, err
+
     def _print_label(self, img_path):
         brother_ql = os.path.abspath(self.DRIVER_PATH + "/brother_ql")
         bin_path = os.path.join(os.path.dirname(img_path), "label.bin")
@@ -207,19 +222,10 @@ class BrotherQL(object):
         self.logger.debug("create_cmd: %s", create_cmd)
 
         try:
-            l_bin = subprocess.Popen(
-                [create_cmd],
-                cwd='.',
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                shell=True,
-                start_new_session=True
-            )
-            l_out, l_err = l_bin.communicate(timeout=30)
+            l_bin, l_out, l_err = self._run([create_cmd], shell=True)
 
         except subprocess.TimeoutExpired:
             self.logger.exception("Timeout while creating label.bin")
-            self._stop(l_bin)
             return False
 
         except Exception:
@@ -243,19 +249,11 @@ class BrotherQL(object):
         self.logger.debug("print_cmd: %s", " ".join(print_cmd))
 
         try:
-            printing = subprocess.Popen(
-                print_cmd,
-                cwd='.',
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                start_new_session=True
-            )
-            p_out, p_err = printing.communicate(timeout=30)
+            printing, p_out, p_err = self._run(print_cmd)
 
         except subprocess.TimeoutExpired:
             # the printer did not take the label, for example the cover is open
             self.logger.exception("Timeout while printing label")
-            self._stop(printing)
             return False
 
         except Exception:

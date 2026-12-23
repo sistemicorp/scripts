@@ -32,6 +32,8 @@ Tested versions (2026-10-25), use these unless you are updating and re-testing,
    - `version.h` (next to the sketch) holds the firmware version, the Python driver reads the
      same file and refuses a Teensy running a different version. Bump it on every change.
      `teensy4_Update_0.scr` updates a Teensy running any version (`hwdrv_teensy4_update`).
+     It programs every attached Teensy that runs a simpleRPC server, except a BOND, so unplug
+     a Teensy with your own firmware (step 11) first.
 
 5) Build and program,
    - In the IDE, Verify (check mark) then Upload, or
@@ -84,7 +86,7 @@ After programming, the teensy will show up as a serial, like so,
 
     - Prism calls Teensy's RPC server from Python, and there is a way to test that API from Python using 
       a command line (CLI) interface.
-    - Using the Teensy_cli.py program is how you will be testing/developing new APIs to the Teensy4 server.
+    - Using the Teensy4_cli.py program is how you will be testing/developing new APIs to the Teensy4 server.
     - The driver locks the serial port while it is open. The CLI fails with `<port> is in use by
       another script or program` while Prism has a script loaded on that Teensy4, and Prism skips
       a Teensy4 that the CLI is using.

@@ -17,6 +17,7 @@ import pytest
 from PIL import Image
 
 import prism_dev
+from core import test_item
 from core.shared_state import SharedState
 from public.prism.api import ResultAPI
 from public.prism.drivers.brother_ql import hwdrv_brother_ql as hwdrv_module
@@ -288,6 +289,30 @@ def test_print_label_timeout_stops_helper(monkeypatch, tmp_path, step):
     child = int(pid_file.read_text())
     assert procs[-1].poll() is not None
     assert not running(child)
+
+
+@pytest.mark.parametrize("step", [1, 2], ids=["create", "print"])
+def test_print_label_stopped_item_stops_helper(monkeypatch, tmp_path, step):
+    """ [Unhappy] Prism forces an item to stop with a BaseException, after a timeout or an
+    abort.  The helper was left running, and printed its label later """
+    procs, stopped = [], []
+
+    class FakePopen:
+        def __init__(self, cmd, **kwargs):
+            self.returncode = 0
+            procs.append(self)
+
+        def communicate(self, timeout=None):
+            if len(procs) == step:
+                raise test_item.TestItemStopped
+            return b"", b""
+
+    monkeypatch.setattr(hwdrv_module.subprocess, "Popen", FakePopen)
+    monkeypatch.setattr(BrotherQL, "_stop", lambda self, proc: stopped.append(proc))
+    with pytest.raises(test_item.TestItemStopped):
+        BrotherQL(0, LP0)._print_label(str(tmp_path / "label.png"))
+    assert len(procs) == step
+    assert stopped == [procs[-1]]
 
 
 def running(pid, wait_s=2.0):

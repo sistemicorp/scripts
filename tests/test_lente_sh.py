@@ -56,6 +56,20 @@ def test_start(helper, name, restart):
 
 
 @both
+@pytest.mark.parametrize("flags", [["-i", "repo/img:1"],
+                                   ["--image=repo/img:1", "--restart=always"]])
+def test_flags_reach_docker(helper, name, flags):
+    rc, _err, calls = helper(name, *START_FLAGS[name], "-n", "2", "-b", *flags, "start")
+    assert rc == 0
+    assert calls[:2] == [["stop", f"{name}2"], ["rm", f"{name}2"]]
+    run = calls[-1]
+    assert run[run.index("--name") + 1] == f"{name}2"
+    assert "--network=bridge" in run
+    assert ("--restart=always" in run) == ("--restart=always" in flags)
+    assert run[-1] == "repo/img:1"
+
+
+@both
 def test_start_fails_when_docker_run_fails(helper, name):
     """[Unhappy] a caller sees that nothing runs"""
     rc, _err, calls = helper(name, *START_FLAGS[name], "start", fail="run")
@@ -65,9 +79,9 @@ def test_start_fails_when_docker_run_fails(helper, name):
 
 @both
 def test_update(helper, name):
-    rc, _err, calls = helper(name, "-n", "2", "update")
+    rc, _err, calls = helper(name, "-n", "2", "-i", "repo/img:1", "update")
     assert rc == 0
-    assert calls[0][0] == "pull"
+    assert calls[0] == ["pull", "repo/img:1"]
     assert sorted(c[0] for c in calls[1:]) == ["container", "stop", "update"]
     assert all(c[-1] == f"{name}2" for c in calls[1:])
 
@@ -138,8 +152,9 @@ RULE = "tee /etc/udev/rules.d/99-usbusers.rules"
 def test_udev_adds_the_user_who_ran_sudo(udev):
     rc, out, calls = udev(root=True)
     assert rc == 0
-    assert "usermod -a -G usbusers someone" in calls
-    assert RULE in calls
+    assert calls == ["groupadd -f usbusers",  # -f, or a second run fails
+                     "usermod -a -G usbusers someone", RULE,
+                     "udevadm control --reload", "udevadm trigger"]
     assert "has been installed" in out
 
 

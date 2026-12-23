@@ -1,7 +1,9 @@
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 //
 // Example: set the board config of the attached BOND, the parts fitted on this BOND
-// 1) The BOND is programmed with BOND server firmware, any version with a board config.
+// 1) The BOND runs the firmware version of the BOND driver.  Update an older BOND first with
+//    bond_update_0.scr, it keeps the board config.  With a wrong board config its UPD020_verify
+//    fails, but the firmware is updated, then run this script.
 //    hwdrv_A4401_BOND_update connects without the full init, so a BOND that fails its
 //    self test because of a wrong board config can be fixed.
 // 2) PROG040_config asks which parts are fitted (R50, R27, battery emulator), check the board
