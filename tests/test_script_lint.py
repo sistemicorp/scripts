@@ -269,6 +269,59 @@ def test_class_name_must_match_file(lint):
     assert any("has no class lintmod" in m for m in _msgs(errors(findings)))
 
 
+# === imports of the test module =============================================
+
+def _import_msgs(lint, tmp_path, line):
+    """ findings of a test module with an import line in a method, there is a
+    public/imp/ folder with here.py, comp.cpython-312-x86_64-linux-gnu.so and pkg/__init__.py """
+    imp = tmp_path / "public" / "imp"
+    (imp / "pkg").mkdir(parents=True)
+    for name in ("here.py", "comp.cpython-312-x86_64-linux-gnu.so", "pkg/__init__.py"):
+        (imp / name).write_text("")
+    body = "ctx = self.item_start()\n{}\nself.item_end()\n".format(line)
+    return _msgs(errors(lint(_method("IMPORTS", body), script=_one_item("IMPORTS"))))
+
+
+@pytest.mark.parametrize("line", [
+    "import public.imp.here as here",
+    "from public.imp.here import anything",
+    "from public.imp import here",
+    "from public.imp import comp",  # compiled module
+    "import public.imp.comp",
+    "from public.imp.pkg import name",  # may be defined in __init__.py
+    "from public.imp import *",
+    "import no_such_package",  # only the repo's own code is checked
+    "from . import gone",
+    "try:\n    import public.imp.gone\nexcept ImportError:\n    pass",  # optional
+])
+def test_imports_accepted(lint, tmp_path, line):
+    assert _import_msgs(lint, tmp_path, line) == []
+
+
+@pytest.mark.parametrize("line, missing", [
+    # [Unhappy] the module, or its folder, was removed from the fork
+    ("import public.imp.gone", "public.imp.gone"),
+    ("import public.imp.here, public.imp.gone", "public.imp.gone"),
+    ("from public.gone.lib import Thing", "public.gone.lib"),
+    ("from public.imp import here, gone", "public.imp.gone"),
+    ("try:\n    import public.imp.gone\nfinally:\n    pass", "public.imp.gone"),
+])
+def test_imports_missing(lint, tmp_path, line, missing):
+    assert _import_msgs(lint, tmp_path, line) == ["imported module {} not found".format(missing)]
+
+
+def test_import_missing_at_module_level_names_the_line(lint, tmp_path):
+    # [Unhappy] the finding names the file and line, once for all the items of the module
+    path = tmp_path / "lintpkg" / "gonemod.py"
+    path.parent.mkdir()
+    path.write_text("import public.gone\n" + _module_src(GOOD_METHODS, "gonemod"))
+    script = copy.deepcopy(SCRIPT)
+    script["tests"][0]["module"] = "lintpkg.gonemod"
+    findings = errors(lint(script=script))
+    assert _msgs(findings) == ["imported module public.gone not found"]
+    assert findings[0].where.endswith("gonemod.py:1")
+
+
 # === script sections ========================================================
 
 @pytest.mark.parametrize("info, expect", [

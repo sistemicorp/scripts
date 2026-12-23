@@ -350,6 +350,9 @@ Errors,
   Use ``ctx.item.args.get("<name>", <default>)`` for an optional value.
 * the module file must exist, with a class of the same name as the file, and a method for every
   item ``id``
+* each ``public.`` module that the test module imports must exist, for example a library or driver
+  that was removed from your fork.  An import in a ``try`` with an ``except`` is not checked, nor are
+  other packages, or the imports of the imported modules.
 
 Warnings, for code that a timeout cannot stop (see :ref:`prism_programs:Timeouts and Aborts`),
 
