@@ -180,7 +180,7 @@ Each script will display a help if run with no arguments,
 
             flags, --server=, -s    (REQUIRED) Lente IP address. Use 'none' if no Lente.
                    --hostname=, -h  Specify an alternative hostname for this computer (default martin-staric2)
-                   --restart=, -r   <always|no> (default no) 'always' will start Lente EVERY time the
+                   --restart=, -r   <always|no> (default no) 'always' will start Prism EVERY time the
                                     computer is booted, which is typically used on a node that
                                     is in actual deployment.
                                     To disable restart, use 'docker update --restart=no prism'

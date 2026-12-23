@@ -329,8 +329,8 @@ Errors,
 * ``config.jigs``, if present, must be a non-empty list of jig names.  A jig that is not in
   `public/prism/jigs.json` is a warning
 * ``tests``, each ``module`` and each ``items`` list must be present and non-empty
-* an item ``enable`` must be ``true`` or ``false``, or the strings ``"true"`` / ``"false"`` from a
-  `str` sub
+* ``enable``, of an item or in ``options``, must be ``true`` or ``false``, or the strings
+  ``"true"`` / ``"false"`` from a `str` sub
 * a ``timeout`` must be a positive number
 * ``args`` and ``options`` must be objects
 * ``fail`` must be a list of ``{"fid": ..., "msg": ...}``, each ``msg`` a string of at most 64
@@ -343,7 +343,8 @@ Checks of the ``subs`` section, when linting a script before substitution (see
 
 * each ``"%%<key>"`` in the script must be defined in ``subs``, or as an inner sub (error).  This
   includes a key inside a longer string, like ``"fw_%%Ver.hex"``.
-* a `num` sub inside a longer string is not replaced (warning)
+* a `num` sub inside a longer string is not replaced (warning, or an error at the start of the
+  string, ``"%%Ver.hex"``, as that script is always rejected)
 * each sub must have a ``type`` of `str` or `num`, and a ``widget`` of `textinput` or `select`;
   a `select` must have ``choices`` (error)
 * a ``regex`` must compile, and the ``default`` must match it (error)

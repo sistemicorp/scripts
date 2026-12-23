@@ -146,7 +146,9 @@ It lists the :ref:`settings.json <deploy-settings-file>` values to change, for e
 * Each station is enrolled once, see :ref:`Station Enrolment <station-enrolment>`.
 
 From a computer outside the VPN, check that only the station paths answer.
-Every line should say PASS.
+Every line should say PASS.  ``--server`` takes an IPv4 or IPv6 address or a name, not a url or a
+port.  For a VM that also has a public IPv6 address, run it again with that address, from a
+computer that has IPv6.
 
 ::
 

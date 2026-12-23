@@ -537,7 +537,8 @@ Programs STM32 devices with STM32CubeProgrammer, through an ST-LINK/V3 probe, su
 STLINK-V3MODS.
 
 * Driver type: `STLINKV3MODS`, the probe serial number is the `unique_id`
-* One channel per probe, in USB path order.  A probe that fails the version check is skipped.
+* One channel per probe, in USB path order.  If a probe fails the version check the script does
+  not load, and an error notice names the probe.
 * Each probe is claimed as `stlink:<serial>`, see `Hardware in Use`_.
 * STM32CubeProgrammer is installed on each station, see the note above and
   `public/prism/drivers/stlinkv3mods/README.md`.
