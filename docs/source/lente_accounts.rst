@@ -30,6 +30,7 @@ The following roles are defined,
     DEVELOPER   Developer
     SERVERSYNC  ServerSync, causes user to be pushed to all stations
     DASHBOARD   Dashboard, read-only results viewer
+    EMAIL       Email notifications, gets the summary of results and station health
 
 
 The `ACCOUNT` role is shown in Account Management but is not used, accounts are managed by Admin users.
@@ -105,6 +106,18 @@ They cannot export CSV files, send logs, or open any other page.
 A Dashboard User is not logged out when idle.
 They still need to log in again when the browser login expires, after one week by default.
 
-These limits only apply when Dashboard is the User's only role (`ServerSync` aside).
+These limits only apply when Dashboard is the User's only role (`ServerSync` and `Email` aside).
 If the User also has another role, for example Operator, that role's rights and idle logout apply.
 
+Email
+=====
+
+LENTE ONLY
+
+The User gets the email summary of the results and the health of the stations, at the email address of the
+account.  Admin Users get it without this role.  Email has to be set up first, see
+:ref:`Email Notifications <email-notifications>`.
+
+The role gives no rights, a User with only this role can't open any restricted page.
+
+`Sync Users` does not send this role, each Lente has its own recipients.

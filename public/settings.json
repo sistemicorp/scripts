@@ -118,6 +118,19 @@
   // Manager to make room
   //"max_stations": 50,
 
+  // Email a summary of the results and the health of the stations to the users with the
+  // ADMIN or EMAIL role.  Put the password in public/.env, as SMTP_PASSWORD
+  //"email": {
+  //  "enable": true,
+  //  "host": "smtp.example.com",
+  //  "port": 587,
+  //  "security": "starttls",       // starttls, tls or none
+  //  "user": "lente@example.com",  // leave out for a mail server without login
+  //  "from": "lente@example.com",
+  //  "daily_time_utc": "12:00",
+  //  "disk_change_percent": 5
+  //},
+
   "postgres": {
     "resultbasekeysv1": {
       // !! Change "pw" to a real password for a real deployment,
