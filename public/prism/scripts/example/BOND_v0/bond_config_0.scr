@@ -1,18 +1,26 @@
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 //
-// Example: set the board config of the attached BOND, the parts fitted on this BOND
+// Example: set the name and the board config (the parts fitted) of the attached BOND
 // 1) The BOND is programmed with BOND server firmware, any version with a board config.
 //    hwdrv_A4401_BOND_update connects without the full init, so a BOND that fails its
 //    self test because of a wrong board config can be fixed.
 // 2) PROG040_config asks which parts are fitted (R50, R27, battery emulator), check the board
 //    or its BOM.  BOND reboots with the new config, PROG050_verify checks its self test passes.
-//    The BOND name is the "name" driver argument (EXAMPLE), it is written with the board config.
+//    Type the name to write in the BondName field, the current name to keep it, not BOND_ALL.
+//    Every BOND on USB gets this name, whatever its name is now: connect only the BOND to change.
+//    With prism_dev.py give the name with --sub BondName=<name>.
 // 3) Can only run once in prism because after the reboot, USB re-enumeration
 //    may cause the Teensy to change ports, and mess up the hwdrv init.
 // 4) The jig does not need to be closed, no Pogo board is needed.
 //
 // !! CAN ONLY RUN THIS ONCE IN PRISM !!
 {
+  "subs": {
+    "BondName": {
+      "title": "BOND name to write (1-15 of A-Z a-z 0-9 _ - .), the current name to keep it",
+      "type" : "str", "widget": "textinput", "regex": "^[A-Za-z0-9_.-]{1,15}$"
+    }
+  },
   "info": {
     "product": "BOND",
     "bom": "a4401",
@@ -23,7 +31,8 @@
     "fail_fast": true,
     // reprograms or reboots the Teensy, no other script may be loaded
     "exclusive": true,
-    "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update", {"name": "EXAMPLE"}]]
+    "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update",
+                 {"name": "%%BondName"}]]
   },
   "tests": [
     {

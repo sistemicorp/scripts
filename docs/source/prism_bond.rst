@@ -107,8 +107,10 @@ kinds of jig, can be on the same computer, and a script never takes over a BOND 
   replaces it with the name, which then stays on the top line (BOND firmware 0.4.1).
 * A BOND with no name set (new, or updated from a firmware before 0.4.0) is `EXAMPLE`.  The
   example scripts use `EXAMPLE`.
-* `bond_progfresh_0.scr` and `bond_config_0.scr` write the name in their driver arguments with
-  the board config, `{"name": "EXAMPLE"}`.  In your copies, set your name.
+* `bond_config_0.scr` writes the name typed in its `BondName` field, with the board config.  Every
+  attached BOND gets the name, connect only the BOND to name.
+* `bond_progfresh_0.scr` writes the name in its driver arguments with the board config,
+  `{"name": "EXAMPLE"}`.  In your copy, set your name.
 * Pick a naming scheme before naming BONDs, especially with more than one kind of BOND based
   jig: one name per kind of jig (or per product and test stage), for example `P1150-BLT` and
   `P1150-FAT`.  The scripts of a jig give its name, and a BOND moved to another jig is renamed

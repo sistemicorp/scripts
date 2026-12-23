@@ -27,7 +27,7 @@ docs (`docs/source/prism_bond.rst`).
 | `bond_selftest_0.scr` | BOND self test, no Pogo board or DUT connected |
 | `bond_update_0.scr` | Update the firmware of the BONDs named in the `BondName` field, any version |
 | `bond_progfresh_0.scr` | Program a new (never programmed) BOND, one BOND on USB, and set its board config and name |
-| `bond_config_0.scr` | Set the board config (parts fitted) and name of a BOND that is already programmed |
+| `bond_config_0.scr` | Set the board config (parts fitted) and the name, typed in the `BondName` field, of a BOND that is already programmed |
 | `assets/teensy4_server.ino.hex` (`.elf`) | The BOND firmware that the update/program scripts load |
 | `assets/pogo_hdr_definition._json` | Pogo board pin to BOND header port mapping |
 

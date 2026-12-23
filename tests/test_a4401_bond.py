@@ -644,12 +644,16 @@ def test_update_hwdrv_target_picks_bonds_by_name(fake_update_udev):
         fake_update_udev.notices[-1]
 
 
-def test_update_script_target_is_a_substitution():
-    """[Happy] the operator types the BOND name to update, it has no default"""
+@pytest.mark.parametrize("name, args", [
+    ("bond_update_0.scr", {"target": "%%BondName"}),
+    ("bond_config_0.scr", {"name": "%%BondName"}),
+])
+def test_script_bond_name_is_a_substitution(name, args):
+    """[Happy] the operator types the BOND name to update, or to write, it has no default"""
     import jstyleson
-    with open("public/prism/scripts/example/BOND_v0/bond_update_0.scr") as f:
+    with open(os.path.join("public/prism/scripts/example/BOND_v0", name)) as f:
         script = jstyleson.load(f)
-    assert script["config"]["drivers"][0][1] == {"target": "%%BondName"}
+    assert script["config"]["drivers"][0][1] == args
     sub = script["subs"]["BondName"]
     assert sub["widget"] == "textinput" and "default" not in sub
     assert re.fullmatch(sub["regex"], "A" * 15) and not re.fullmatch(sub["regex"], "A" * 16)
@@ -717,7 +721,6 @@ def test_name_firmware_matches_driver():
 @pytest.mark.parametrize("script, args", [
     ("bond_selftest_0.scr", {"hdr_def": EXAMPLE_HDR_DEF, "name": "EXAMPLE"}),
     ("bond_progfresh_0.scr", {"name": "EXAMPLE"}),
-    ("bond_config_0.scr", {"name": "EXAMPLE"}),
 ])
 def test_example_scripts_name_the_bond(script, args):
     """[Happy] the example scripts give the BOND name EXAMPLE as a driver argument"""
