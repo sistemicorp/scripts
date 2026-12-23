@@ -30,6 +30,11 @@ Prism first.
    is not synced by Lente.
 #. Let the stations send their staged results to Lente before upgrading, check that each
    station's `public/result/.../stage` folder is empty.
+#. Stop Lente, and back up the results database and the Lente files, see
+   :ref:`Back Up Lente <install_guide:7. Back Up Lente>`.  Copy the backup to another computer.  Do this
+   for every upgrade: a new Lente can change the tables of the results database when it first
+   starts, and there is no step that changes them back.  The stations keep new results until
+   Lente is back.
 #. Upgrade Lente: `update` the image, then `start` it again, see
    :ref:`Docker Images <_deployment:Prism/Lente Docker Images>`.  Use `--image=` with the new tag
    if the deployment is held at a version.
@@ -37,7 +42,37 @@ Prism first.
 #. Upgrade each Prism the same way, and check it with the
    :ref:`Prism Computer Checklist <prism-computer-setup>`.
 
+For a Lente in the cloud, read :ref:`lente_cloud:Upgrade a Cloud Lente` first.
+
+
+.. _going-back:
+
+**********
+Going Back
+**********
+
 Keep the previous image tag written down, so you can go back with `--image=<old tag>`.
+
+Go back with the backup you made before the upgrade.  Running the old Lente on a results database that the
+new Lente has changed is not tested.
+
+#. Stop Lente, with ``./lente.sh stop``.
+#. Keep a copy of the results as they are now, then replace them with the backup,
+
+   ::
+
+       docker exec lente_postgres pg_dump -U postgres -Fc resultbasekeysv1 > results_new.dump
+       docker exec lente_postgres dropdb -U postgres resultbasekeysv1
+       docker exec lente_postgres createdb -U postgres resultbasekeysv1
+       docker exec -i lente_postgres pg_restore -U postgres -d resultbasekeysv1 < results.dump
+
+#. Put back the Lente files from the backup, and the `scripts` commit you had.
+#. Start Lente with the old image, ``--image=<old tag>``.
+#. Put each Prism back to its old image and `settings.json` too, Prism and Lente must have the same
+   major and minor version.
+
+Results that Lente received after the backup are only in `results_new.dump`, and in the `bkup` folder of the
+stations that made them, see :ref:`Moving Result Files Manually <move-result-files>`.
 
 
 *********
@@ -457,11 +492,21 @@ same time, versions before and after this change don't work together.
        docker tag sistemicorp/prismng:latest sistemicorp/prismng:before-enrol
        docker tag sistemicorp/lente:latest sistemicorp/lente:before-enrol
 
+#. Make sure that somebody can log in after the upgrade.  With ``"demo": false`` the `@here.com` users
+   don't work, and a Prism that has only those has nobody who can log in.  On each Lente check that,
+
+   * you have your own account with `ADMIN` and `Active`, if not make it now, see
+     :ref:`Demo Users and the First Admin <first-admin>`
+   * your account and the operators' accounts have `SERVERSYNC`.  Lente only sends those to the
+     stations, and an account made before may not have it
+
 #. Decide if any Prism computer gets a new name, and rename it before it is enrolled, see
    :ref:`Prism Computer Names <prism-computer-names>`.  A computer renamed later must be enrolled
    again.
 #. Let the stations send their staged results to Lente, `public/result/prism/stage` is then empty.
    Results made during the upgrade stay on the station, and are sent after it is enrolled.
+#. Stop each Lente and back it up, see :ref:`Back Up Lente <install_guide:7. Back Up Lente>`.  The new Lente
+   changes the results database when it first starts.
 #. Upgrade the top Lente first, then each downstream Lente.  For a Lente behind the proxy update
    `scripts` too, then run `./proxy.sh update`, `./proxy.sh stop` and `./proxy.sh start`, and
    check it with `./check_exposed.sh`.
@@ -479,8 +524,11 @@ same time, versions before and after this change don't work together.
          ./prism.sh --server=192.168.0.10 enroll
          ./prism.sh --server=192.168.0.10 --restart=always start
 
-   * or start the new image, log in as `ADMIN`, and enter the code on the page `Admin`, `Lente`
+   * or start the new image, log in as `ADMIN`, and enter the code on the page `Admin`, `Lente`.
+     This needs an account on the Prism that is not a demo user
 
+#. In the Lente `Station Manager` select the stations, and press `Sync Users`.  It takes up to 20 seconds.
+   Then log in to each Prism with your own account.
 #. Enrol each headless Prism with the Prism GUI first, see
    :ref:`Headless Mode <headless-enrol>`.
 #. Remove `prism_lente_pw` and `lente_lente_pw` from every `settings.json`.
@@ -492,8 +540,9 @@ same time, versions before and after this change don't work together.
 To go back, do this for every Lente and station, a mix of versions doesn't work,
 
 #. Stop Lente and Prism.
+#. On each Lente restore the results database from the backup, see :ref:`Going Back <going-back>`.
 #. On each Lente check out the `scripts` commit you wrote down.  Then put back the copies of
-   `settings.json` on every computer.
+   `settings.json` on every computer, and the other Lente files from the backup.
 #. Start with the old image, for example ``--image=sistemicorp/prismng:before-enrol``.  For a Lente
    behind the proxy set ``LENTE_IMAGE`` in `public/proxy/.env`.  Don't run `update`, the name is
    only on this computer.
