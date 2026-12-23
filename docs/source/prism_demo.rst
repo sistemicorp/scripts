@@ -92,7 +92,7 @@ Clone Sistemi Scripts
 
     http://127.0.0.1:6590
 
-  * The Prism landing page should appear,
+  * The Prism Home page should appear.  It says there is no valid license, this demo does not need one.
 
 .. image:: static/Screenshot_prism_demo_2.png
 

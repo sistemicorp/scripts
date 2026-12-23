@@ -1,8 +1,12 @@
 Screenshots
 ###########
 
-Title Page
-**********
+Home
+****
+
+Home shows the license operator, or that there is no valid license, the Prism and scripts versions,
+and the Prism host name and IP.  Use these to check a setup when communications fail.
+It also shows the :doc:`jigs <_jigs>` of the station, if your scripts use them.
 
 .. image:: static/Screenshot_title_01.png
 

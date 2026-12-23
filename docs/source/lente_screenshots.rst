@@ -13,7 +13,10 @@ Both pages have an `Export CSV` button, and a `Copy SQL Hint` button which copie
 Home
 ****
 
-Before login, Home shows the license operator and the Lente host name and IP.
+Before login, Home shows the license operator, or that there is no valid license, the Lente and scripts versions,
+and the Lente host name and IP.  Use these to check a setup when communications fail.
+
+.. image:: static/lente_main_01.png
 
 After login, Home is a summary of the production line.
 The top chart shows the throughput and yield of all stations over the last `Days` (1 to 30), in hourly bars
