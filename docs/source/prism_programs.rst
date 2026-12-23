@@ -491,6 +491,10 @@ of the testing and the requirements of 'min' and 'max'.  Valid types are int, fl
     the passing state, for example `ctx.record.measurement("dsr_off", dsr is False, ResultAPI.UNIT_BOOLEAN)`,
     rather than as a string with `force_fail`.
 
+    Only a bool is tested this way.  An int without limits always passes, also with
+    `ResultAPI.UNIT_BOOLEAN`.  `read_gpio()` and `bond_max_hdr_gpi()` return a pin state of 1 or 0,
+    so record a comparison, for example `state == 1`.
+
 
 .. note::
 

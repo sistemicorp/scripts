@@ -275,7 +275,7 @@ Bug fixes,
   confirmation) was reported as printed.  `brother_ql_print.py` now exits with 2 when the
   printer reports an error and 3 when it does not confirm the print, and the print fails.  A
   print helper that timed out (cover open) was left running, holding the printer, and printed
-  its label later, it is now stopped
+  its label later, it is now stopped, also when the test item times out or is aborted
 * [BUGFIX] `stlinkv3mods`: `sn=` was passed outside the connect option, where
   `STM32_Programmer_CLI` ignores it and uses the first probe found, so on a station with more
   than one probe a channel could program another channel's DUT.  It is now in the connect
@@ -367,6 +367,14 @@ Bug fixes,
   drivers now lock their port, and skip a port in use, see
   :ref:`prism_drivers:Teensy Ports in Use`
 * [BUGFIX] `teensy4_Update_0.scr` left the Teensy4's port open after the update
+* [BUGFIX] With a BOND and a Teensy4 on one computer, each driver reported the other board as one to
+  update, and `teensy4` used a BOND with firmware 0.2.0 as a Teensy4.  Each now skips the other board
+* [BUGFIX] A Teensy with a sketch that prints text all the time made every BOND and Teensy4 script
+  load wait forever.  Its port is now skipped after the call timeout
+* [BUGFIX] `UPD010_update` of the BOND_v0 and teensy4_v0 examples still programmed the boards that
+  waited for their turn after Abort-All.  They are now left as they are, a board that is already in
+  its bootloader is still programmed
+* [BUGFIX] `PROG040_config` cut off the old BOND name in the question before it writes the new one
 * [BUGFIX] A bad argument to a BOND or Teensy4 call (out of range, or text for a number) left the
   call half sent, and the next call, for example the teardown's `reset()`, was lost.  The bad call
   now returns an error and nothing is sent
@@ -385,7 +393,8 @@ Bug fixes,
 * [BUGFIX] A BOND that was found but failed its setup was only reported as `no BOND named X
   found`.  An error notice now names the port and the reason.  A BOND of another jig, with its own
   name and firmware version, no longer raises the notice to update it
-* [BUGFIX] `teensy4_ProgFresh_0.scr` did not count a Teensy that is in its bootloader
+* [BUGFIX] `teensy4_ProgFresh_0.scr` did not count a Teensy that is in its bootloader, and
+  `bond_progfresh_0.scr` counted other products with the same USB vendor id, such as a USBasp
 * [BUGFIX] `A4401_BOND_cli.py vdut_get_fault` reset BOND first, so it never showed a fault
 * [BUGFIX] `agilent_dso_usb_1` (USB) and `stlinkv3mods` skipped a scope or probe that did not
   answer, and the next one moved to the wrong channel.  The script now fails to load, and the
@@ -395,12 +404,22 @@ Bug fixes,
 * `nrfprog` and `stlinkv3mods` show the error `no J-Link probe found` or `no STLINK-V3 probe
   found`, it was `Found 0!`
 * [BUGFIX] `prod_v0` example: a failed test played the pass sound, and the button and text prompts
-  ended after 10 s, also with a longer item `timeout`.  Fix copies of it the same way
+  ended after 10 s, also with a longer item `timeout`.  Its `fail` message was not used, and
+  `TST120_blob_xy` passed when its measurement failed.  `T010_led` of `teensy4_v0` had the same
+  prompt problem.  Fix copies of them the same way, see Migration Guide
+* [BUGFIX] `prod_2.scr`: the Lot regex accepted any text with five digits in it, and the location
+  `buffalo` was misspelled
+* [BUGFIX] `brother_v0` example: two scripts that share a printer could open it at the same time,
+  `BRTHR010_print_ruid` now holds a `shared_lock()`
+* [BUGFIX] The `fake` driver played a sound for up to 15 s, longer than the item timeout, now 5 s
 * [BUGFIX] `ctx.record.blob()`: a `name` key in the blob replaced the blob's checked name, see
   Migration Guide
 * [BUGFIX] Script linter: `self.item_end()` in a `try` with a `finally` that only cleans up was an
-  error, a sub inside a longer string (`"fw_%%Ver.hex"`) was not checked, and a script without a
-  `config` section stopped the linter
+  error, and so was `self.item_end()` then `return` in a `try` with an `except` that also ends the
+  item.  A sub inside a longer string (`"fw_%%Ver.hex"`) was not checked, the name of a sub counted
+  in the length of an `info` field, and a script without a `config` section stopped the linter
+* Script linter: finds a second `self.item_end()` in a `finally` after a `return` or `raise`, and
+  `enable` in a module's `options` that is not true or false, see Migration Guide
 * [BUGFIX] `prism_dev.py` ran the items of a module with `"enable": false` in its `options`,
   crashed when a test had no `options`, and stopped when text that is not a number was typed at a
   button prompt.  It logs a warning for `item_end(_next=...)`, which it does not follow
@@ -414,14 +433,21 @@ Bug fixes,
 * [SECURITY] Proxy: `setup` no longer suggests a public address for Lente's port 6595, and warns
   about one
 * [SECURITY] `check_exposed.sh` said PASS for an open port 6595 or 5432 on a computer without the
-  `timeout` command, such as a Mac.  Run it again if you checked from a Mac
+  `timeout` command, such as a Mac, and when `--server` was a name that is not found, a url or an
+  address with a port.  With `--cdn-only` and a server name it always said PASS.  Run it again if
+  you checked in one of these ways
 * [SECURITY] The Postgres instructions opened port 5432 to the whole network, see
   :ref:`Postgres <lente-demo-postgres>` and Migration Guide
 * [SECURITY] The Prism Assistant could read the Postgres password and keys made by the proxy
-  setup, and copies of `settings.json` such as `settings.json.bak`
+  setup, the private key of a GitHub action runner in `public/actions-runner`, and copies of
+  `settings.json`, keys and user databases, such as `settings.json.bak` and `key.pem.old`
+* [SECURITY] `public/actions-runner`, the folder of the GitHub action runner, was not in
+  `.gitignore`, see Migration Guide
 * [BUGFIX] The Prism Assistant refused to read files when the path to `scripts` has a symbolic
-  link, and one unfinished `.scr` stopped its list of scripts
-* [BUGFIX] `git_pull_watcher.sh`: a `git pull` cut off by a power loss blocked every later one
+  link, and one unfinished `.scr`, or a README that is not UTF-8, stopped its lists and search
+* [BUGFIX] `git_pull_watcher.sh`: a `git pull` cut off by a power loss blocked every later one, and
+  the notice in Lente showed only the last added, deleted or renamed file.  Restart the watcher
+  service on the Lente computer to use the new version
 * [BUGFIX] `sudo ./udev-install-usbusers.sh` failed on a fresh clone, as it was not executable
 
 
@@ -433,18 +459,44 @@ Migration Guide
   ends as `INTERNAL_ERROR`, also when it only checks the voltage.  To check only the voltage, call
   it without `self.expect()` and use `response["result"]["v"]`.
 * A copy of `teensy4_Update_0.scr` that uses the example's `teensy4_P00xx` module must change its
-  driver to `public.prism.drivers.teensy4.hwdrv_teensy4_update`.
+  driver to `public.prism.drivers.teensy4.hwdrv_teensy4_update`.  This driver programs every attached
+  Teensy that runs a simpleRPC server, whatever its firmware, except a BOND.  Unplug a jig
+  controller with your own firmware before you load `teensy4_Update_0.scr`.
+* A BOND that was given the plain Teensy4 firmware (an old BOND server README command did this) is
+  not found by `bond_update_0.scr`, program it with `bond_progfresh_0.scr`.
 * Copies of the BOND and Teensy4 program and update scripts need an item `timeout` longer than the
-  loader's: 90 for `PROG020_program` and 180 for `UPD010_update`.
+  loader's: 90 for `PROG020_program` and 180 for `UPD010_update`.  Copies of `bond_P00xx.py` and
+  `teensy4_P00xx.py` also need `PROG_TIMEOUT_S` and `UPD_TIMEOUT_S`, without them the loader still
+  waits forever.
+* Take the BOND and Teensy4 driver commits into your copies of these drivers, a copy without them
+  still has the bugs listed above.
+* Copies of `brother_v0.scr` and `nRF52833-DK/prog_0.scr` need `"timeout": 70` on
+  `BRTHR010_print_ruid` and `PROG010_program`, the drivers wait up to 60 s.
 * A BOND test copied from the BOND driver README passed whatever it measured, end it with
-  `self.item_end(_result)`.
+  `self.item_end(_result)`.  So did a copy of `TST120_blob_xy` of the `prod_v0` example.
+* `ctx.record.measurement()` only fails on a value of `False`.  A BOND or Teensy4 input is 1 or 0,
+  and a 0 without limits passes.  Look for `read_gpio()` and `bond_max_hdr_gpi()` in your test code
+  and record a comparison, for example `state == 1`.
+* Two scripts loaded at the same time that use the same printer or Ethernet scope without
+  `{"shared": true}`: the second one is now refused.  To share it, give the driver `{"shared": true}`
+  in both scripts and use `shared_lock()`, see :ref:`prism_drivers:Locking Shared Equipment`.
 * Two blobs in one test item with the same first argument of `ctx.record.blob()` are now refused
   as duplicates, also when their own `name` keys differ.  Give each its own first argument, and
   look up blobs in the database by the full name, `<module>.<item>.<name>`.
 * `prism_dev.py` result files have the full item and measurement names, like Prism, for example
   `example.prod_v0.tst00xx.TST010_meas.apples`.  Change a tool that reads the short names.
 * `prism_dev.py --lint` reports an undefined `%%<key>` inside a longer string as an error.
-* A Postgres container made with `-p 5432:5432` is open to the whole network.  To close it, stop
+* A script now fails the script `Validate` when a test item calls `self.item_end()` in a `try` or
+  `except` and again in its `finally`, or when `enable` in a module's `options` is not true or false.
+  Run `prism_dev.py --lint` on your scripts first.
+* If `git ls-files public/actions-runner` lists files in your repo, remove them with
+  `git rm -r --cached public/actions-runner`, then remove the runner in GitHub and register it again.
+  Its private key stays in the git history.
+* If you ran `chmod +x udev-install-usbusers.sh` in your clone, `git pull` can stop on it.  Run
+  `git checkout udev-install-usbusers.sh` first.
+* A Postgres container made with `-p 5432:5432` is open to the whole network.  First set `ip` under
+  `postgres` in `settings.json` to `127.0.0.1`, with another address Lente can't reach the database
+  after this change.  If Lente runs on another computer, limit the port with a firewall instead.  Stop
   and remove the container (the results are in the data folder on the host, keep it), and run the
   command in :ref:`Postgres <lente-demo-postgres>` with the same folder and password.
 * The `prism_play` driver is removed, use the `rest` driver, see :ref:`prism_drivers:rest`.

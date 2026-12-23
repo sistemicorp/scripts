@@ -146,8 +146,11 @@ Privacy
 * What the tools return is sent to your AI assistant's provider, like anything else you share
   with it.  Your scripts and test code are your own, check your company's policy before
   using an AI assistant with them.
-* `settings.json` files, keys, certificates, the license file, user databases, results, logs
-  and `public/tools` are never read.  `check_settings` reports problems without the values.
+* `settings.json` files, keys, certificates, the license file, user databases, results, logs,
+  `public/tools` and `public/actions-runner` are never read, and neither are their backup copies.
+  Files are refused by name, so keep `settings` in the name of every file with a `site_key` or
+  password, for example `station1_settings.json`.  `check_settings` reports problems without the
+  values.
 
 The AI assistant can be wrong.  Check its answers against this documentation, and test
 changes with `prism_dev.py` before production.  For questions the documentation does not

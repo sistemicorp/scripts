@@ -286,8 +286,7 @@ See ``public/prism/scripts/example/prod_v0/tst00xx.py`` for usage.
       "items": [
         {"id": "TST000_SETUP",    "enable": true },
         {"id": "TST010_meas",     "enable": true, "min": 0, "max": "%%TST010Max",
-                                  "fail": [ {"fid": "TST010-1", "msg": "Component apple R1"},
-                                            {"fid": "TST010-2", "msg": "Component banana R1"}] },
+                                  "fail": [ {"fid": "TST010-1", "msg": "Component apple R1"} ] },
         {"id": "TST030_skip",     "enable": false },
         {"id": "TST990_TEARDOWN", "enable": true }
       ]
