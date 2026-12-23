@@ -20,7 +20,7 @@ and the Lente host name and IP.  Use these to check a setup when communications 
 
 After login, Home is a summary of the production line.
 The top chart shows the throughput and yield of all stations over the last `Days` (1 to 30), in hourly bars
-for up to 2 days and daily bars after that.  It refreshes every minute.
+for up to 2 days and daily bars after that.  It refreshes within seconds of a new result.
 
 Below the chart is the stations table, with each station's health, running script, users and last ping.
 
