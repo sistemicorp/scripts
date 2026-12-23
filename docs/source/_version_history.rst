@@ -22,6 +22,9 @@ An upgrade to a new major or minor version (for example `0.8` to `0.9`) changes 
 Lente of the deployment.  Plan it for a time without production, and try it on a spare Lente and
 Prism first.
 
+An AI assistant can help you with an upgrade, see :doc:`Prism Assistant <_assistant>` for how to install and
+run it.  Use its `migrate_version` prompt.
+
 #. Read the Migration Guide of the new version, and of every version in between.
 #. Merge the new Sistemi `scripts` into your fork, on a branch, see
    :ref:`Getting Updates From Sistemi <fork-updates>`.  Fix your scripts and drivers as the
@@ -292,6 +295,12 @@ screenshots.
   devices seen at or after a time) and `address=` (only that device), as a UUID is usually the
   same for every unit and the listener is shared by all channels.  The `prod_v0` BLE example
   uses `since=`, and its item timeout (30 s) now covers its 20 s poll
+* Lente in the cloud: steps for a WireGuard VPN, backups, and upgrading a Lente that is already in
+  the cloud, see :doc:`Lente in the Cloud <lente_cloud>`.  If you followed that page before, check
+  its database step: your Postgres port must not be open to other computers
+* The Prism Assistant's `migrate_version` prompt also covers the backup, station enrolment, a cloud
+  Lente, the drivers changed in your fork and the tests of the repo, and `plan_deployment`
+  follows the :doc:`Installation Guide <install_guide>` (Prism Assistant 0.6.1)
 * `nrfprog` and `stlinkv3mods` stop the programmer tool after `timeout_s` (default 60 s), the
   call returns return code 124.  A hung `nrfjprog` or `STM32_Programmer_CLI` held the channel
 
