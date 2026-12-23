@@ -166,6 +166,9 @@ Lente Only
      - ``50``
      - Most stations on record that are only known from a Lente below this one.  When it is reached, new ones are
        not listed until you remove offline stations in the `Station Manager`
+   * - ``email``
+     - off
+     - Email a summary of the results and the health of the stations, see `Email Notifications`_
 
 
 Disk Space Rules
@@ -192,6 +195,99 @@ give the others larger values.  These rules warn twice before testing stops,
   refuses results until there is space
 
 See :ref:`Health Checks <health-checks>` for when the checks run.
+
+
+.. _email-notifications:
+
+Email Notifications
+*******************
+
+Lente can email a summary of the test results and the health of the stations.  Every active user with the
+`ADMIN` or `EMAIL` role gets it, except the demo accounts, see :doc:`Accounts <lente_accounts>`.
+
+An email is sent,
+
+* each time Lente starts, after 2 minutes
+* once a day, when there are new results or a computer is not healthy
+* when the health of a computer becomes `Warn`, `Error` or `Critical`, gets worse, or recovers
+* when the disk usage of a computer changed by more than 5 points since the last email
+
+Changes are collected for 5 minutes and sent as one email.  A station that is switched off does not cause
+an email, it is listed as `not reported`.
+
+Add this to the `settings.json` of Lente,
+
+::
+
+    "email": {
+      "host": "smtp.example.com",
+      "port": 587,
+      "security": "starttls",
+      "user": "lente@example.com",
+      "from": "lente@example.com"
+    }
+
+and the password to `public/.env`, in single quotes,
+
+::
+
+    SMTP_PASSWORD='the password'
+
+Start Lente again, then press `Send me a test email` in `Account Management`.  It shows the error if the email
+can't be sent.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 27 18 55
+
+   * - Setting
+     - Default
+     - What it does
+   * - ``enable``
+     - ``true``
+     - ``false`` turns email off and keeps the settings
+   * - ``host``
+     - none, required
+     - The mail server
+   * - ``port``
+     - by ``security``
+     - ``587`` for ``starttls``, ``465`` for ``tls``, ``25`` for ``none``
+   * - ``security``
+     - ``"starttls"``
+     - ``"starttls"``, ``"tls"`` or ``"none"``.  The certificate of the mail server is always checked.
+       ``none`` is not encrypted, so it can't be used with a login
+   * - ``user``
+     - no login
+     - The login name.  Leave it out for a mail server on your network that needs no login
+   * - ``from``
+     - none, required
+     - The sender address.  Most mail servers only accept the address of the login
+   * - ``daily_time_utc``
+     - ``"12:00"``
+     - The time of the daily email, in UTC
+   * - ``disk_change_percent``
+     - ``5``
+     - How much the disk usage has to change, in points, 60% to 66% is 6
+
+Common mail servers,
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Mail server
+     - Settings
+   * - Your company's relay
+     - Ask your IT.  Often port ``25`` with ``"security": "none"`` and no ``user``
+   * - A mailbox at a provider
+     - Usually port ``587`` with ``starttls``, or ``465`` with ``tls``.  The provider must allow SMTP login
+       with a password, many need an `app password`.  A provider that only allows OAuth can't be used
+   * - A sending service
+     - The host, user and password that the service gives you for SMTP.  The ``from`` address must be
+       verified with the service
+
+If an email can't be sent, Lente shows a notice and tries again, at least once an hour.  A Lente that is down
+can't send an email, use an outside monitor of its ``/health`` page for that.
 
 
 Check the Site Key

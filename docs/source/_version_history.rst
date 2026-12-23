@@ -115,6 +115,8 @@ screenshots.
   see :doc:`Accounts <lente_accounts>`
 * Lente and Prism Home pages have new images, and show the versions, host name and IP, and the license
   operator or that there is no valid license
+* Lente can email a summary of the results and the health of the stations, see
+  :ref:`Email Notifications <email-notifications>`
 * Lente menus only list the pages the user's roles can open
 * Prism and Lente side menus show each page as an icon row, with the current page highlighted
 * Test Portal channel logs, and the log on the Lente record page, use a monospace font and keep
