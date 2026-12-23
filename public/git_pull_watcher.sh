@@ -385,9 +385,8 @@ Check:
     ps aux | grep git_pull_watcher.sh
     cat public/.git_pull.log
 
-Remove stale running file only if you are sure no git pull is running:
-
-    rm -f public/.git_pull_running
+A file left by a crash or a power cut is removed when the watcher starts.
+Restart the watcher only if you are sure no git pull is running.
 
 SSH permission error
 --------------------
@@ -535,6 +534,12 @@ echo "SSH key file: $SSH_KEY_FILE"
 echo "SSH known_hosts file: $SSH_KNOWN_HOSTS_FILE"
 echo "Heartbeat file: $HEARTBEAT_FILE"
 echo "Log file: $LOG_FILE"
+
+# only this script pulls, so a file from before the start is left by a crash or a power cut
+if [[ -e "$RUNNING_FILE" ]]; then
+    echo "$(date -Iseconds) removed stale running file" >> "$LOG_FILE"
+    rm -f "$RUNNING_FILE"
+fi
 
 while true; do
     date -Iseconds > "$HEARTBEAT_FILE"

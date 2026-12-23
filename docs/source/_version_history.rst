@@ -456,6 +456,12 @@ Bug fixes,
   failed, for example without a network.  It now stops with an error, and Prism/Lente keeps running
 * [BUGFIX] `prism.sh` and `lente.sh`: flags after the command were ignored, `./lente.sh stop -n 2`
   stopped `lente`, not `lente2`.  A short flag without its value, `./lente.sh -n`, waited forever
+* [BUGFIX] `git_pull_watcher.sh`: after a power cut or crash during a `git pull`, every later pull
+  was refused.  Restart the watcher after you update the scripts
+* [BUGFIX] `check_exposed.sh --server`: on a computer without the `timeout` command, for example a
+  Mac, ports 6595 and 5432 were reported as closed without a check.  See Migration Guide
+* [BUGFIX] `check_exposed.sh` without `--insecure` or `--resolve` failed every check on a Mac
+* [BUGFIX] `udev-install-usbusers.sh` was not executable
 
 
 Migration Guide
@@ -468,6 +474,8 @@ Migration Guide
 * `ctx.record.blob(name, blob)`: a blob with its own `name` key is now stored with the name
   `<module>.<item>.<name>`, like every other blob, and its own `name` is not stored.  Rename that key
   in your test code to keep its value, and change any query that looks for the old name.
+* If you ran `check_exposed.sh --server` on a computer without the `timeout` command, for example a
+  Mac, run it again with the new version.  Its PASS for ports 6595 and 5432 meant nothing.
 * Test code copied from the prod_v0 example (`tst00xx.py`): in `TST990_TEARDOWN`, call
   `play_sound(True)` for a pass and `play_sound(False)` for a fail, `play_sound("fail")` plays the
   pass sound.  In an item copied from `TST120_blob_xy`, end with `self.item_end(_result)`, the item
