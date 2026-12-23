@@ -136,7 +136,8 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
         cd ~/git/scripts/public
         ./lente.sh --restart=always start
 
-  * the Postgres container must also be set to restart, see :ref:`Postgres <lente-demo-postgres>`.
+  * the Postgres container must also be set to restart, have its own password, and only be reachable
+    from the Lente computer, see :ref:`Install Lente <install_guide:3. Install Lente>`.
   * Optional: to let an admin update the Lente scripts from GitHub with the Station Manager
     `git pull` button, run `public/git_pull_watcher.sh` on the Lente host, see
     :ref:`Lente Git Pull <lente-git-pull>`.
