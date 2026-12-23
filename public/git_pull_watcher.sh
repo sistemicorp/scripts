@@ -385,9 +385,8 @@ Check:
     ps aux | grep git_pull_watcher.sh
     cat public/.git_pull.log
 
-Remove stale running file only if you are sure no git pull is running:
-
-    rm -f public/.git_pull_running
+A file left by a crash or a power cut is removed when the watcher starts.
+Restart the watcher only if you are sure no git pull is running.
 
 SSH permission error
 --------------------
@@ -536,6 +535,12 @@ echo "SSH known_hosts file: $SSH_KNOWN_HOSTS_FILE"
 echo "Heartbeat file: $HEARTBEAT_FILE"
 echo "Log file: $LOG_FILE"
 
+# only this script pulls, so a file from before the start is left by a crash or a power cut
+if [[ -e "$RUNNING_FILE" ]]; then
+    echo "$(date -Iseconds) removed stale running file" >> "$LOG_FILE"
+    rm -f "$RUNNING_FILE"
+fi
+
 while true; do
     date -Iseconds > "$HEARTBEAT_FILE"
 
@@ -578,13 +583,17 @@ while true; do
     printf '%s\n' "$pull_output" >> "$LOG_FILE"
 
     if [[ "$rc" -eq 0 ]]; then
-        summary="$(printf '%s\n' "$pull_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
+        # not always the last line, git lists the added, deleted and renamed files after it
+        summary="$(printf '%s\n' "$pull_output" | grep -E '^ [0-9]+ files? changed' | tail -n 1)"
+        if [[ -z "$summary" ]]; then
+            summary="$(printf '%s\n' "$pull_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
+        fi
         summary="${summary#"${summary%%[![:space:]]*}"}"  # strip leading spaces
         message="git pull: ${summary:-done}"
         echo "$(date -Iseconds) $message" >> "$LOG_FILE"
         write_result "true" "$message" "$started_at"
     else
-        summary="$(printf '%s\n' "$pull_output" | grep -m 1 -E '^(fatal|error):')"
+        summary="$(printf '%s\n' "$pull_output" | grep -m 1 -E '^(fatal:|error:|CONFLICT )')"
         message="git pull failed with exit code $rc${summary:+: $summary}"
         echo "$(date -Iseconds) $message" >> "$LOG_FILE"
         write_result "false" "$message" "$started_at"

@@ -146,6 +146,7 @@ Add the other users in Account Management.
   ``setup`` refuses an origin that would match other people's domains, like ``https://*.com``.
 * To change a setting, run ``./proxy.sh setup`` again, or edit ``.env``, then
   ``./proxy.sh start``.
+  Answer ``none`` to the CDN question to remove CDN address ranges that were set before.
 * To update, run ``./proxy.sh update``, ``./proxy.sh stop``, then ``./proxy.sh start``.
 * The Let's Encrypt certificate renews by itself.
 * The results database is in the Docker volume ``lente_postgres_data``.
@@ -155,7 +156,9 @@ Add the other users in Account Management.
 * Each station is enrolled once, see :ref:`Station Enrolment <station-enrolment>`.
 
 From a computer outside the VPN, check that only the station paths answer.
-Every line should say PASS.
+Every line should say PASS.  ``--server`` takes an IPv4 or IPv6 address or a name, not a url or a
+port.  For a VM that also has a public IPv6 address, run it again with that address, from a
+computer that has IPv6.
 
 ::
 
@@ -165,3 +168,5 @@ Every line should say PASS.
 To try the setup on a LAN first, without a domain or CDN, use ``./proxy.sh setup --test``.
 It makes a self-signed certificate, so check with
 ``./check_exposed.sh --insecure --resolve <address> ...``.
+Before the real ``./proxy.sh setup``, run ``./proxy.sh stop``, as Let's Encrypt needs port 80.
+It replaces the self-signed certificate.

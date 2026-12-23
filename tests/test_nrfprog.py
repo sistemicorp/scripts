@@ -1,5 +1,5 @@
 """Tests for the programmer CLI drivers, public/prism/drivers/nrfprog and stlinkv3mods, and
-the run_cmd() timeout each of them has.
+the run_cmd() timeout each of them has.  Also the aplay timeout of the fake driver.
 
 Run from the scripts repo root: python -m pytest tests
 No probe is used, nrfjprog and STM32_Programmer_CLI are replaced with small shell scripts.
@@ -11,6 +11,8 @@ import time
 
 import pytest
 
+from public.prism.api import ResultAPI
+from public.prism.drivers.fake import Fake as fake_module
 from public.prism.drivers.nrfprog import NRFProg as nrfprog_module
 from public.prism.drivers.nrfprog.NRFProg import NRFProg
 from public.prism.drivers.stlinkv3mods import STLINK as stlink_module
@@ -193,3 +195,20 @@ def test_stlink_hung_cli_times_out(tmp_path, monkeypatch):
     assert stlink.cli_cmd(["-c", "port=SWD"]).returncode == RC_TIMEOUT
     assert stlink.version().returncode == RC_TIMEOUT
     assert time.monotonic() - start < 10
+
+
+# ---- fake -------------------------------------------------------------------------------------
+
+def test_fake_sound_timeout_is_shorter_than_the_default_item_timeout(monkeypatch):
+    """[Unhappy] prod_v0 plays the sound in its teardown, which has the default item timeout, an
+    aplay that hangs made a passing unit TIMEOUT"""
+    seen = []
+    monkeypatch.setattr(fake_module.subprocess, "run",
+                        lambda cmd, timeout, **k: seen.append(timeout) or
+                        subprocess.CompletedProcess(cmd, 0, "", ""))
+    fake = fake_module.Fake()
+    fake._aplay_bin = "aplay"
+    fake.play_sound(True)
+    fake.play_sound(False)
+    assert len(seen) == 2
+    assert max(seen) < ResultAPI.TESTITEM_TIMEOUT

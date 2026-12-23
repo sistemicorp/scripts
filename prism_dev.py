@@ -136,11 +136,16 @@ class ChanCon(object):
         self.shared_state = shared_state
         self.operator = operator
         self.num_channels = 0
+        self._module = None  # the module running
         self._teardown = None  # (test class, teardown item) of the module running
 
         self.record = ResultBaseKeysV1(0, "prismdev", script_filename)
         self.record.record_info_set(script.get("info", {}))
         self.record.record_record_meta_init()
+
+    def _item_name(self, item_id):
+        """ The record name of an item of the module running, <module>.<item id> like Prism """
+        return "{}.{}".format(self._module, item_id) if self._module else item_id
 
     def item_start(self):
         d = {"item": self._item,
@@ -152,11 +157,14 @@ class ChanCon(object):
 
              # TODO: add more stuff as needed
              }
-        self.record.record_item_create(d["item"]["id"])
+        self.record.record_item_create(self._item_name(d["item"]["id"]))
         return attrdict(d)
 
     def item_end(self, item_result_state=ResultAPI.RECORD_RESULT_PASS, _next=None):
         self.logger.debug("{}, {}".format(self._item["id"], item_result_state))
+        if _next is not None:
+            self.logger.warning("prism_dev does not follow _next ({}), the items in between "
+                                "will run".format(_next))
 
         if self.record.record_test_get_result() not in [ResultAPI.RECORD_RESULT_UNKNOWN]:
             # there must have been another early failure, either a timeout or crash...
@@ -202,16 +210,16 @@ class ChanCon(object):
         _item = self.record.record_item_get()
         if not _item or any(i is _item for i in self.record.record_items_get()):
             # item_start() was not called
-            self.record.record_item_create(self._item["id"])
+            self.record.record_item_create(self._item_name(self._item["id"]))
         self.record.record_test_set_result(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
         self.record.record_item_end()
 
     def _record_not_run(self, items):
-        """ Record enabled items that did not run (fail_fast) as INCOMPLETE """
+        """ Record enabled items of the module that did not run (fail_fast) as INCOMPLETE """
         for item in items:
             if item_enabled(item):
                 self.logger.info("ITEM: {} not run".format(item["id"]))
-                self.record.record_item_create(item["id"])
+                self.record.record_item_create(self._item_name(item["id"]))
                 self.record.record_test_set_result(ResultAPI.RECORD_RESULT_INCOMPLETE)
                 self.record.record_item_end()
 
@@ -353,7 +361,12 @@ class ChanCon(object):
         tests = self.script["tests"]
         for t_idx, test in enumerate(tests):
             fail_fast = self.script["config"].get("fail_fast", True)
-            self._options = test["options"]
+            self._module = test["module"]
+            self._options = test.get("options", {})
+            if not item_enabled(self._options):
+                self.logger.info("Module: {} is disabled in its options, not run".format(
+                    test["module"]))
+                continue
             if "fail_fast" in self._options:
                 fail_fast = self._options["fail_fast"]
 
@@ -392,9 +405,11 @@ class ChanCon(object):
 
             if fail_fast and (stop or self._failed()):
                 # the enabled items that did not run, and the modules after this one
-                for _test in tests[t_idx + 1:]:
-                    not_run += _test["items"]
                 self._record_not_run(not_run)
+                for _test in tests[t_idx + 1:]:
+                    if item_enabled(_test.get("options", {})):
+                        self._module = _test["module"]
+                        self._record_not_run(_test["items"])
                 break
 
 

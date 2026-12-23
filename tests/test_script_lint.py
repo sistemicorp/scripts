@@ -152,6 +152,30 @@ def test_example_scripts_have_no_errors(scr):
     # [Unhappy] code after item_end in the try can raise into a handler that ends again
     ("ctx = self.item_start()\ntry:\n    self.item_end()\n    go()\n"
      "except Exception:\n    self.item_end('FAIL')", "item_end() may already have been called"),
+    # [Unhappy] item_end in the try and again in the finally
+    ("ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n"
+     "finally:\n    self.item_end()", "item_end() may already have been called"),
+    ("ctx = self.item_start()\ntry:\n    self.item_end()\n    return\n"
+     "finally:\n    self.item_end()", "item_end() may already have been called"),
+    ("ctx = self.item_start()\ntry:\n    go()\n    return self.item_end()\n"
+     "finally:\n    self.item_end()", "item_end() may already have been called"),
+    # [Unhappy] the same, from a nested block and from the handler
+    ("ctx = self.item_start()\ntry:\n    if a:\n        self.item_end('FAIL')\n        return\n"
+     "    go()\nfinally:\n    self.item_end()", "item_end() may already have been called"),
+    ("ctx = self.item_start()\ntry:\n    go()\nexcept Exception:\n    self.item_end('FAIL')\n"
+     "    return\nfinally:\n    self.item_end()", "item_end() may already have been called"),
+    ("ctx = self.item_start()\ntry:\n    go()\nexcept Exception:\n    self.item_end('FAIL')\n"
+     "    raise\nfinally:\n    self.item_end()", "item_end() may already have been called"),
+    # [Unhappy] a raise after item_end goes to the handler, from a nested block too
+    ("ctx = self.item_start()\ntry:\n    if a:\n        self.item_end('FAIL')\n"
+     "        raise ValueError\n    self.item_end()\nexcept ValueError:\n    self.item_end('FAIL')",
+     "item_end() may already have been called"),
+    # [Unhappy] the value of a return is worked out after item_end, and can raise
+    ("ctx = self.item_start()\ntry:\n    self.item_end()\n    return go()\n"
+     "except Exception:\n    self.item_end('FAIL')", "item_end() may already have been called"),
+    # [Unhappy] the handler falls through without item_end, the finally only cleans up
+    ("ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n"
+     "except ValueError:\n    pass\nfinally:\n    close()", "can return without item_end()"),
     # [Unhappy] a loop that may not run leaves item_end unreached
     ("ctx = self.item_start()\nfor i in x:\n    self.item_end()\n    return",
      "can return without item_end()"),
@@ -168,6 +192,27 @@ def test_item_start_end_paths(lint, body, expect):
     "except Exception:\n    self.item_end('FAIL')",
     # [Edge] item_end in finally
     "ctx = self.item_start()\ntry:\n    go()\nfinally:\n    self.item_end()",
+    # [Edge] item_end in the try, the finally only cleans up
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\nfinally:\n    close()",
+    # [Edge] the same, an exception that is not handled goes on after the finally
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n"
+    "except ValueError:\n    self.item_end('FAIL')\nfinally:\n    close()",
+    # [Edge] a plain return after item_end in the try cannot raise into the handler
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n    return\n"
+    "except Exception:\n    self.item_end('FAIL')",
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\n    return None\n"
+    "except ValueError:\n    pass\nself.item_end('FAIL')",
+    # [Edge] the same for a break
+    "ctx = self.item_start()\nwhile True:\n    self.sleep(1)\n    try:\n        go()\n"
+    "        self.item_end()\n        break\n    except ValueError:\n"
+    "        self.item_end('FAIL')\n        break",
+    # [Edge] a flag tells the finally that item_end was called
+    "ctx = self.item_start()\nended = False\ntry:\n    if go():\n        ended = True\n"
+    "        self.item_end('FAIL')\n        return\n    ended = True\n"
+    "    return self.item_end()\nfinally:\n    if not ended:\n        self.item_end('FAIL')",
+    # [Edge] a raise in a handler does not go to the next handler
+    "ctx = self.item_start()\ntry:\n    go()\n    self.item_end()\nexcept ValueError:\n"
+    "    self.item_end('FAIL')\n    raise\nexcept Exception:\n    self.item_end('FAIL')",
     # [Edge] a while True loop only leaves by return
     "ctx = self.item_start()\nwhile True:\n    if self.sleep(1):\n        self.item_end()\n"
     "        return",
@@ -268,6 +313,36 @@ def test_info_sub_length_checked_after_subs(lint):
     assert errors(lint(script=script, subs_applied=False)) == []
     assert "substitution %%LotNumberFromOperator was not replaced" in \
         _msgs(errors(lint(script=script, subs_applied=True)))
+
+
+def _raw_length_errors(lint, lot, msg):
+    """ errors of a raw script that uses a str sub, Num, in the lot and in a fail msg """
+    script = _one_item("SETUP", fail=[{"fid": "x", "msg": msg}])
+    script["info"]["lot"] = lot
+    script["subs"] = {"Num": {"title": "t", "type": "str", "widget": "textinput"}}
+    return [str(f) for f in errors(lint(script=script, subs_applied=False))]
+
+
+def test_raw_length_does_not_count_the_sub_name(lint):
+    # [Edge] the sub has no value yet, these fit if it is one character
+    assert _raw_length_errors(lint, "x" * 15 + "%%Num", "m" * 63 + "%%Num") == []
+
+
+@pytest.mark.parametrize("lot, msg", [
+    ("x" * 17 + "%%Num", "m" * 65 + "%%Num"),
+    ("%%Num-" + "x" * 16, "%%Num-" + "m" * 64),
+])
+def test_raw_length_counts_the_text_around_the_sub(lint, lot, msg):
+    # [Unhappy] too long whatever the sub is
+    assert _raw_length_errors(lint, lot, msg) == [
+        "ERROR info.lot: longer than 16 characters",
+        "ERROR tests[0].items[0] SETUP fail: msg must be a string of at most 64 characters"]
+
+
+def test_length_after_subs_counts_all_the_text(lint):
+    # [Edge] after substitution a "%%word" is only text
+    script = _one_item("SETUP", fail=[{"fid": "x", "msg": "m" * 60 + "%%Num"}])
+    assert "msg must be a string of at most 64 characters" in _msgs(errors(lint(script=script)))
 
 
 @pytest.mark.parametrize("item, expect, level", [
@@ -437,9 +512,114 @@ def test_subs_definitions(lint, change, expect):
     assert any(m.startswith(expect) for m in msgs), msgs
 
 
+def test_sub_that_is_not_an_object_is_reported(lint):
+    # [Unhappy] a script that is still being written
+    script = _file_script("%%Ver")
+    script["subs"] = {"Ver": "1.0"}
+    assert [str(f) for f in lint(script=script, subs_applied=False)] == [
+        "ERROR subs.Ver: must be an object"]
+
+
 def test_subs_used_and_defined(lint):
     # [Unhappy] %%Lot is used but not defined; Loc is defined but not used
     script = _subs_script(copy.deepcopy(SUBS), location="%%Lot")
     findings = lint(script=script, subs_applied=False)
     assert "%%Lot is used but not defined" in _msgs(errors(findings))
     assert "defined but not used" in _msgs(warnings(findings))
+
+
+def _file_script(file, sub_type="str"):
+    """ SETUP item with a "file" field, and one sub, Ver """
+    script = _one_item("SETUP", file=file)
+    script["subs"] = {"Ver": {"title": "Version", "type": sub_type, "widget": "textinput"}}
+    return script
+
+
+@pytest.mark.parametrize("file", ["fw_%%Ver.hex", "%%Ver.hex", "%%Ver/%%Ver"])
+def test_subs_inside_a_string(lint, file):
+    # [Edge] a str sub is replaced anywhere in a string, so it is used
+    assert lint(script=_file_script(file), subs_applied=False) == []
+
+
+@pytest.mark.parametrize("file, name", [
+    ("fw_%%Vre.hex", "Vre"), ("%%Vre.hex", "Vre"), ("%%Ver_%%Lot", "Ver_"), ("%%", "")])
+def test_subs_inside_a_string_not_defined(lint, file, name):
+    # [Unhappy] a typo in a sub that is only part of a string
+    findings = lint(script=_file_script(file), subs_applied=False)
+    assert "%%{} is used but not defined".format(name) in _msgs(errors(findings))
+
+
+def test_num_sub_inside_a_string_warns(lint):
+    # [Unhappy] a num sub only replaces the whole string "%%Ver"
+    findings = lint(script=_file_script("fw_%%Ver.hex", "num"), subs_applied=False)
+    assert [str(f) for f in findings] == [
+        "WARN tests: num sub %%Ver is not replaced inside a longer string, fw_%%Ver.hex"]
+    assert lint(script=_file_script("%%Ver", "num"), subs_applied=False) == []
+
+
+def test_num_sub_at_the_start_of_a_longer_string(lint):
+    # [Unhappy] an error after substitution, so it is an error before it too
+    findings = lint(script=_file_script("%%Ver.hex", "num"), subs_applied=False)
+    assert [str(f) for f in findings] == [
+        "ERROR tests: num sub %%Ver is not replaced inside a longer string, %%Ver.hex"]
+    # [Edge] a str sub is at the start, only a warning after substitution
+    script = _file_script("%%Lot-%%Ver", "num")
+    script["subs"]["Lot"] = {"title": "Lot", "type": "str", "widget": "textinput"}
+    findings = lint(script=script, subs_applied=False)
+    assert [str(f) for f in findings] == [
+        "WARN tests: num sub %%Ver is not replaced inside a longer string, %%Lot-%%Ver"]
+
+
+def test_num_sub_counts_in_the_length_of_a_longer_string(lint):
+    # [Unhappy] a num sub is not replaced inside a longer string, its name stays in the field
+    script = _file_script("%%Ver", "num")
+    script["info"]["lot"] = "%%Ver " + "x" * 12
+    expect = "longer than 16 characters"
+    assert expect in _msgs(errors(lint(script=script, subs_applied=False)))
+    # [Edge] a str sub is replaced, its value is checked after substitution
+    script["subs"]["Ver"]["type"] = "str"
+    assert expect not in _msgs(errors(lint(script=script, subs_applied=False)))
+
+
+@pytest.mark.parametrize("enable, ok", [
+    ("yes", False), ("ture", False), (1, False), (None, False),  # [Unhappy] module was skipped
+    (True, True), ("False", True),
+])
+def test_module_options_enable(lint, enable, ok):
+    script = _file_script("a.hex")
+    script["tests"][0]["options"] = {"enable": enable}
+    found = [str(f) for f in errors(lint(script=script, subs_applied=False))]
+    assert found == ([] if ok else
+                     ["ERROR tests[0].options enable: must be true or false"])
+
+
+def test_inner_num_sub_inside_a_string_warns(lint):
+    # [Unhappy] the same for an inner sub
+    script = _subs_script(copy.deepcopy(SUBS), min_arg="at %%Min")
+    assert "num sub %%Min is not replaced inside a longer string, at %%Min" in \
+        _msgs(warnings(lint(script=script, subs_applied=False)))
+
+
+@pytest.mark.parametrize("file, expect", [
+    ("%%Ver.hex", "ERROR tests: substitution %%Ver.hex was not replaced"),
+    # [Edge] may be text that is not a sub, Prism must not reject the script
+    ("fw_%%Ver.hex", "WARN tests: substitution in fw_%%Ver.hex was not replaced"),
+])
+def test_leftover_sub_inside_a_string(lint, file, expect):
+    # [Unhappy]
+    assert [str(f) for f in lint(script=_file_script(file))] == [expect]
+
+
+def test_leftover_plain_percent_is_accepted(lint):
+    # [Edge] "%%" that is not followed by a name
+    assert lint(script=_file_script("100%% ok")) == []
+
+
+@pytest.mark.parametrize("config", [None, "text"])
+def test_script_without_config_is_reported(lint, config):
+    # [Unhappy] a script that is still being written, the linter ended in a KeyError
+    script = copy.deepcopy(SCRIPT)
+    del script["config"]
+    if config is not None:
+        script["config"] = config
+    assert any(f.level == "ERROR" and f.where == "config" for f in lint(script=script))

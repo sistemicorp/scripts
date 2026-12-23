@@ -39,8 +39,6 @@ def usb_path_sort_key(path):
     split = m.start(1)
     parts = _USB_NUMBERS.split(path[split:])
     return path[:split], [int(p) if i % 2 else p for i, p in enumerate(parts)]
-# switch path when debugging, see main code at bottom
-# from STLINK import STLINKprog, DRIVER_TYPE, cli_version
 
 # Information:
 # USB devices are found with pyudev, see https://pyudev.readthedocs.io
@@ -81,8 +79,8 @@ class HWDriver(object):
 
     Finds attached STLINK-V3 debug probes (like STLINK-V3MODS) by the USB product
     attribute, one channel per probe, in USB path order.  The probe serial number is the
-    unique_id, and selects the probe for STM32CubeProgrammer.  A probe that fails the
-    version check is skipped.
+    unique_id, and selects the probe for STM32CubeProgrammer.  If a probe fails the version
+    check the script does not load, and an error notice names the probe.
 
     STM32CubeProgrammer must be installed on the station.
     """
@@ -171,8 +169,12 @@ class HWDriver(object):
                     version = _stlink['hwdrv'].version()
                     self.logger.info(f"version: {version}")
                     if version.returncode != 0:
-                        self.logger.error(f"version rc: {version.returncode}")
-                        continue
+                        # a missing probe would move the next probes to the wrong channel
+                        msg = f"STLINK-V3 {sn} version check failed, rc {version.returncode}"
+                        self.logger.error(msg)
+                        pub_notice("HWDriver:{}: {}".format(self.SFN, msg),
+                                   sender=sender, type=NOTICE_TYPE.ERROR)
+                        return -1, DRIVER_TYPE, []
 
                     self.stlinks.append(_stlink)
 
@@ -183,6 +185,14 @@ class HWDriver(object):
             t["id"] = idx
 
         self.logger.info(self.stlinks)
+
+        if not self.stlinks:
+            # 0 channels would mean a shared driver
+            msg = "no STLINK-V3 probe found"
+            self.logger.error(msg)
+            pub_notice("HWDriver:{}: {}".format(self.SFN, msg),
+                       sender=sender, type=NOTICE_TYPE.ERROR)
+            return -1, DRIVER_TYPE, []
 
         self._num_chan = len(self.stlinks)
 

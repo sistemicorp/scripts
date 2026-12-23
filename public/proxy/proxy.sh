@@ -24,6 +24,7 @@ PUBLIC_DIR=$(cd .. && pwd)
 ENV_FILE=.env
 DEFAULT_IMAGE=sistemicorp/lente
 TEST_CERT_DAYS=30
+TEST_CERT_KEPT=letsencrypt/test_cert
 
 load_env () {
   if [[ ! -f $ENV_FILE ]]; then
@@ -69,6 +70,35 @@ ask () {
   printf -v "$var" '%s' "${answer:-$current}"
 }
 
+# the first address of this computer, if it is a private or VPN (100.64.0.0/10) one
+lan_ip () {
+  hostname -I | awk '$1 ~ /^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\./ ||
+      $1 ~ /^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\./ {print $1}'
+}
+
+# have_cert dir: certbot's folders are open only to root, so also look as root
+have_cert () {
+  [[ -f $1/fullchain.pem ]] && return
+  [[ -d letsencrypt ]] || return
+  docker run --rm --user 0 --entrypoint python -v "$PWD/letsencrypt":/app/letsencrypt:ro \
+      -w /app "$LENTE_IMAGE" -c 'import os, sys; sys.exit(not os.path.isfile(sys.argv[1]))' \
+      "$1/fullchain.pem"
+}
+
+# self_signed file: true for the certificate of setup --test, never for one of Let's Encrypt
+self_signed () {
+  local issuer subject
+  issuer=$(openssl x509 -noout -issuer_hash -in "$1") || return
+  subject=$(openssl x509 -noout -subject_hash -in "$1") || return
+  [[ -n $issuer && $issuer == "$subject" ]]
+}
+
+# setup ended without a new certificate, a running site still needs the one it had
+restore_test_cert () {
+  mv "$TEST_CERT_KEPT" "letsencrypt/live/$LENTE_DOMAIN"
+  echo "No new certificate, kept the self-signed one.  Run ./proxy.sh stop, then setup again" >&2
+}
+
 setup () {
   local test_mode=0
   [[ ${1:-} == "--test" ]] && test_mode=1
@@ -76,13 +106,14 @@ setup () {
 
   echo "Enter to keep the value in [brackets]."
   ask LENTE_DOMAIN "Public name of Lente, its DNS points at the CDN" "lente.example.com"
+  LENTE_DOMAIN=${LENTE_DOMAIN,,}  # as certbot names the certificate
   if [[ $test_mode == 0 ]]; then
     ask LETSENCRYPT_EMAIL "Email for Let's Encrypt certificate notices" ""
   fi
   ask CORS_ORIGINS "Station app origins, space separated" "https://app1.example.com"
-  ask LENTE_LAN_IP "LAN or VPN address for Python Prism and admins" \
-      "$(hostname -I | awk '{print $1}')"
-  ask CDN_RANGES "CDN address ranges, space separated, empty for no CDN" ""
+  ask LENTE_LAN_IP "LAN or VPN address for Python Prism and admins" "$(lan_ip)"
+  ask CDN_RANGES "CDN address ranges, space separated, none for no CDN" "none"
+  [[ $CDN_RANGES == none ]] && CDN_RANGES=""
   ask CDN_IP_HEADER "CDN header with the client address" "X-Forwarded-For"
   ask LENTE_IMAGE "Lente Docker image" "$DEFAULT_IMAGE"
 
@@ -115,7 +146,14 @@ EOF
   fi
 
   local live="letsencrypt/live/$LENTE_DOMAIN"
-  if [[ -f $live/fullchain.pem ]]; then
+  if [[ $test_mode == 0 && -r $live/fullchain.pem ]] && self_signed "$live/fullchain.pem"; then
+    echo "Replacing the self-signed test certificate for $LENTE_DOMAIN"
+    # certbot refuses a folder that is there, put it back if there is no new certificate
+    rm -rf "$TEST_CERT_KEPT"
+    mv "$live" "$TEST_CERT_KEPT"
+    trap restore_test_cert EXIT
+  fi
+  if have_cert "$live"; then
     echo "Certificate for $LENTE_DOMAIN found"
   elif [[ $test_mode == 1 ]]; then
     mkdir -p "$live"
@@ -124,11 +162,14 @@ EOF
         -out "$live/fullchain.pem" -keyout "$live/privkey.pem" 2> /dev/null
     echo "Made a self-signed test certificate for $LENTE_DOMAIN"
   else
-    echo "Getting the Let's Encrypt certificate, port 80 must be reachable through the CDN"
+    echo "Getting the Let's Encrypt certificate, port 80 must be free (./proxy.sh stop)"
+    echo "and reachable through the CDN"
     helper generate > /dev/null
     compose run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone \
         -d "$LENTE_DOMAIN" -m "$LETSENCRYPT_EMAIL" --agree-tos -n
   fi
+  trap - EXIT
+  rm -rf "$TEST_CERT_KEPT"
   echo "Setup done. On a new Lente run ./proxy.sh admin <email>, to add your admin account."
   echo "Then run ./proxy.sh start"
 }

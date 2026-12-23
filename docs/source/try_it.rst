@@ -25,7 +25,7 @@ This demo uses simple passwords and is not secure.  Use it on a network you trus
 Lente needs a Postgres database.  Start one, with its data in a folder of your home directory::
 
     mkdir -p ~/lente_postgres_data
-    docker run --name lente_postgres -p 5432:5432 \
+    docker run --name lente_postgres -p 127.0.0.1:5432:5432 \
         -v ~/lente_postgres_data/datadir:/var/lib/postgresql/data \
         -e POSTGRES_PASSWORD=qwerty -d postgres:16
 
@@ -90,7 +90,7 @@ Open http://127.0.0.1:6590, and log in with the same user and password.  The top
 Press `START ALL`.  The test asks you to press a button, any one, and then to enter some text, any
 text.  It passes after about 15 seconds.
 
-Run it again, and this time don't press the button.  The test fails after 10 seconds, and shows
+Run it again, and this time don't press the button.  The test fails after 20 seconds, and shows
 which test item failed.
 
 .. image:: static/Screenshot_try_results.png

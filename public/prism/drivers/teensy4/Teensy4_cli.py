@@ -40,22 +40,22 @@ def parse_args():
 
     Getting Help for a command:
     $ python3 Teensy4_cli.py --port /dev/ttyACM0 write_gpio --help
-    usage: Teensy4_cli.py write_gpio [-h] --pin-number _PIN_NUMBER --state {True,False}
+    usage: Teensy4_cli.py write_gpio [-h] --pin-number _PIN_NUMBER --state {1,0}
 
     options:
     -h, --help            show this help message and exit
     --pin-number _PIN_NUMBER
                         GPIO number (0-41)
-    --state {True,False}  True|False
+    --state {1,0}         1 (high) or 0 (low)
 
     Example:
-    $ python3 Teensy4_cli.py --port /dev/ttyACM0 write_gpio --pin-number 2 --state False
+    $ python3 Teensy4_cli.py --port /dev/ttyACM0 write_gpio --pin-number 2 --state 0
           Teensy4.py   INFO   78 version 0.1.0
           Teensy4.py   INFO   87 attempting to install Teensy on port /dev/ttyACM0
           Teensy4.py   INFO  176 Jig Closed Detector not defined (None)
           Teensy4.py   INFO  113 Installed Teensy on port /dev/ttyACM0
       Teensy4_cli.py   INFO  116 write_gpio: Namespace(port='/dev/ttyACM0', verbose=0,
-                                    _cmd='write_gpio', _pin_number=2, _state='False')
+                                    _cmd='write_gpio', _pin_number=2, _state='0')
       Teensy4_cli.py   INFO  123 {'success': True, 'method': 'write_gpio',
                                     'result': {'state': False}}
       Teensy4_cli.py   INFO  157 Success
@@ -91,7 +91,7 @@ def parse_args():
                             help='GPIO number (0-41)',
                             default=None, required=True)
     write_gpio.add_argument('--state', dest="_state", choices=('1', '0'),
-                            help='True|False', required=True)
+                            help='1 (high) or 0 (low)', required=True)
 
     read_gpio = subp.add_parser('read_gpio')
     read_gpio.add_argument('--pin-number',
@@ -106,7 +106,7 @@ def parse_args():
                            dest="_pin_number",
                            action='store',
                            type=int,
-                           help='GPIO number (0-41)',
+                           help='analog pin, 14-27 or 38-41 (0-13 are read as A0-A13)',
                            default=None, required=True)
     read_gpio.add_argument('--sample-number',
                            dest="_sample_number",

@@ -6,6 +6,7 @@ Owen Li, Martin Guthrie
 
 """
 import errno
+import io
 import os
 import traceback
 import json
@@ -13,7 +14,9 @@ import jstyleson
 import threading
 import re
 import struct
+import time
 from simple_rpc import Interface
+from simple_rpc.io import write as simple_rpc_write
 from serial import SerialException, SerialTimeoutException
 
 try:
@@ -50,6 +53,30 @@ def _raise_on_short_read(connection):
     connection.read = read
 
 
+def _limit_time(serial_read, timeout_s):
+    """ A read for the simpleRPC handshake, it raises SerialTimeoutException when the handshake
+    takes longer than timeout_s from its first byte
+    - a Teensy with another sketch can print text all the time.  Every read then gets its byte,
+      and simple_rpc looks for the end of the text forever
+
+    :param serial_read: read method of the serial port
+    :param timeout_s: time limit in seconds, a handshake takes milliseconds
+    :return: read method to use for the handshake only
+    """
+    deadline = None
+
+    def read(size=1):
+        nonlocal deadline
+        data = serial_read(size)
+        if deadline is None:
+            deadline = time.monotonic() + timeout_s
+        elif time.monotonic() > deadline:
+            raise SerialTimeoutException(f"no simpleRPC server, still sending after {timeout_s} s")
+        return data
+
+    return read
+
+
 def _no_duplicate_keys(pairs):
     """ json object_pairs_hook, a repeated key (header or pin number) is an error
     - json keeps only the last value of a repeated key, the earlier entry would be dropped
@@ -67,6 +94,7 @@ def _open_rpc(port, timeout_s):
     """ Open a simpleRPC Interface whose reads time out
     - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
       for a board that stays on USB but stops answering
+    - the handshake is also limited to timeout_s, see _limit_time()
     - the port is locked (exclusive) until it is closed.  The lock only stops programs that
       also ask for it, so everything that opens a Teensy port must open it exclusive
 
@@ -79,8 +107,11 @@ def _open_rpc(port, timeout_s):
     rpc._connection.timeout = timeout_s
     rpc._connection.exclusive = True
     _raise_on_short_read(rpc._connection)
+    serial_read = rpc._connection.read
+    rpc._connection.read = _limit_time(serial_read, timeout_s)
     try:
         rpc.open()
+        rpc._connection.read = serial_read
 
     except Exception as e:
         rpc._connection.close()
@@ -165,6 +196,13 @@ class A4401_BOND:
     NAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]{1,15}")
     NAME_ALL = "BOND_ALL"  # in script arguments: every BOND, whatever its name, never set
 
+    # current readings, the INA226 shunt input is 81.92 mV full scale, and the firmware uses a
+    # 1 A current range for every shunt
+    SHUNT_UV_MAX = 81920
+    CURRENT_MA_MAX = 1000
+    # BOND rounds the INA226 calibration down, its highest reading is up to 1.1 mA lower
+    CURRENT_MA_MARGIN = 1.5
+
     LDO_MV_MIN = 600
     LDO_MV_MAX = 3900
 
@@ -206,6 +244,7 @@ class A4401_BOND:
         self._closed_reason = None  # why _call() closed the port, see _call()
         self.port_in_use = False  # the last connect() failed, the port is in use elsewhere
         self.fw_mismatch = None  # firmware version read by init() when it is not my_version
+        self.init_error = None  # why init() failed, after the version and name checks passed
         self.a44BOND_max_config = None
         self._hdr_pins = {}  # {hdr: {pin: {mode: port}}}, from the header definition file
         self._jig_closed_last = None
@@ -225,8 +264,10 @@ class A4401_BOND:
                               not send it to BOND, BOND keeps its previous configuration
         - with a name (see __init__), a BOND with another name fails before it is configured,
           name_mismatch holds its name
+        - init_error holds the reason when a BOND with the right version and name fails
         :return: <True/False> whether Teensy SimpleRPC connection was created
         """
+        self.init_error = None
         self.logger.info(f"installing BOND on port {self.port} using {self._header_def_filename}")
         if not skip_max11311 and self._header_def_filename is None:
             self.logger.error("MAX11311 port definition file must be specified")
@@ -241,6 +282,11 @@ class A4401_BOND:
             return False
 
         if self.my_version != version_response["result"]["version"]:
+            if "bist_voltage" not in self.list():  # every BOND firmware has it
+                self.logger.info(f"{self.port} is not a BOND")
+                return False
+            if self._other_bond():
+                return False
             self.fw_mismatch = version_response["result"]["version"]
             self.logger.error("version does not match, "
                               f"Python: {self.my_version} "
@@ -256,20 +302,27 @@ class A4401_BOND:
         status_response = self.status()
         if not status_response["success"]:
             self.logger.error("Unable to get status")
+            self.init_error = "unable to get status"
             return False
         if status_response["result"]["setup_fail_code"] != 0:
             self.logger.error(f'setup_fail_code {status_response["result"]["setup_fail_code"]}')
+            self.init_error = (f'setup_fail_code {status_response["result"]["setup_fail_code"]}, '
+                               "see the driver README.md")
             return False
 
         if not self._jig_close_check():
+            self.init_error = f"jig closed GPIO {self.JIG_CLOSE_GPIO} init"
             return False
 
         if not skip_max11311:
             if not self._load_config(self._header_def_filename):
+                self.init_error = (f"header definition file {self._header_def_filename} is "
+                                   "missing or not valid, see the log")
                 return False
 
             if configure_headers and not self._init_maxs():
                 self.logger.error("Failed to init MAX11311 pins")
+                self.init_error = "MAX11311 pins init, see the log"
                 return False
 
         # check bist voltages
@@ -277,15 +330,18 @@ class A4401_BOND:
             status_response = self.bist_voltage(_v)
             if not status_response["success"]:
                 self.logger.error(f"bist_voltage {_v} {status_response}")
+                self.init_error = f"bist_voltage {_v}"
                 return False
 
             if not status_response["result"]["pass"]:
                 self.logger.error(f"bist_voltage {_v} {status_response}")
+                self.init_error = f"bist_voltage {_v}"
                 return False
 
         status_response = self.reset()
         if not status_response["success"]:
             self.logger.error(f"reset {status_response}")
+            self.init_error = "reset"
             return False
 
         # finally, all is well
@@ -360,12 +416,16 @@ class A4401_BOND:
                     return self._error(method, f"not connected, {self._closed_reason}")
                 return self._error(method, "not connected")
 
+            timeout_s = timeout_s or self.RPC_TIMEOUT_S
+            deadline = time.monotonic() + timeout_s
+            sent = False
             try:
-                timeout_s = timeout_s or self.RPC_TIMEOUT_S
                 connection = getattr(self.rpc, "_connection", None)  # the simple_rpc serial port
                 if connection is not None and connection.timeout != timeout_s:
                     connection.timeout = timeout_s
 
+                self._check_args(method, args)
+                sent = True
                 answer = self.rpc.call_method(method, *args)
 
             except SerialTimeoutException as e:
@@ -374,20 +434,62 @@ class A4401_BOND:
                 # for the timeout.  Later calls fail with "not connected, ..." until the driver
                 # is opened again (Prism opens drivers when the script is loaded)
                 self.logger.error(f"{method}: {e}, closing {self.port}")
-                self._closed_reason = (f"{self.port} closed after {method} timed out, "
-                                       "check the BOND, then load the script again")
-                try:
-                    self.rpc.close()
-                except (SerialException, OSError) as close_e:
-                    self.logger.error(close_e)
-                self.rpc = None
+                self._close_port(f"{method} timed out")
                 return self._error(method, f"{e}, {self._closed_reason}")
 
-            except (SerialException, OSError, ValueError, TypeError, struct.error) as e:
+            except (SerialException, OSError, ValueError, TypeError, OverflowError,
+                    struct.error) as e:
                 self.logger.error(f"{method}: {e}")
                 return self._error(method, str(e))
 
+            except BaseException:  # Prism's forced stop, or Ctrl-C
+                if sent:
+                    self._drop_answer(method, connection, deadline)
+                raise
+
             return self._rpc_validate(answer, squelch)
+
+    def _drop_answer(self, method, connection, deadline):
+        """ Read the rest of the answer of a call that was stopped, a string that ends with 0
+        - left in the port, every later RPC would return the answer of the one before it
+        - the port stays open for the teardown.  It is closed when the answer does not come
+
+        :param deadline: time.monotonic() at which the call times out
+        """
+        try:
+            connection.timeout = max(deadline - time.monotonic(), 0.1)
+            while connection.read(1) != b"\0":
+                if time.monotonic() > deadline:
+                    raise SerialTimeoutException("no end of the answer")
+        except BaseException as e:
+            self.logger.error(f"{method}: {e}, closing {self.port}")
+            self._close_port(f"{method} was stopped")
+
+    def _close_port(self, reason):
+        """ Close the port, later calls fail with "not connected, ..." """
+        self._closed_reason = (f"{self.port} closed after {reason}, "
+                               "check the BOND, then load the script again")
+        try:
+            self.rpc.close()
+        except (SerialException, OSError) as e:
+            self.logger.error(e)
+        self.rpc = None
+
+    def _check_args(self, method, args):
+        """ Encode the RPC arguments like simple_rpc does, without sending them
+        - simple_rpc sends the method number before it encodes the arguments.  With an argument
+          that can't be encoded (out of range, None, text for a number) BOND would wait for it,
+          and take the first bytes of the next RPC, for example a reset(), as the argument
+        - an unknown method, or the wrong number of arguments, fails in call_method() before
+          anything is sent
+
+        :raises: struct.error, ValueError, TypeError or OverflowError for a bad argument
+        """
+        device = self.rpc.device
+        parameters = device['methods'].get(method, {}).get('parameters', [])
+        for parameter, arg in zip(parameters, args):
+            simple_rpc_write(io.BytesIO(), device['endianness'], device['size_t'],
+                             parameter['fmt'], arg)
 
     def _error(self, method, error):
         return {'success': False, 'method': method, 'result': {'error': error}}
@@ -587,6 +689,19 @@ class A4401_BOND:
             return False
         return True
 
+    def _other_bond(self):
+        """ init(): with another firmware version, True when it is a BOND with another name
+        - a BOND of another jig can run the firmware version of its own driver copy, it must not
+          be reported as a BOND to update.  A firmware before 0.4.0 has no name, it is reported
+        """
+        if self._name in (None, self.NAME_ALL):
+            return False
+        answer = self.bond_config_get()
+        if not answer["success"] or not answer["result"].get("name"):
+            return False
+        self.config = answer["result"]
+        return not self._name_check()
+
     def _jig_close_check(self):
         if self.JIG_CLOSE_GPIO is None:
             self.logger.info("Jig Closed Detector not defined (None)")
@@ -617,6 +732,33 @@ class A4401_BOND:
             answer = {"success": False, "result": {"error": f"invalid response: {e}"}}
 
         return answer
+
+    def _read_current(self, method, avg, shunt):
+        """ vdut_read()/vbat_read(), an error when the current is over range
+        - BOND returns the highest current it can measure for every current above it, with
+          success True, so a max limit above it would never fail
+        - without the calibrated shunt (init() not called, or no calibration) it is not checked
+
+        :param method: vdut_read|vbat_read
+        :param avg: samples to average
+        :param shunt: config key of the calibrated shunt, vdut_shunt_cal_mohm|vbat_shunt_cal_mohm
+        :return: the RPC answer, or an error response, which still has the "v" and "ima" read
+        """
+        answer = self._call(method, avg)
+        shunt_mohm = (self.config or {}).get(shunt)
+        if not answer["success"] or not shunt_mohm:
+            return answer
+
+        ima = answer["result"].get("ima")
+        max_ma = min(self.SHUNT_UV_MAX / shunt_mohm, self.CURRENT_MA_MAX)
+        if ima is None or abs(ima) < max_ma - self.CURRENT_MA_MARGIN:
+            return answer
+
+        err = f"current over range, {max_ma:.0f} mA max with this shunt"
+        self.logger.error(f"{method}: {err}")
+        response = self._error(method, err)
+        response["result"] = {**answer["result"], **response["result"]}
+        return response
 
     def _bond_check_hdr_pin(self, method, hdr, pin, mode):
         """ Find the MAX11311 port for a header pin in a mode
@@ -806,8 +948,10 @@ class A4401_BOND:
         """ Read an ADC pin
         - This is a BLOCKING function
         - result is raw ADC value, client needs to scale to VREF (3.3V)
+        - the analog pins are 14-27 (A0-A13) and 38-41 (A14-A17).  0-13 are read as A0-A13, for
+          example 5 reads pin 19 (A5), not pin 5.  28-37 are not analog pins, they always read 0
 
-        :param pin_number: (0 - 41)
+        :param pin_number: (14 - 27, 38 - 41)
         :param sample_num: Number of samples to average over, 1-1000
         :param sample_rate_ms: Millisecond delay between samples
         :return: {'success': True, 'method': 'read_adc', 'result': {'reading': <int>}}
@@ -905,10 +1049,15 @@ class A4401_BOND:
           avg * 2.2 ms, 512 is ~1.1 s.  Use it for a load that is not steady, such as a PWM
           driven LED: average over many PWM periods, for example avg=64 (~140 ms) for a 7.5 ms
           period.  Any other avg fails with "avg must be 1, 4, 16, 64, 128, 256 or 512"
+        - current range: ~0.4 A with a 200 mOhm shunt (the default), 1.0 A with 50 mOhm, see
+          bond_config_get().  Above it the read returns the error "current over range, ..." (a
+          driver opened with connect() only, without init(), does not check it).  With avg, a
+          load whose peaks are above the range reads low, and is not detected.  With 50 mOhm
+          the reading above 1.0 A was not checked on a BOND, do not rely on the error there
 
         :return: {'success': True, 'method': 'vdut_read', 'result': {'v': 3.0, 'ima': 0.05}}
         """
-        return self._call('vdut_read', avg)
+        return self._read_current('vdut_read', avg, 'vdut_shunt_cal_mohm')
 
     def vdut_set(self, mv: int):
         """ Set VDUT Voltage in mV, 1000-20000
@@ -941,6 +1090,9 @@ class A4401_BOND:
     def vdut_reset(self):
         """ VDUT TPS55289 reset and re-init
         - VDUT is the TPS55289 default (5V) after this, use vdut_set() to change it
+        - the DUT relay is not changed: a DUT that is still connected gets 5V.  Call
+          vdut_con(False) first, then vdut_set() and vdut_con(True) after it.  A latched fault
+          has already opened the relay
         - clears a latched VDUT fault, see vdut_get_fault()
 
         :return: {'success': True, 'method': 'vdut_reset', 'result': {}}
@@ -954,11 +1106,16 @@ class A4401_BOND:
           avg * 2.2 ms, 512 is ~1.1 s.  Use it for a load that is not steady, such as a PWM
           driven LED: average over many PWM periods, for example avg=64 (~140 ms) for a 7.5 ms
           period.  Any other avg fails with "avg must be 1, 4, 16, 64, 128, 256 or 512"
+        - current range: ~0.4 A with a 200 mOhm shunt (the default), 1.0 A with 50 mOhm, see
+          bond_config_get().  Above it the read returns the error "current over range, ..." (a
+          driver opened with connect() only, without init(), does not check it).  With avg, a
+          load whose peaks are above the range reads low, and is not detected.  With 50 mOhm
+          the reading above 1.0 A was not checked on a BOND, do not rely on the error there
 
         :return: {'success': True, 'method': 'vbat_read',
                   'result': {'v': 3.99875, 'ima': 20.50781}}
         """
-        return self._call('vbat_read', avg)
+        return self._read_current('vbat_read', avg, 'vbat_shunt_cal_mohm')
 
     def vbat_set(self, mv: int):
         """ Set VBAT (Battery emulator), 1500-5000 mV in 50 mV steps
@@ -977,6 +1134,8 @@ class A4401_BOND:
           power up and stays enabled, there is no need to call this.
         - Disable resets the TPS55289 registers.  Enable (when disabled) re-initializes it,
           VDUT is then the TPS55289 default (5V), use vdut_set() to change it.
+        - the DUT relay is not changed: a DUT that is still connected gets 5V at Enable.  Call
+          vdut_con(False) first, then vdut_set() and vdut_con(True) after it.
         - vdut_set() fails with 'VDUT not enabled' while it is disabled.
 
         :return: {'success': True, 'method': 'vdut_en',

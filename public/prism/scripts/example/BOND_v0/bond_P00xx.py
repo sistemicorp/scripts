@@ -19,6 +19,11 @@ from public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND import teensy_ports
 BOND_ASSETS_PATH = "./public/prism/scripts/example/BOND_v0/assets"
 BOND_TEENSY_CLI_LOADER_PATH = './public/prism/drivers/A4401_BOND/server/teensy_loader_cli'
 
+# teensy_loader_cli -w waits for a Teensy bootloader without a limit, and Prism can't interrupt it,
+# keep these shorter than the item "timeout" in the script.  Programming takes a few seconds
+PROG_TIMEOUT_S = 60  # PROG020_program, time for the operator to press the Teensy button
+UPD_TIMEOUT_S = 20   # UPD010_update, each of the 2 attempts
+
 # file and class name must match
 
 
@@ -64,7 +69,7 @@ class bond_P00xx(TestItem):
         driver = drivers[0]
         self._bond_name = driver["obj"].get("name")
 
-        msg = "teensy4: {} {}, chan {}".format(driver, id, self.chan)
+        msg = "teensy4: {}, chan {}".format(driver, self.chan)
         self.logger.info(msg)
         self.log_bullet(f"teensy4 {driver['type']} ch {self.chan}")
 
@@ -102,7 +107,8 @@ class bond_P00xx(TestItem):
         self.logger.info(result)
 
         # find out how many teensys are connected, there should only be ONE!
-        _cnt = result.count('Van Ooijen Technische Informatica')
+        # a Teensy is 16c0:04xx, other products (a USBasp) also use the vendor id 16c0
+        _cnt = result.count('ID 16c0:04')
         self.log_bullet(f"Teensys on USB: {_cnt}")
         if _cnt != 1:
             self.log_bullet("Unexpected count")
@@ -121,7 +127,8 @@ class bond_P00xx(TestItem):
                  the Teensy is programmed by the Arduino IDE.  So this is here as
                  a prototype...
 
-        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex",
+                                         "timeout": 90 },
 
         """
         ctx = self.item_start()  # always first line of test
@@ -137,21 +144,28 @@ class bond_P00xx(TestItem):
 
         # one Teensy CLI loader at a time, released even if the item is stopped
         with self.shared_lock(DRIVER_TYPE_PROG):
-            result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
-                                     '--mcu=TEENSY41',
-                                     '-w',
-                                     '-v',
-                                     '-s',
-                                     file_path],
-                                    stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE,
-                                    text=True)
+            try:
+                result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
+                                         '--mcu=TEENSY41',
+                                         '-w',
+                                         '-v',
+                                         '-s',
+                                         file_path],
+                                        stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE,
+                                        text=True,
+                                        timeout=PROG_TIMEOUT_S)
+            except subprocess.TimeoutExpired as e:  # the loader is stopped
+                self.logger.error(f"{e} {e.output}")
+                self.log_bullet("no Teensy bootloader, press the program button")
+                self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+                return
 
         self.logger.info(result)
 
         # expected output looks like,
         #  1747 bond_P00xx.py: 119 - teensy400xx.0: PROG020_program() INFO  : Teensy Loader, ...
-        # Read ".../BOND_v0/assets/teensy4_server.ino.hex": 102400 bytes, 1.3% usage
+        # Read ".../BOND_v0/assets/teensy4_server.ino.hex": 116736 bytes, 1.4% usage
         # Found HalfKay Bootloader
         # Programming.................................................................................................
         # Booting
@@ -182,6 +196,7 @@ class bond_P00xx(TestItem):
         ctx = self.item_start()  # always first line of test
         self.log_bullet(f"{ctx.item.delay}s wait for boot")
         self.sleep(ctx.item.delay)
+        self.check_abort()  # BOND may still be in its self test, connect() would wait for it
 
         ports = teensy_ports()
         self.logger.info(f"Teensy ports {ports}")
@@ -266,13 +281,15 @@ class bond_P00xx(TestItem):
             return
         battemu_fitted = answer == 0
 
-        summary = (f"R50 {vdut_shunt_mohm}, R27 {vbat_shunt_mohm} mOhm, "
-                   f"battemu {fitted[0] if battemu_fitted else fitted[1]}, "
-                   f"name {self._bond_name}")
+        # two bullets, Prism cuts off a bullet after 60 characters
+        self.log_bullet(f"R50 {vdut_shunt_mohm}, R27 {vbat_shunt_mohm} mOhm, "
+                        f"battemu {fitted[0] if battemu_fitted else fitted[1]}")
+        name = f"name {self._bond_name}"
         if current.get('name') not in (None, self._bond_name):
-            summary += f" (was {current['name']})"
+            name += f" (was {current['name']})"
+        self.log_bullet(name)
 
-        answer = self._ask(f"Write {summary} ?", ["Write", "Cancel"], None, ctx.item.prompt_timeout)
+        answer = self._ask("Write to BOND ?", ["Write", "Cancel"], None, ctx.item.prompt_timeout)
         if answer != 0:
             self.log_bullet("not written")
             self.item_end(ResultAPI.RECORD_RESULT_FAIL)
@@ -351,7 +368,10 @@ class bond_P00xx(TestItem):
     def UPD010_update(self):
         """ Update the teensy Firmware
 
-        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex" },
+        - BONDs are updated one at a time, the item timeout includes the wait for the others
+
+        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex",
+                                        "timeout": 180 },
 
         :return:
         """
@@ -368,35 +388,46 @@ class bond_P00xx(TestItem):
         # block other instances from reboot/Teensy CLI loader,
         # released even if the item is stopped
         with self.shared_lock(DRIVER_TYPE_UPDATE):
+            self.check_abort()  # stopped while it waited for the others, leave this BOND as it is
+
             # close teensy connection, its going to get rebooted
             self.logger.info("reboot_to_bootloader")
             self.expect(self.teensy.reboot_to_bootloader())
 
             self.teensy.close()
 
+            # BOND is in its bootloader now, without a serial port the update script does not find
+            # it again.  So program it, and try a failed write again, also when the item is stopped
             attempts = 2
             success = False
             while attempts:
                 # NOTE: there is a bug somewhere, so we have to try this twice!
                 #       see https://forum.pjrc.com/threads/69236-TeensyLoader-CLI-issues
 
-                result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
-                                         '--mcu=TEENSY41',
-                                         '-w',
-                                         '-v',
-                                         file_path],
-                                        stdout=subprocess.PIPE,
-                                        stderr=subprocess.PIPE,
-                                        text=True)
+                try:
+                    result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
+                                             '--mcu=TEENSY41',
+                                             '-w',
+                                             '-v',
+                                             file_path],
+                                            stdout=subprocess.PIPE,
+                                            stderr=subprocess.PIPE,
+                                            text=True,
+                                            timeout=UPD_TIMEOUT_S)
+                except subprocess.TimeoutExpired as e:  # the loader is stopped
+                    self.logger.error(f"{e} {e.output}")
+                    self.check_abort()  # no bootloader found, don't wait for it again
+                    attempts -= 1
+                    continue
                 self.logger.info(result)
 
                 # expected output looks like,
                 #   Teensy Loader, Command Line, Version 2.2
-                #   Read ".../teensy4_v0/assets/teensy4_server.ino.hex": 70656 bytes, 0.9% usage
+                #   Read ".../BOND_v0/assets/teensy4_server.ino.hex": 116736 bytes, 1.4% usage
                 #   Waiting for Teensy device...
                 #    (hint: press the reset button)
                 #   Found HalfKay Bootloader
-                #   Read ".../teensy4_v0/assets/teensy4_server.ino.hex": 70656 bytes, 0.9% usage
+                #   Read ".../BOND_v0/assets/teensy4_server.ino.hex": 116736 bytes, 1.4% usage
                 #   Programming..................................................................
                 #   Booting
 
@@ -472,8 +503,12 @@ class bond_P00xx(TestItem):
         self.teensy.set_port(port)
         success = self.teensy.init(skip_max11311=True)
         if not success:
-            # a wrong board config fails the self test, the BOND display shows the failure
-            self.log_bullet("Failed init, see BOND display")
+            if self.teensy.fw_mismatch:  # not shown on the BOND display
+                self.log_bullet(f"firmware {self.teensy.fw_mismatch}, "
+                                f"the driver needs {self.teensy.my_version}")
+            else:
+                # a wrong board config fails the self test, the BOND display shows the failure
+                self.log_bullet("Failed init, see BOND display")
             self.logger.error("failed on {}...".format(port))
             return ResultAPI.RECORD_RESULT_INTERNAL_ERROR
 

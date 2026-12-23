@@ -6,12 +6,15 @@ Owen Li, Martin Guthrie
 
 """
 import errno
+import io
 import os
 import json
 import threading
 import re
 import struct
+import time
 from simple_rpc import Interface
+from simple_rpc.io import write as simple_rpc_write
 from serial import SerialException, SerialTimeoutException
 
 try:
@@ -47,10 +50,35 @@ def _raise_on_short_read(connection):
     connection.read = read
 
 
+def _limit_time(serial_read, timeout_s):
+    """ A read for the simpleRPC handshake, it raises SerialTimeoutException when the handshake
+    takes longer than timeout_s from its first byte
+    - a Teensy with another sketch can print text all the time.  Every read then gets its byte,
+      and simple_rpc looks for the end of the text forever
+
+    :param serial_read: read method of the serial port
+    :param timeout_s: time limit in seconds, a handshake takes milliseconds
+    :return: read method to use for the handshake only
+    """
+    deadline = None
+
+    def read(size=1):
+        nonlocal deadline
+        data = serial_read(size)
+        if deadline is None:
+            deadline = time.monotonic() + timeout_s
+        elif time.monotonic() > deadline:
+            raise SerialTimeoutException(f"no simpleRPC server, still sending after {timeout_s} s")
+        return data
+
+    return read
+
+
 def _open_rpc(port, timeout_s):
     """ Open a simpleRPC Interface whose reads time out
     - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
       for a board that stays on USB but stops answering
+    - the handshake is also limited to timeout_s, see _limit_time()
     - the port is locked (exclusive) until it is closed.  The lock only stops programs that
       also ask for it, so everything that opens a Teensy port must open it exclusive
 
@@ -63,8 +91,11 @@ def _open_rpc(port, timeout_s):
     rpc._connection.timeout = timeout_s
     rpc._connection.exclusive = True
     _raise_on_short_read(rpc._connection)
+    serial_read = rpc._connection.read
+    rpc._connection.read = _limit_time(serial_read, timeout_s)
     try:
         rpc.open()
+        rpc._connection.read = serial_read
 
     except Exception as e:
         rpc._connection.close()
@@ -150,6 +181,10 @@ class Teensy4:
         self.logger.info("attempting to install Teensy on port {}".format(self.port))
 
         if not self.connect():
+            return False
+
+        if "bist_voltage" in self.list():  # every BOND firmware has it, teensy4_server not
+            self.logger.info(f"{self.port} is a BOND")
             return False
 
         version_response = self.version()
@@ -238,12 +273,16 @@ class Teensy4:
                     return self._error(method, f"not connected, {self._closed_reason}")
                 return self._error(method, "not connected")
 
+            timeout_s = timeout_s or self.RPC_TIMEOUT_S
+            deadline = time.monotonic() + timeout_s
+            sent = False
             try:
-                timeout_s = timeout_s or self.RPC_TIMEOUT_S
                 connection = getattr(self.rpc, "_connection", None)  # the simple_rpc serial port
                 if connection is not None and connection.timeout != timeout_s:
                     connection.timeout = timeout_s
 
+                self._check_args(method, args)
+                sent = True
                 answer = self.rpc.call_method(method, *args)
 
             except SerialTimeoutException as e:
@@ -252,20 +291,62 @@ class Teensy4:
                 # for the timeout.  Later calls fail with "not connected, ..." until the driver
                 # is opened again (Prism opens drivers when the script is loaded)
                 self.logger.error(f"{method}: {e}, closing {self.port}")
-                self._closed_reason = (f"{self.port} closed after {method} timed out, "
-                                       "check the Teensy, then load the script again")
-                try:
-                    self.rpc.close()
-                except (SerialException, OSError) as close_e:
-                    self.logger.error(close_e)
-                self.rpc = None
+                self._close_port(f"{method} timed out")
                 return self._error(method, f"{e}, {self._closed_reason}")
 
-            except (SerialException, OSError, ValueError, TypeError, struct.error) as e:
+            except (SerialException, OSError, ValueError, TypeError, OverflowError,
+                    struct.error) as e:
                 self.logger.error(f"{method}: {e}")
                 return self._error(method, str(e))
 
+            except BaseException:  # Prism's forced stop, or Ctrl-C
+                if sent:
+                    self._drop_answer(method, connection, deadline)
+                raise
+
             return self._rpc_validate(answer, squelch)
+
+    def _drop_answer(self, method, connection, deadline):
+        """ Read the rest of the answer of a call that was stopped, a string that ends with 0
+        - left in the port, every later RPC would return the answer of the one before it
+        - the port stays open for the teardown.  It is closed when the answer does not come
+
+        :param deadline: time.monotonic() at which the call times out
+        """
+        try:
+            connection.timeout = max(deadline - time.monotonic(), 0.1)
+            while connection.read(1) != b"\0":
+                if time.monotonic() > deadline:
+                    raise SerialTimeoutException("no end of the answer")
+        except BaseException as e:
+            self.logger.error(f"{method}: {e}, closing {self.port}")
+            self._close_port(f"{method} was stopped")
+
+    def _close_port(self, reason):
+        """ Close the port, later calls fail with "not connected, ..." """
+        self._closed_reason = (f"{self.port} closed after {reason}, "
+                               "check the Teensy, then load the script again")
+        try:
+            self.rpc.close()
+        except (SerialException, OSError) as e:
+            self.logger.error(e)
+        self.rpc = None
+
+    def _check_args(self, method, args):
+        """ Encode the RPC arguments like simple_rpc does, without sending them
+        - simple_rpc sends the method number before it encodes the arguments.  With an argument
+          that can't be encoded (out of range, None, text for a number) the Teensy would wait for
+          it, and take the first bytes of the next RPC, for example a reset(), as the argument
+        - an unknown method, or the wrong number of arguments, fails in call_method() before
+          anything is sent
+
+        :raises: struct.error, ValueError, TypeError or OverflowError for a bad argument
+        """
+        device = self.rpc.device
+        parameters = device['methods'].get(method, {}).get('parameters', [])
+        for parameter, arg in zip(parameters, args):
+            simple_rpc_write(io.BytesIO(), device['endianness'], device['size_t'],
+                             parameter['fmt'], arg)
 
     def _error(self, method, error):
         return {'success': False, 'method': method, 'result': {'error': error}}
@@ -419,8 +500,10 @@ class Teensy4:
         """ Read an ADC pin
         - This is a BLOCKING function
         - result is raw ADC value, client needs to scale to VREF (3.3V)
+        - the analog pins are 14-27 (A0-A13) and 38-41 (A14-A17).  0-13 are read as A0-A13, for
+          example 5 reads pin 19 (A5), not pin 5.  28-37 are not analog pins, they always read 0
 
-        :param pin_number: (0 - 41)
+        :param pin_number: (14 - 27, 38 - 41)
         :param sample_num: Number of samples to average over, 1-1000
         :param sample_rate_ms: Millisecond delay between samples
         :return: {'success': True, 'method': 'read_adc', 'result': {'reading': <int>}}

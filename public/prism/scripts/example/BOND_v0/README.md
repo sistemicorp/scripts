@@ -27,7 +27,7 @@ docs (`docs/source/prism_bond.rst`).
 | `bond_selftest_0.scr` | BOND self test, no Pogo board or DUT connected |
 | `bond_update_0.scr` | Update the firmware of the BONDs named in the `BondName` field, any version |
 | `bond_progfresh_0.scr` | Program a new (never programmed) BOND, one BOND on USB, and set its board config and name |
-| `bond_config_0.scr` | Set the board config (parts fitted) and name of a BOND that is already programmed |
+| `bond_config_0.scr` | Set the board config (parts fitted) and name of a BOND that runs the driver's firmware version |
 | `assets/teensy4_server.ino.hex` (`.elf`) | The BOND firmware that the update/program scripts load |
 | `assets/pogo_hdr_definition._json` | Pogo board pin to BOND header port mapping |
 
@@ -54,7 +54,7 @@ Unit tests for the driver, CLI and HW drivers are in `tests/test_a4401_bond.py`,
       ~/git/scripts$ python prism_dev.py --script public/prism/scripts/example/BOND_v0/bond_progfresh_0.scr
 
   A new Teensy may not enter its bootloader by itself, press its program button when
-  `PROG020_program` waits.  After a Teensy memory wipe (program button held 15 s, which also
+  `PROG020_program` waits (60 s).  After a Teensy memory wipe (program button held 15 s, which also
   erases the board config) the Teensy is not on USB, press its program button once before
   running the script.  `PROG040_config` then asks which parts are fitted on this BOND
   (the shunts R50 and R27, 200 or 50 mOhm, and the battery emulator), check the board or its BOM.
@@ -68,7 +68,8 @@ Unit tests for the driver, CLI and HW drivers are in `tests/test_a4401_bond.py`,
   LED blinking quickly means BOND is waiting for USB-PD.  After about 40 s it gives up and does
   not retry: connect USB-PD, then unplug and plug in the Teensy USB.
 * A BOND whose self test fails with `SELFTEST:check config` or `BATTEM:check config` on its
-  display, or whose parts were changed: run `bond_config_0.scr`.
+  display, or whose parts were changed: run `bond_config_0.scr`.  Update a BOND with older firmware
+  first, see below, the update keeps the board config.
 * A BOND that is already programmed: update it with `bond_update_0.scr`.  The Arduino IDE must be
   closed.  No Pogo board or jig is needed.
 

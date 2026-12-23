@@ -9,12 +9,15 @@ import os
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 import types
 
 import pytest
+from PIL import Image
 
 import prism_dev
+from core import test_item
 from core.shared_state import SharedState
 from public.prism.api import ResultAPI
 from public.prism.drivers.brother_ql import hwdrv_brother_ql as hwdrv_module
@@ -31,11 +34,10 @@ def printers(*devnodes):
 
 
 @pytest.fixture
-def notices(monkeypatch, tmp_path):
-    """ fake USB scan, labels go to tmp_path, :return: list of pub_notice texts """
+def notices(monkeypatch):
+    """ fake USB scan, :return: list of pub_notice texts """
     sent = []
     monkeypatch.setattr(hwdrv_module.pyudev, "Context", lambda: None)
-    monkeypatch.setattr(BrotherQL, "WORKING_PATH", str(tmp_path))
     monkeypatch.setattr(hwdrv_module, "pub_notice", lambda msg, **kw: sent.append(msg))
     return sent
 
@@ -73,6 +75,18 @@ def test_shared_found_two_is_error(monkeypatch, notices):
     assert any("found 2" in n for n in notices)
 
 
+def test_claims(monkeypatch, notices):
+    """ [Unhappy] a second script could load and use the printer of a running script """
+    _, drivers = discover(monkeypatch, [LP0, LP1])
+    assert [d["claim"] for d in drivers] == ["brother_ql:" + LP0, "brother_ql:" + LP1]
+
+
+def test_shared_is_not_claimed(monkeypatch, notices):
+    """ [Edge] """
+    _, drivers = discover(monkeypatch, [LP0], {"shared": True})
+    assert "claim" not in drivers[0]
+
+
 def test_old_only_one_arg_is_refused(monkeypatch, notices):
     """ [Unhappy] only_one is renamed shared, it must not quietly mean one per channel """
     with pytest.raises(ValueError, match="only_one is renamed shared"):
@@ -103,6 +117,40 @@ def test_test_label_print_fails_is_error(monkeypatch, notices):
     num, drivers = discover(monkeypatch, [LP0], {"test_label": True})
     assert num == -1
     assert drivers == []
+
+
+# ---- label files ---------------------------------------------------------------
+
+def test_two_printers_at_the_same_time_print_their_own_label(monkeypatch):
+    """ [Unhappy] all printers used the same label files, two jigs that printed together
+    got the label of the other jig """
+    folders, printed = [], {}
+    both_ready = threading.Barrier(2)
+
+    def print_label(self, img_path):
+        both_ready.wait(timeout=10)  # both labels are made before either is printed
+        folders.append(os.path.dirname(img_path))
+        with Image.open(img_path) as img:
+            printed[self.id] = img.tobytes()
+        both_ready.wait(timeout=10)
+        return True
+
+    def print_two(ruids):
+        printed.clear()
+        threads = [threading.Thread(target=BrotherQL(i, LP0).print_ruid_barcode, args=(ruid,))
+                   for i, ruid in enumerate(ruids)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        return printed[0], printed[1]
+
+    monkeypatch.setattr(BrotherQL, "_print_label", print_label)
+    a, b = print_two(["RUID-A", "RUID-B"])
+    assert a != b
+    assert print_two(["RUID-A", "RUID-A"]) == (a, a)
+    assert print_two(["RUID-B", "RUID-B"]) == (b, b)
+    assert not any(os.path.exists(f) for f in folders)  # nothing is left behind
 
 
 # ---- print step ----------------------------------------------------------------
@@ -199,7 +247,6 @@ def test_print_script_network_backend_sent_is_ok(tmp_path):
 
 def test_print_label_fails_when_print_step_fails(monkeypatch, tmp_path):
     """ _print_label() runs brother_ql_print.py and returns False on its exit code """
-    monkeypatch.setattr(BrotherQL, "WORKING_PATH", str(tmp_path))
     cmds = []
 
     class FakePopen:
@@ -211,16 +258,16 @@ def test_print_label_fails_when_print_step_fails(monkeypatch, tmp_path):
             return b"", b""
 
     monkeypatch.setattr(hwdrv_module.subprocess, "Popen", FakePopen)
-    assert BrotherQL(0, LP0)._print_label("label.png") is False
+    assert BrotherQL(0, LP0)._print_label(str(tmp_path / "label.png")) is False
+    assert cmds[0][0].endswith(" > {}".format(tmp_path / "label.bin"))
     assert os.path.samefile(cmds[1][1], PRINT_SCRIPT)
-    assert cmds[1][2:] == ["{}/label.bin".format(tmp_path), LP0]
+    assert cmds[1][2:] == [str(tmp_path / "label.bin"), LP0]
 
 
 @pytest.mark.parametrize("step", ["create", "print"])
 def test_print_label_timeout_stops_helper(monkeypatch, tmp_path, step):
     """ [Unhappy] a helper that hangs (printer cover open) was left running, holding the
     printer, and printed its label later.  It is stopped with its children """
-    monkeypatch.setattr(BrotherQL, "WORKING_PATH", str(tmp_path))
     pid_file = tmp_path / "child.pid"
     real_popen = subprocess.Popen
     procs = []
@@ -238,10 +285,34 @@ def test_print_label_timeout_stops_helper(monkeypatch, tmp_path, step):
             return super().communicate(input, None if timeout is None else min(timeout, 1))
 
     monkeypatch.setattr(hwdrv_module.subprocess, "Popen", HangingPopen)
-    assert BrotherQL(0, LP0)._print_label("label.png") is False
+    assert BrotherQL(0, LP0)._print_label(str(tmp_path / "label.png")) is False
     child = int(pid_file.read_text())
     assert procs[-1].poll() is not None
     assert not running(child)
+
+
+@pytest.mark.parametrize("step", [1, 2], ids=["create", "print"])
+def test_print_label_stopped_item_stops_helper(monkeypatch, tmp_path, step):
+    """ [Unhappy] Prism forces an item to stop with a BaseException, after a timeout or an
+    abort.  The helper was left running, and printed its label later """
+    procs, stopped = [], []
+
+    class FakePopen:
+        def __init__(self, cmd, **kwargs):
+            self.returncode = 0
+            procs.append(self)
+
+        def communicate(self, timeout=None):
+            if len(procs) == step:
+                raise test_item.TestItemStopped
+            return b"", b""
+
+    monkeypatch.setattr(hwdrv_module.subprocess, "Popen", FakePopen)
+    monkeypatch.setattr(BrotherQL, "_stop", lambda self, proc: stopped.append(proc))
+    with pytest.raises(test_item.TestItemStopped):
+        BrotherQL(0, LP0)._print_label(str(tmp_path / "label.png"))
+    assert len(procs) == step
+    assert stopped == [procs[-1]]
 
 
 def running(pid, wait_s=2.0):

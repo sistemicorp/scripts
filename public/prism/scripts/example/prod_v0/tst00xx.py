@@ -144,9 +144,9 @@ class tst00xx(TestItem):
         if self.hw_fake is None:
             self.log_bullet("no fake hardware to play a sound")
         elif meta_result == ResultAPI.RECORD_RESULT_PASS:
-            self.hw_fake.play_sound("pass")
+            self.hw_fake.play_sound(True)
         else:
-            self.hw_fake.play_sound("fail")
+            self.hw_fake.play_sound(False)
 
         self.item_end()  # always last line of test
 
@@ -154,16 +154,19 @@ class tst00xx(TestItem):
         """ Measurement example, simplest example
 
         {"id": "TST010_meas",    "enable": true, "min": 0, "max": 10,
+                                 "fail": [ {"fid": "TST010-1", "msg": "Component apple R1"}] },
 
         """
         ctx = self.item_start()   # always first line of test
+        fail = ctx.item.get("fail")  # optional
 
         adc_measurement = self.hw_fake.adc_read()
         success, _result, _bullet = ctx.record.measurement("apples",
                                                            adc_measurement,
                                                            ResultAPI.UNIT_DB,
                                                            ctx.item.min,
-                                                           ctx.item.max)
+                                                           ctx.item.max,
+                                                           fail=fail[0] if fail else None)
 
         self.log_bullet(_bullet)
         self.item_end(_result)  # always last line of test
@@ -237,7 +240,7 @@ class tst00xx(TestItem):
         """ Select one of three buttons
         - capture the button index in the test record
 
-        {"id": "TST040_buttons",        "enable": true, "timeout": 10 },
+        {"id": "TST040_buttons",        "enable": true, "timeout": 20 },
         """
         ctx = self.item_start()   # always first line of test
 
@@ -247,7 +250,9 @@ class tst00xx(TestItem):
         _two = "two {:3.2f}".format(random.random())
         self.log_bullet(_two)
         buttons = ["one", _two, "three"]
-        user_select = self.input_button(buttons)
+        # the prompt has its own timeout (default 10 seconds), use the item's
+        timeout = ctx.item.get("timeout", ctx.options.get("timeout", ResultAPI.TESTITEM_TIMEOUT))
+        user_select = self.input_button(buttons, timeout=timeout)
         if user_select["success"]:
             b_idx = user_select["button"]
             self.log_bullet("{} was pressed!".format(buttons[b_idx]))
@@ -349,14 +354,16 @@ class tst00xx(TestItem):
           is coming from a scanner.  User input error correction is not something
           scalable in production setting.
 
-        {"id": "TST090_text_input",      "enable": true, "timeout": 10 },
+        {"id": "TST090_text_input",      "enable": true, "timeout": 20 },
 
         """
         ctx = self.item_start()   # always first line of test
 
         self.log_bullet("Please Enter Text!")
 
-        user_text = self.input_textbox("Enter Some Text:", "change")
+        # the prompt has its own timeout (default 10 seconds), use the item's
+        timeout = ctx.item.get("timeout", ctx.options.get("timeout", ResultAPI.TESTITEM_TIMEOUT))
+        user_text = self.input_textbox("Enter Some Text:", "change", timeout=timeout)
         if user_text["success"]:
             self.log_bullet("Text: {}".format(user_text["textbox"]))
             # Note: ResultAPI.UNIT_STRING is used to format the measurement correctly in JSON
@@ -465,11 +472,8 @@ class tst00xx(TestItem):
         success, _result, _bullet = ctx.record.measurement(
             "template", within_template, ResultAPI.UNIT_BOOLEAN)
         self.log_bullet(_bullet)
-        if not success:
-            self.item_end(_result)
-            return
 
-        self.item_end()  # always last line of test
+        self.item_end(_result)  # always last line of test
 
     def TST130_jsonb(self):
         """ postgres JSONB object example

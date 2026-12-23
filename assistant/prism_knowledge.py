@@ -43,9 +43,14 @@ MIN_TERM_LEN = 2
 # never returned by read_file, matched on the repo relative path
 DENY_DIRS = (".git", ".venv", ".venv312", "venv", "log", "public/log", "public/result",
              "public/traveller", "public/postgdata", "public/tools", "public/.ssh",
-             "docs/build", "__pycache__", ".idea", ".vscode")
-DENY_NAMES = ("settings*.json", ".env", "*.pem", "*.key", "*.lic", "*.sqlite", "*.crypt",
-              "id_*", "known_hosts", ".git_*", "*.pyc", "*.zip")
+             "public/proxy/generated", "public/proxy/letsencrypt", "public/proxy/certbot_www",
+             "actions-runner", "docs/build", "__pycache__", ".idea", ".vscode")
+# the last * is for copies, such as key.pem.old, settings.json~ and users.sqlite-journal
+DENY_NAMES = ("*settings*.json*", "settings.bak*", "settings.old*", "*.env*", "*.pem*", "*.key*",
+              "key.bak*", "key.old*", "*.lic*", "*.sqlite*", "*.crypt", "id_rsa*", "id_dsa*",
+              "id_ecdsa*", "id_ed25519*", "known_hosts", ".credentials*", "postgres_password*",
+              "private_key.json*", ".git_*", "*.pyc", "*.zip")
+TEST_CODE_EXTS = (".scr", ".py")  # not a secret, a script can be named P1.keypad_0.scr
 
 RST_UNDERLINE_RE = r"^([=\-*#^~+\"'`])\1{2,}\s*$"
 MD_HEADING_RE = r"^(#{1,6})\s+(.*)$"
@@ -92,7 +97,8 @@ class KnowledgeError(Exception):
 
 
 def repo_root():
-    return os.path.abspath(os.environ.get(REPO_ENV, DEFAULT_REPO))
+    # links are resolved, resolve() compares with the real path of a file
+    return os.path.realpath(os.environ.get(REPO_ENV, DEFAULT_REPO))
 
 
 def _rel(path, root):
@@ -106,32 +112,57 @@ def _denied(rel):
         for i in range(len(parts) - len(d_parts) + 1):
             if parts[i:i + len(d_parts)] == d_parts:
                 return True
-    return any(fnmatch.fnmatch(parts[-1], n) for n in DENY_NAMES)
+    name = parts[-1].lower()  # on a Mac Settings.JSON opens settings.json
+    if name.endswith(TEST_CODE_EXTS):
+        return False
+    return any(fnmatch.fnmatchcase(name, n) for n in DENY_NAMES)
 
 
 def resolve(path, root=None, check_deny=True):
     """ Repo path -> absolute path, refuses paths outside the repo and secrets
     """
-    root = root or repo_root()
+    root = os.path.realpath(root or repo_root())
     full = os.path.realpath(os.path.join(root, path))
     if full != root and not full.startswith(root + os.sep):
         raise KnowledgeError(f"{path}: outside the scripts repo")
     rel = _rel(full, root)
-    if check_deny and _denied(rel):
-        raise KnowledgeError(f"{rel}: not readable by the assistant (secret or generated file)")
+    # public/settings.json can be a link to deploy/station1.json, both are refused
+    name = os.path.basename(os.path.normpath(path))
+    in_use = os.path.realpath(os.path.join(root, SETTINGS_FILE))
+    if check_deny and full != root and (_denied(rel) or _denied(name) or full == in_use):
+        raise KnowledgeError(f"{path}: not readable by the assistant (secret or generated file)")
     if not os.path.exists(full):
         raise KnowledgeError(f"{rel}: does not exist")
     return full
 
 
-def _read_text(full):
-    if os.path.getsize(full) > MAX_FILE_BYTES:
-        raise KnowledgeError(f"{os.path.basename(full)}: larger than {MAX_FILE_BYTES} bytes")
+def _readable(rel, root):
+    """ False when resolve() refuses the file, for example a link to a file outside the repo
+    """
     try:
+        resolve(rel, root)
+    except KnowledgeError:
+        return False
+    return True
+
+
+def _read_text(full):
+    try:
+        if os.path.getsize(full) > MAX_FILE_BYTES:
+            raise KnowledgeError(f"{os.path.basename(full)}: larger than {MAX_FILE_BYTES} bytes")
         with open(full, encoding="utf-8") as f:
             return f.read()
     except UnicodeDecodeError:
         raise KnowledgeError(f"{os.path.basename(full)}: not a text file")
+    except OSError as e:
+        raise KnowledgeError(f"{os.path.basename(full)}: {e.strerror}")
+
+
+def _read_page(full):
+    """ Text of a doc page or Python file, without the byte order mark some Windows editors add
+    - not for .scr and settings.json files, there the mark is an error
+    """
+    return _read_text(full).removeprefix("\ufeff")
 
 
 def _glob(root, patterns):
@@ -139,7 +170,7 @@ def _glob(root, patterns):
     for pattern in patterns:
         for full in sorted(glob.glob(os.path.join(root, pattern))):
             rel = _rel(full, root)
-            if not _denied(rel) and rel not in found:
+            if _readable(rel, root) and rel not in found:
                 found.append(rel)
     return found
 
@@ -207,7 +238,11 @@ def list_docs(root=None):
     root = root or repo_root()
     out = ["Documentation (path - title):"]
     for rel in _glob(root, DOC_GLOBS):
-        text = _read_text(os.path.join(root, rel))
+        try:
+            text = _read_page(os.path.join(root, rel))
+        except KnowledgeError as e:
+            out.append(f"- {rel}: cannot read: {e}")
+            continue
         title = _doc_title(text, rel.endswith(".rst"))
         url = _online_url(rel)
         out.append(f"- {rel} - {title}" + (f" ({url})" if url else ""))
@@ -220,7 +255,7 @@ def read_doc(path, section=None, root=None):
     root = root or repo_root()
     full = resolve(path, root)
     rel = _rel(full, root)
-    text = _read_text(full)
+    text = _read_page(full)
     is_rst = rel.endswith(".rst")
     lines = text.splitlines()
     url = _online_url(rel)
@@ -230,15 +265,21 @@ def read_doc(path, section=None, root=None):
 
     heads = _headings(lines, is_rst)
     want = section.strip().lower()
-    for n, (idx, level, title) in enumerate(heads):
-        if title.lower() != want and want not in title.lower():
-            continue
+    # the exact title first, "Lente" is also in "Prism/Lente Files"
+    found = ([n for n, h in enumerate(heads) if h[2].lower() == want]
+             or [n for n, h in enumerate(heads) if want in h[2].lower()])
+    if found:
+        n = found[0]
+        idx, level, title = heads[n]
         end = len(lines)
         for idx2, level2, _ in heads[n + 1:]:
             if level2 <= level:
                 end = idx2
                 break
-        return header + f"\nSection: {title}\n\n" + "\n".join(lines[idx:end])
+        # for example each version has a Migration Guide in _version_history.rst
+        same = [str(heads[m][0] + 1) for m in found[1:] if heads[m][2] == title]
+        note = f" (the same title is also at line {', '.join(same)})" if same else ""
+        return header + f"\nSection: {title}{note}\n\n" + "\n".join(lines[idx:end])
 
     titles = ", ".join(t for _, _, t in heads)
     raise KnowledgeError(f"{rel}: no section '{section}', sections are: {titles}")
@@ -256,9 +297,9 @@ def _code_files(root):
                                  if not _denied(_rel(os.path.join(dirpath, x), root)))
             for name in sorted(filenames):
                 rel = _rel(os.path.join(dirpath, name), root)
-                if name.endswith(CODE_EXTS) and not _denied(rel):
+                if name.endswith(CODE_EXTS) and _readable(rel, root):
                     found.append(rel)
-    found += [f for f in CODE_FILES if os.path.exists(os.path.join(root, f))]
+    found += [f for f in CODE_FILES if _readable(f, root)]
     return found
 
 
@@ -270,11 +311,16 @@ def search_docs(query, scope="docs", max_results=DEFAULT_MAX_RESULTS, root=None)
     terms = _terms(query)
     if not terms:
         raise KnowledgeError("query has no search terms")
+    if scope not in ("docs", "code", "all"):
+        raise KnowledgeError(f"unknown scope '{scope}', use docs, code or all")
 
     units = []  # (rel, title, start, lines)
     if scope in ("docs", "all"):
         for rel in _glob(root, DOC_GLOBS):
-            text = _read_text(os.path.join(root, rel))
+            try:
+                text = _read_page(os.path.join(root, rel))
+            except KnowledgeError:
+                continue
             lines = text.splitlines()
             for title, start, end in _sections(text, rel.endswith(".rst")):
                 units.append((rel, title, start, lines[start:end]))
@@ -285,8 +331,6 @@ def search_docs(query, scope="docs", max_results=DEFAULT_MAX_RESULTS, root=None)
             except KnowledgeError:
                 continue
             units.append((rel, "", 0, text.splitlines()))
-    if not units:
-        raise KnowledgeError(f"unknown scope '{scope}', use docs, code or all")
 
     scored = []
     for rel, title, start, lines in units:
@@ -338,6 +382,20 @@ def _load_script(full):
     return jstyleson.loads(_read_text(full))
 
 
+def _script_summary(s):
+    """ Summary lines of a script dict, raises when a section is not of the expected type """
+    info = s.get("info", {})
+    drivers = [d[0] if isinstance(d, list) else d
+               for d in s.get("config", {}).get("drivers", [])]
+    tests = s.get("tests", [])
+    modules = [t.get("module", "?") for t in tests if isinstance(t, dict)]
+    n_items = sum(len(t.get("items", [])) for t in tests if isinstance(t, dict))
+    subs = list(s.get("subs", {}).keys())
+    return (f"\n    product: {info.get('product')}, items: {n_items}"
+            f"\n    drivers: {', '.join(drivers)}\n    modules: {', '.join(modules)}"
+            + (f"\n    subs: {', '.join(subs)}" if subs else ""))
+
+
 def list_scripts(root=None):
     """ The .scr files under public/prism/scripts, with product, drivers and modules
     """
@@ -350,23 +408,13 @@ def list_scripts(root=None):
         for name in sorted(filenames):
             if not name.endswith(".scr"):
                 continue
-            full = os.path.join(dirpath, name)
-            rel = _rel(full, root)
+            rel = _rel(os.path.join(dirpath, name), root)
             try:
-                s = _load_script(full)
+                out.append(f"- {rel}{_script_summary(_load_script(resolve(rel, root)))}")
             except (ValueError, KnowledgeError) as e:
                 out.append(f"- {rel}: cannot parse: {e}")
-                continue
-            info = s.get("info", {}) if isinstance(s, dict) else {}
-            drivers = [d[0] if isinstance(d, list) else d
-                       for d in s.get("config", {}).get("drivers", [])]
-            tests = s.get("tests", [])
-            modules = [t.get("module", "?") for t in tests if isinstance(t, dict)]
-            n_items = sum(len(t.get("items", [])) for t in tests if isinstance(t, dict))
-            subs = list(s.get("subs", {}).keys())
-            out.append(f"- {rel}\n    product: {info.get('product')}, items: {n_items}"
-                       f"\n    drivers: {', '.join(drivers)}\n    modules: {', '.join(modules)}"
-                       + (f"\n    subs: {', '.join(subs)}" if subs else ""))
+            except (AttributeError, TypeError, IndexError, KeyError):
+                out.append(f"- {rel}: malformed, run lint_script on it")
     return "\n".join(out)
 
 
@@ -395,7 +443,7 @@ def lint_script(path, root=None):
 def _settings_path(path, root):
     if not path:
         path = SETTINGS_FILE
-    full = os.path.realpath(path if os.path.isabs(path) else os.path.join(root, path))
+    full = os.path.normpath(os.path.join(root, path))  # a link keeps its own name and folder
     if os.path.basename(full) != "settings.json" and not full.endswith(".json"):
         raise KnowledgeError(f"{path}: not a settings .json file")
     if not os.path.isfile(full):
@@ -452,8 +500,9 @@ def check_settings(path=None, role=None, root=None):
                 add(LEVEL_ERROR, f"use_https is on but {name} is not next to settings.json")
 
     if role == "lente":
-        pg = s.get("postgres", {}).get("resultbasekeysv1", {})
-        if not pg:
+        pg = s.get("postgres")
+        pg = pg.get("resultbasekeysv1") if isinstance(pg, dict) else None
+        if not isinstance(pg, dict) or not pg:
             add(LEVEL_ERROR, "postgres.resultbasekeysv1 (user, pw, ip) is not set")
         elif pg.get("pw") == EXAMPLE_POSTGRES_PW and not demo:
             add(LEVEL_WARN, "postgres pw is the example value, set a real password")
@@ -524,7 +573,10 @@ def python_api(target, include_private=False, root=None):
     root = root or repo_root()
     path = API_ALIASES.get(target, target)
     full = resolve(path, root)
-    tree = ast.parse(_read_text(full))
+    try:
+        tree = ast.parse(_read_page(full))
+    except SyntaxError as e:
+        raise KnowledgeError(f"{_rel(full, root)}: not valid Python: {e.msg}, line {e.lineno}")
     out = [f"# {_rel(full, root)}"]
 
     def doc(node, indent):

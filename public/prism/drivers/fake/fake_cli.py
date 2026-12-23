@@ -37,14 +37,14 @@ def parse_args():
     $ python3 fake_cli.py version --help
 
     """
-    parser = argparse.ArgumentParser(description='teensy4_cli',
+    parser = argparse.ArgumentParser(description='fake_cli',
                                      formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog=epilog)
 
     parser.add_argument("-v", '--verbose', dest='verbose', default=0,
                         action='count', help='Increase verbosity')
 
-    subp = parser.add_subparsers(dest="_cmd", help='commands')
+    subp = parser.add_subparsers(dest="_cmd", required=True, help='commands')
 
     subp.add_parser('uid')
 

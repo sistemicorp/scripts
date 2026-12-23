@@ -3,6 +3,8 @@
 Run from the scripts repo root: python -m pytest tests
 No BOND hardware is used, the simpleRPC link is replaced with a fake.
 """
+import io
+import itertools
 import json
 import logging
 import os
@@ -10,13 +12,17 @@ import re
 import runpy
 import struct
 import sys
+import time
 import types
 
 import pytest
 import serial
 from serial import SerialException, SerialTimeoutException
-from simple_rpc import io as simple_rpc_io
+from simple_rpc import Interface, io as simple_rpc_io, simple_rpc as simple_rpc_module
+from simple_rpc.protocol import parse_line
 
+from core.const import NOTICE_TYPE
+from core.test_item import TestItemStopped
 from public.prism.api import ResultAPI
 from public.prism.drivers.A4401_BOND import A4401_BOND as bond_module
 from public.prism.drivers.A4401_BOND import hwdrv_A4401_BOND as hwdrv_module
@@ -44,7 +50,7 @@ class FakeRPC:
         self.calls = []
         self.results = results or {}
         self.raises = raises or {}
-        self.device = {"methods": {"version": {}, "status": {}}}
+        self.device = {"methods": {"version": {}, "status": {}, "bist_voltage": {}}}
 
     def call_method(self, name, *args):
         self.calls.append((name, args))
@@ -258,7 +264,7 @@ def test_jig_close_check_invalid_gpio(monkeypatch):
 
 def test_list_methods():
     """[Edge] list() used a missing attribute"""
-    assert make_bond().list() == ["version", "status"]
+    assert make_bond().list() == ["version", "status", "bist_voltage"]
 
 
 class FakeCliBond:
@@ -314,6 +320,7 @@ class FakeUdevDevice:
 class FakeHwdrvBond:
     """Stands in for A4401_BOND in the hwdrv, init fails on /dev/ttyACM9, the BOND on
     /dev/ttyACM7 is named OTHER."""
+    JIG_CLOSE_GPIO = 6
     closed = []
 
     def __init__(self, port, loggerIn=None, header_def_filename=None, name=None):
@@ -354,16 +361,21 @@ def fake_udev(monkeypatch):
     context = types.SimpleNamespace(list_devices=lambda subsystem: devices)
     monkeypatch.setattr(hwdrv_module.pyudev, "Context", lambda: context)
     monkeypatch.setattr(hwdrv_module, "A4401_BOND", FakeHwdrvBond)
-    notices = []
-    monkeypatch.setattr(hwdrv_module, "pub_notice", lambda msg, **k: notices.append(msg))
+    monkeypatch.setattr(hwdrv_module, "pub_notice", devices.pub_notice)
     FakeHwdrvBond.closed = []
-    devices.notices = notices
     return devices
 
 
 class Devices(list):
-    """udev device list, notices holds the pub_notice messages"""
-    notices = None
+    """udev device list, notices holds the pub_notice messages, notice_types their types"""
+
+    def __init__(self):
+        super().__init__()
+        self.notices, self.notice_types = [], []
+
+    def pub_notice(self, msg, sender=None, type=NOTICE_TYPE.NORMAL):
+        self.notices.append(msg)
+        self.notice_types.append(type)
 
 
 BOND_ARGS = {"hdr_def": "hdr._json", "name": "EXAMPLE"}
@@ -398,6 +410,16 @@ def test_hwdrv_init_failure_closes_port(fake_udev):
     assert FakeHwdrvBond.closed == ["/dev/ttyACM9"]
 
 
+def test_hwdrv_unique_id_failure_closes_port(fake_udev, monkeypatch):
+    """[Unhappy]"""
+    monkeypatch.setattr(FakeHwdrvBond, "unique_id",
+                        lambda self: {"success": False, "result": {"error": "x"}})
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"))
+    num, _, drivers = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
+    assert num == -1 and drivers == []
+    assert FakeHwdrvBond.closed == ["/dev/ttyACM1"]
+
+
 def test_hwdrv_only_uses_bonds_with_the_name(fake_udev):
     """[Happy] a BOND with another name (another station or jig) is skipped and closed"""
     fake_udev += [FakeUdevDevice("/dev/ttyACM7", "/usb3/3-2.1"),
@@ -430,6 +452,7 @@ def test_hwdrv_rejects_bad_arguments(fake_udev, args):
     num, _, drivers = hwdrv_module.HWDriver().discover_channels(args)
     assert num == -1 and drivers == []
     assert FakeHwdrvBond.closed == [] and "driver argument" in fake_udev.notices[-1]
+    assert fake_udev.notice_types == [NOTICE_TYPE.ERROR]
 
 
 def test_hwdrv_bond_all_is_a_valid_argument(fake_udev):
@@ -527,11 +550,16 @@ def test_prog_hwdrv_needs_name(monkeypatch, args, ok):
 
 class FakeUpdateBond:
     """Stands in for A4401_BOND in the update hwdrv, runs old firmware 0.1.0,
-    connect fails on /dev/ttyACM9."""
+    connect fails on /dev/ttyACM9, a plain Teensy4 (teensy4_server) is on /dev/ttyACM4."""
     closed = []
 
     def __init__(self, port, loggerIn=None, header_def_filename=None):
         self.port = port
+        self.rpc = object()
+
+    def list(self):
+        methods = ["version", "unique_id", "reboot_to_bootloader"]
+        return methods if self.port == "/dev/ttyACM4" else methods + ["bist_voltage"]
 
     def connect(self):
         return self.port != "/dev/ttyACM9"
@@ -547,7 +575,7 @@ class FakeUpdateBond:
         # others a firmware before 0.4.0 (config without a name)
         if self.port == "/dev/ttyACM5":
             return {"success": True, "result": {"name": "LINE2"}}
-        if self.port == "/dev/ttyACM6":
+        if self.port in ("/dev/ttyACM4", "/dev/ttyACM6"):
             return {"success": False, "result": {"error": "Invalid method name"}}
         return {"success": True, "result": {"vbat_shunt_mohm": 200}}
 
@@ -564,10 +592,8 @@ def fake_update_udev(monkeypatch):
     context = types.SimpleNamespace(list_devices=lambda subsystem: devices)
     monkeypatch.setattr(hwdrv_module.pyudev, "Context", lambda: context)
     monkeypatch.setattr(update_module, "A4401_BOND", FakeUpdateBond)
-    notices = []
-    monkeypatch.setattr(update_module, "pub_notice", lambda msg, **k: notices.append(msg))
+    monkeypatch.setattr(update_module, "pub_notice", devices.pub_notice)
     FakeUpdateBond.closed = []
-    devices.notices = notices
     return devices
 
 
@@ -592,6 +618,18 @@ def test_update_hwdrv_connect_failure_closes_port(fake_update_udev):
     num, _, drivers = update_module.HWDriver().discover_channels(EXAMPLE_TARGET)
     assert num == -1 and drivers == []
     assert FakeUpdateBond.closed == ["/dev/ttyACM9"]
+    assert fake_update_udev.notice_types == [NOTICE_TYPE.ERROR]
+
+
+@pytest.mark.parametrize("method", ["version", "unique_id"])
+def test_update_hwdrv_rpc_failure_closes_port(fake_update_udev, monkeypatch, method):
+    """[Unhappy]"""
+    monkeypatch.setattr(FakeUpdateBond, method,
+                        lambda self: {"success": False, "result": {"error": "x"}})
+    fake_update_udev.append(FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"))
+    num, _, drivers = update_module.HWDriver().discover_channels(EXAMPLE_TARGET)
+    assert num == -1 and drivers == []
+    assert FakeUpdateBond.closed == ["/dev/ttyACM1"]
 
 
 @pytest.mark.parametrize("args, ok", [
@@ -607,6 +645,7 @@ def test_update_hwdrv_name_argument(fake_update_udev, args, ok):
         assert num == 1 and drivers[0]["name"] == "NEW"
     else:
         assert num == -1 and drivers == [] and FakeUpdateBond.closed == []
+        assert fake_update_udev.notice_types == [NOTICE_TYPE.ERROR]
 
 
 def test_update_hwdrv_target_picks_bonds_by_name(fake_update_udev):
@@ -782,6 +821,10 @@ class FakeCliConfigBond(FakeCliBond):
         FakeCliConfigBond.calls.append("pd_status")
         return {"success": True}
 
+    def vdut_get_fault(self):
+        FakeCliConfigBond.calls.append("vdut_get_fault")
+        return {"success": True}
+
 
 @pytest.mark.parametrize("argv, expected", [
     (["bond_config_set", "--vbat-shunt-mohm", "200", "--vdut-shunt-mohm", "50",
@@ -791,6 +834,7 @@ class FakeCliConfigBond(FakeCliBond):
      ["connect", ("bond_config_jig_set", 2), "reboot"]),
     (["status"], ["connect", "status"]),
     (["pd_status"], ["connect", "pd_status"]),
+    (["-n", "vdut_get_fault"], ["connect", "vdut_get_fault"]),  # init() clears the latched fault
 ])
 def test_cli_config_commands_skip_init(monkeypatch, argv, expected):
     """[Unhappy] the CLI could not reach a BOND that failed its self test, as init() refuses it"""
@@ -1033,6 +1077,31 @@ def test_rpc_timeout_closes_port(close_raises):
     assert rpc.names() == ["vbat_read"]  # version() never reached the port
 
 
+@pytest.mark.parametrize("stop", [TestItemStopped, KeyboardInterrupt])
+@pytest.mark.parametrize("left, closed", [
+    (b'result": 1}\0', False),  # [Unhappy] the next call returned this answer as its own
+    (b'result"', True),  # [Edge] the rest never comes, the port can't be used again
+])
+def test_stopped_call_leaves_no_answer_in_the_port(stop, left, closed):
+    rpc = ClosingRPC(raises={"vbat_read": stop()})
+    port = io.BytesIO(left + (b"" if closed else b"next"))
+
+    def read(size):
+        data = port.read(size)
+        if not data:
+            raise SerialTimeoutException("no answer")
+        return data
+
+    rpc._connection.read = read
+    dev = make_bond(rpc=rpc)
+    with pytest.raises(stop):  # the item still stops
+        dev.vbat_read()
+    assert rpc.closed == closed and (dev.rpc is None) == closed
+    assert port.read() == (b"" if closed else b"next")
+    if closed:
+        assert "closed after vbat_read was stopped" in dev.version()["result"]["error"]
+
+
 def test_struct_error_is_a_failed_response():
     """[Unhappy] a short or bad value raised struct.error into the test script"""
     bond = make_bond(rpc=FakeRPC(raises={"vbat_read": struct.error("unpack requires")}))
@@ -1111,6 +1180,59 @@ def test_connect_clears_closed_reason(monkeypatch):
     assert bond._closed_reason is None
 
 
+class TextConnection:
+    """Serial port of a Teensy that sends start, and then prints text all the time"""
+    timeout = exclusive = None
+
+    def __init__(self, start=b""):
+        self.data = itertools.chain(start, itertools.cycle(b"adc 512\r\n"))
+        self.stop = time.monotonic() + 3
+        self.closed = False
+
+    def open(self):
+        pass
+
+    def write(self, data):
+        pass
+
+    def read(self, size=1):
+        assert time.monotonic() < self.stop, "still reading"
+        return bytes(itertools.islice(self.data, size))
+
+    def close(self):
+        self.closed = True
+
+
+def open_text_connection(monkeypatch, connection, timeout_s):
+    """_open_rpc() with the real simple_rpc on connection"""
+    def make_interface(port, autoconnect):
+        rpc = Interface("loop://", autoconnect=autoconnect)
+        rpc._connection = connection
+        return rpc
+
+    monkeypatch.setattr(simple_rpc_module, "sleep", lambda seconds: None)  # the wait after open
+    monkeypatch.setattr(bond_module, "Interface", make_interface)
+    return bond_module._open_rpc("port", timeout_s)
+
+
+def test_open_rpc_gives_up_on_a_sketch_that_prints_text(monkeypatch):
+    """[Unhappy] every read got its byte, so the read timeout did not help, and loading a script
+    hung forever"""
+    connection = TextConnection()
+    with pytest.raises(SerialTimeoutException):
+        open_text_connection(monkeypatch, connection, 0.05)
+    assert connection.closed
+
+
+def test_open_rpc_time_limit_is_only_for_the_handshake(monkeypatch):
+    """[Edge] later reads only have the read timeout"""
+    handshake = b"simpleRPC\0\x03\0\0<H\0s:;version: test.\0\0"
+    rpc = open_text_connection(monkeypatch, TextConnection(handshake), 0.05)
+    assert list(rpc.device["methods"]) == ["version"]
+    time.sleep(0.1)
+    assert rpc._connection.read(3) == b"adc"
+
+
 class OldFirmwareRPC(FakeRPC):
     """A BOND running firmware 0.0.1"""
 
@@ -1131,8 +1253,6 @@ def test_init_records_firmware_mismatch():
 
 def test_hwdrv_notice_names_firmware_mismatch(fake_udev, monkeypatch):
     """[Unhappy] a BOND with old firmware only gave 'no BOND found', or one BOND fewer"""
-    notices = []
-    monkeypatch.setattr(hwdrv_module, "pub_notice", lambda msg, **k: notices.append(msg))
     monkeypatch.setattr(FakeHwdrvBond, "fw_mismatch", None, raising=False)
     monkeypatch.setattr(FakeHwdrvBond, "my_version", FW_VERSION, raising=False)
     original_init = FakeHwdrvBond.init
@@ -1149,7 +1269,209 @@ def test_hwdrv_notice_names_firmware_mismatch(fake_udev, monkeypatch):
                   FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9")]
     num, _, _ = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
     assert num == 1
-    fw = [n for n in notices if "firmware" in n]
+    fw = [n for n in fake_udev.notices if "firmware" in n]
     assert len(fw) == 1  # not for ACM9, which failed for another reason
     assert "/dev/ttyACM8" in fw[0] and "0.0.1" in fw[0] and FW_VERSION in fw[0]
     assert "bond_update_0.scr" in fw[0]
+    assert fake_udev.notice_types == [NOTICE_TYPE.ERROR, NOTICE_TYPE.NORMAL]  # fw, and Found 1
+
+
+# ---- arguments simple_rpc can't encode --------------------------------------------------------
+
+class WireConnection:
+    """Serial port of a real simple_rpc Interface, records the bytes sent to BOND"""
+    timeout = None
+
+    def __init__(self):
+        self.sent = b""
+        self.answer = b'{"success": true, "method": "x", "result": {}}\0'
+
+    def write(self, data):
+        self.sent += data
+
+    def read(self, size=1):
+        data, self.answer = self.answer[:size], self.answer[size:]
+        return data
+
+
+def make_wire_bond(*methods):
+    """BOND with the real simple_rpc encoder, methods are (index, simpleRPC definition)"""
+    rpc = Interface("loop://", autoconnect=False)
+    rpc._connection = WireConnection()
+    for index, line in methods:
+        method = parse_line(index, line)
+        rpc.device["methods"][method["name"]] = method
+    return make_bond(rpc=rpc), rpc._connection
+
+
+@pytest.mark.parametrize("mv", [70000, -1, None, "3V3", float("inf")])
+def test_bad_argument_sends_nothing(mv):
+    """[Unhappy] simple_rpc had already sent the method number, BOND then took the first bytes of
+    the next RPC, often the safety reset(), as the argument"""
+    bond, connection = make_wire_bond((7, b"s: H;vdut_set: Set VDUT voltage mV"))
+    r = bond.vdut_set(mv)
+    assert r["success"] is False and r["method"] == "vdut_set" and r["result"]["error"]
+    assert connection.sent == b""
+    assert bond.rpc is not None  # the port stays open
+
+
+def test_good_arguments_are_sent_once():
+    """[Happy] numbers, text, lists and booleans pass the check, and are sent as before"""
+    bond, connection = make_wire_bond(
+        (7, b"s: H;vdut_set: x"), (8, b"s: h s ? [h];mixed: x"))
+    assert bond.vdut_set(3000)["success"]
+    assert connection.sent == b"\x07\xb8\x0b"
+    bond, connection = make_wire_bond((8, b"s: h s ? [h];mixed: x"))
+    assert bond._call("mixed", -2, b"V5V", True, [1, 2])["success"]
+    assert connection.sent == b"\x08\xfe\xffV5V\0\x01\x02\0\x01\0\x02\0"
+
+
+# ---- another jig's BOND, and why init() failed ------------------------------------------------
+
+@pytest.mark.parametrize("config, name, other", [
+    ({"name": "JIG-B"}, "JIG-A", True),   # [Unhappy] reported as a BOND to update
+    ({"name": "JIG-A"}, "JIG-A", False),
+    ({"name": "JIG-B"}, A4401_BOND.NAME_ALL, False),
+    ({"name": "JIG-B"}, None, False),
+    ({"vbat_shunt_mohm": 200}, "JIG-A", False),          # before 0.4.0, no name
+    ({"error": "invalid method name"}, "JIG-A", False),  # before the board config
+])
+def test_init_other_firmware_checks_the_name_first(config, name, other):
+    """[Unhappy] each kind of jig can have its own firmware version, a BOND of another jig must
+    not raise the 'update it' notice"""
+    bond = make_bond(rpc=OldFirmwareRPC(results={"bond_config_get": config}))
+    bond._name = name
+    assert not bond.init()
+    assert bond.name_mismatch == ("JIG-B" if other else None)
+    assert bond.fw_mismatch == (None if other else "0.0.1")
+    assert "reset" not in bond.rpc.names()
+    if other:
+        assert "JIG-B" in bond.config_summary()
+
+
+@pytest.mark.parametrize("name", ["JIG-A", A4401_BOND.NAME_ALL, None])
+def test_init_teensy_that_is_not_a_bond(name):
+    """[Unhappy] every load reported a teensy4 jig controller on the same computer as a BOND to
+    update, and bond_update_0.scr skips it"""
+    rpc = OldFirmwareRPC(results={"bond_config_get": {"error": "invalid method name"}})
+    del rpc.device["methods"]["bist_voltage"]
+    bond = make_bond(rpc=rpc)
+    bond._name = name
+    assert not bond.init()
+    assert bond.fw_mismatch is None and bond.name_mismatch is None and bond.init_error is None
+    assert rpc.names() == ["version"]
+
+
+def test_init_error_header_file():
+    """[Unhappy] the reason was only in the log"""
+    bond = make_bond(header_def="nope._json")
+    assert not bond.init()
+    assert "nope._json" in bond.init_error
+    bond._header_def_filename = HDR_DEF
+    assert bond.init() and bond.init_error is None
+
+
+@pytest.mark.parametrize("method, result, text", [
+    ("status", {"setup_fail_code": 64}, "setup_fail_code 64"),
+    ("status", {"error": "x"}, "status"),
+    ("init_gpio", {"error": "x"}, "jig closed GPIO"),
+    ("bond_max_hdr_init", {"error": "x"}, "MAX11311"),
+    ("bist_voltage", {"pass": False}, "bist_voltage V6V"),
+    ("bist_voltage", {"error": "x"}, "bist_voltage V6V"),
+    ("reset", {"error": "x"}, "reset"),
+])
+def test_init_error_names_the_failed_step(method, result, text):
+    class FailingRPC(FakeRPC):
+        def call_method(self, name, *args):
+            if name == method:
+                return json.dumps({"success": "error" not in result, "method": name,
+                                   "result": result})
+            return super().call_method(name, *args)
+
+    bond = make_bond(rpc=FailingRPC())
+    assert not bond.init()
+    assert text in bond.init_error
+
+
+def test_hwdrv_notice_says_why_a_bond_failed(fake_udev, monkeypatch):
+    """[Unhappy] only 'no BOND named EXAMPLE found', for a BOND that is there with that name"""
+    monkeypatch.setattr(FakeHwdrvBond, "init_error", "setup_fail_code 64", raising=False)
+    fake_udev += [FakeUdevDevice("/dev/ttyACM9", "/usb3/3-2.9"),
+                  FakeUdevDevice("/dev/ttyACM7", "/usb3/3-2.7")]  # another name, no notice
+    num, _, _ = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
+    assert num == -1
+    failed = [n for n in fake_udev.notices if "failed" in n]
+    assert len(failed) == 1
+    assert "BOND /dev/ttyACM9 failed: setup_fail_code 64" in failed[0]
+    assert fake_udev.notice_types == [NOTICE_TYPE.ERROR] * 2  # failed, and no BOND found
+
+
+@pytest.mark.parametrize("gpio", [6, None])
+def test_hwdrv_play_is_none_without_jig_detect(fake_udev, monkeypatch, gpio):
+    """[Unhappy] with JIG_CLOSE_GPIO None play returned None forever, the script never started"""
+    monkeypatch.setattr(FakeHwdrvBond, "JIG_CLOSE_GPIO", gpio)
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM2", "/usb3/3-2.4"))
+    _, _, drivers = hwdrv_module.HWDriver().discover_channels(BOND_ARGS)
+    assert (drivers[0]["play"] is None) == (gpio is None)
+
+
+@pytest.mark.parametrize("args", [{"target": "EXAMPLE"}, {"target": "BOND_ALL"}, {"name": "NEW"}])
+def test_update_hwdrv_skips_a_teensy_that_is_not_a_bond(fake_update_udev, args):
+    """[Unhappy] a teensy4 jig controller counted as a BOND named EXAMPLE, and got the BOND
+    firmware"""
+    fake_update_udev += [FakeUdevDevice("/dev/ttyACM4", "/usb3/3-2.1"),
+                         FakeUdevDevice("/dev/ttyACM6", "/usb3/3-2.6")]
+    num, _, drivers = update_module.HWDriver().discover_channels(args)
+    assert num == 1 and drivers[0]["port"] == "/dev/ttyACM6"
+    assert FakeUpdateBond.closed == ["/dev/ttyACM4"]
+
+
+def test_update_hwdrv_skips_a_bond_that_stopped_answering(fake_update_udev, monkeypatch):
+    """[Edge] bond_config_get timed out, which closes the port and clears rpc"""
+    def bond_config_get(self):
+        self.rpc = None
+        return {"success": False, "result": {"error": "no answer"}}
+
+    monkeypatch.setattr(FakeUpdateBond, "bond_config_get", bond_config_get)
+    fake_update_udev.append(FakeUdevDevice("/dev/ttyACM1", "/usb3/3-2.1"))
+    num, _, _ = update_module.HWDriver().discover_channels(EXAMPLE_TARGET)
+    assert num == -1
+
+
+# ---- current over range -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("read", ["vdut", "vbat"])
+@pytest.mark.parametrize("shunt, ima, ok", [
+    (200.0, 400.0, True),
+    (200.0, 409.6, False),    # [Unhappy] the highest reading was returned as a good one
+    (200.0, -409.6, False),   # VBAT can sink current
+    (210.5, 389.2, False),    # the calibrated shunt moves the full scale
+    (200.0, 407.9, True),
+    (470 / 0.901, 156.219, False),   # [Unhappy] the highest readings of BOND with these shunts,
+    (1000 / 0.98, 79.559, False),    # it rounds the calibration, they were returned as good
+    (563 / 1.101, 159.149, False),   # the largest difference, 1.05 mA
+    (50.4, 990.0, True),
+    (50.4, 999.97, False),    # the firmware's 1 A current range
+    (0, 409.6, True),         # not calibrated, can't be checked
+    (None, 409.6, True),      # init() not called
+])
+def test_read_current_over_range_is_an_error(read, shunt, ima, ok):
+    """[Unhappy] a max limit above the range could never fail"""
+    result = {"v": 3.0, "ima": ima}
+    bond = make_bond(rpc=FakeRPC(results={f"{read}_read": result}))
+    if shunt is not None:
+        bond.config = {f"{read}_shunt_cal_mohm": shunt}
+    r = getattr(bond, f"{read}_read")()
+    assert r["success"] is ok and r["method"] == f"{read}_read"
+    if ok:
+        assert r["result"] == result
+    else:
+        assert "current over range" in r["result"]["error"]
+        assert r["result"]["v"] == 3.0  # the voltage is good, a test may only need that
+
+
+def test_read_error_is_passed_on():
+    """[Unhappy] a failed read has no current to check"""
+    bond = make_bond(rpc=FakeRPC(results={"vdut_read": {"error": "avg must be"}}))
+    bond.config = {"vdut_shunt_cal_mohm": 200.0}
+    assert bond.vdut_read(3)["result"] == {"error": "avg must be"}

@@ -457,9 +457,11 @@ Example of measurement API is show in the example above, but are reviewed here i
         :param force_fail: when set, forces measurement to fail
         :param min: min limit (int or float), None to ignore
         :param max: max limit (int or float), None to ignore
+          (only min or only max: a one sided check)
         :param value: any
         :param unit: one of ResultAPI.UNIT_*
-        :param fail: a script "fail" entry (ctx.item.fail[i]), shown when the measurement fails
+        :param fail: a script "fail" entry (ctx.item.fail[i]), attached to the record
+                     with fail_msg() when the measurement fails, None to ignore
         :return: success, result, msg
             success: True: measurement accepted
                      False: a error occurred
@@ -491,6 +493,10 @@ of the testing and the requirements of 'min' and 'max'.  Valid types are int, fl
     this way, as a bool that is True when it passes with `ResultAPI.UNIT_BOOLEAN`, and name it after
     the passing state, for example `ctx.record.measurement("dsr_off", dsr is False, ResultAPI.UNIT_BOOLEAN)`,
     rather than as a string with `force_fail`.
+
+    Only a bool is tested this way.  An int without limits always passes, also with
+    `ResultAPI.UNIT_BOOLEAN`.  `read_gpio()` and `bond_max_hdr_gpi()` return a pin state of 1 or 0,
+    so record a comparison, for example `state == 1`.
 
 
 .. note::

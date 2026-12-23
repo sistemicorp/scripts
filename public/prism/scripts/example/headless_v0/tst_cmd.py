@@ -26,7 +26,9 @@ class tst_cmd(TestItem):
         """ Run the tool, it prints its readings as JSON
 
         {"id": "TST000_run_tool", "enable": true, "timeout": 40, "cmd_timeout": 30,
-                                  "serial": "SN0001", "cmd": ["python3", "dut_tool.py"],
+                                  "serial": "SN0001",
+                                  "cmd": ["python3",
+                                          "public/prism/scripts/example/headless_v0/dut_tool.py"],
                                   "fail": [ {"fid": "TST000-0", "msg": "DUT tool failed"} ] },
         """
         ctx = self.item_start()  # always first line of test

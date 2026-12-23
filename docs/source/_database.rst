@@ -350,7 +350,8 @@ settings it needs.
        docker build -t lente-postgres:16 public/postgres
 
 #. Replace the Postgres container.  The data stays, it is in the folder.  Use the same options as when you
-   first started it, with the new image name at the end, for example::
+   first started it, with the new image name at the end.  If they were ``-p 5432:5432``, use
+   ``-p 127.0.0.1:5432:5432``, or the database is open to the whole network.  For example::
 
        docker stop lente_postgres
        docker rm lente_postgres

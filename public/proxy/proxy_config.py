@@ -25,8 +25,10 @@ SECRET_FILE_MODE = 0o600
 
 ENV_DOMAIN = "LENTE_DOMAIN"
 ENV_ORIGINS = "CORS_ORIGINS"
+ENV_LAN_IP = "LENTE_LAN_IP"
 ENV_CDN_RANGES = "CDN_RANGES"
 ENV_CDN_HEADER = "CDN_IP_HEADER"
+ENV_TEST = "PROXY_TEST"
 DEFAULT_CDN_HEADER = "X-Forwarded-For"
 
 POSTGRES_HOST = "postgres"  # the compose service name
@@ -118,8 +120,8 @@ def origin_regex(pattern):
 
 def env_problems(env):
     problems = []
-    domain = env.get(ENV_DOMAIN, "").lower()
-    if not DOMAIN_RE.match(domain):
+    domain = env.get(ENV_DOMAIN, "")
+    if not DOMAIN_RE.match(domain.lower()):
         problems.append(f"{ENV_DOMAIN} {domain!r} is not a domain name")
     origins = env.get(ENV_ORIGINS, "").split()
     if not origins:
@@ -136,6 +138,38 @@ def env_problems(env):
     if not HEADER_RE.match(env.get(ENV_CDN_HEADER, DEFAULT_CDN_HEADER)):
         problems.append(f"{ENV_CDN_HEADER} is not a header name")
     return problems
+
+
+def domain_warnings(env):
+    """ Only for a hand edited or older .env, setup saves the name in lowercase """
+    domain = env.get(ENV_DOMAIN, "")
+    if domain != domain.lower() and env.get(ENV_TEST) != "1":
+        return [f"{ENV_DOMAIN} {domain!r} has capitals, but the Let's Encrypt certificate is"
+                " stored in lowercase and is not found.  Run ./proxy.sh setup again"]
+    return []
+
+
+def lan_ip(env):
+    """ LENTE_LAN_IP as an ipaddress object, None if it is not an address """
+    try:
+        return ipaddress.ip_address(env.get(ENV_LAN_IP, "").strip("[]"))  # [] around IPv6
+    except ValueError:
+        return None
+
+
+def lan_ip_problems(env):
+    if lan_ip(env) is None:
+        return [f"{ENV_LAN_IP} {env.get(ENV_LAN_IP, '')!r} is not an IP address"]
+    return []
+
+
+def lan_ip_warnings(env):
+    """ A site may use such an address behind a cloud firewall, so it is not refused """
+    ip = lan_ip(env)
+    if ip is not None and (ip.is_unspecified or ip.is_global):
+        return [f"{ENV_LAN_IP} {ip} can be reached from the internet, unless a cloud firewall"
+                " limits port 6595 to the VPN"]
+    return []
 
 
 def settings_problems(settings):
@@ -203,6 +237,12 @@ def main(argv):
         return 2
     env, settings = read_env(), read_settings()
     problems = env_problems(env) + settings_problems(settings)
+    if argv[1] == "check":
+        # not for generate, so an update never stops a site from starting; Docker Compose
+        # refuses a wrong address itself
+        problems += lan_ip_problems(env)
+    for warning in domain_warnings(env) + lan_ip_warnings(env):
+        print(f"WARNING: {warning}")
     for problem in problems:
         print(f"PROBLEM: {problem}")
     if problems:

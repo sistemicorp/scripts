@@ -71,8 +71,8 @@ TEENSY_MANUFACTURER = "Teensyduino"
 def teensy_ports():
     """ Teensy serial ports
     - only ttyACM devices whose USB manufacturer is Teensyduino, other serial devices
-      (STLINK, J-Link, ...) must never be opened, the simpleRPC handshake waits forever
-      for an answer from a device that is not running a simpleRPC server
+      (STLINK, J-Link, ...) must never be opened, the simpleRPC handshake sends them a byte,
+      and waits RPC_TIMEOUT_S for an answer
 
     :return: [(<device node>, <USB device path>), ...], the USB path sets the slot order
     """
@@ -111,7 +111,8 @@ class HWDriver(object):
     BONDs with another name are left alone, they can belong to another station or another
     kind of jig on the same computer.  A BOND that fails init() or unique_id() is skipped.
     The BOND name is set with bond_progfresh_0.scr or bond_config_0.scr, see
-    A4401_BOND.bond_config_set().  A port in use by another script or program is skipped.
+    A4401_BOND.bond_config_set().  A port in use by another script or program is skipped, and
+    so is a Teensy that is not a BOND, such as a teensy4 jig controller.
     The name BOND_ALL (A4401_BOND.NAME_ALL) uses every BOND, whatever its name, for example to
     self test all the attached BONDs.
     """
@@ -203,6 +204,9 @@ class HWDriver(object):
                                f"{hwdrv.fw_mismatch}, the driver needs {hwdrv.my_version}, "
                                "update it with bond_update_0.scr",
                                sender=sender, type=NOTICE_TYPE.ERROR)
+                elif getattr(hwdrv, "init_error", None):
+                    pub_notice(f"HWDriver:{self.SFN}: BOND {port} failed: {hwdrv.init_error}",
+                               sender=sender, type=NOTICE_TYPE.ERROR)
                 continue
 
             answer = hwdrv.unique_id()
@@ -211,6 +215,7 @@ class HWDriver(object):
                 hwdrv.close()
                 continue
 
+            play = hwdrv.jig_closed_detect if hwdrv.JIG_CLOSE_GPIO is not None else None
             _teensy = {"port": port,
                        "version": self.VERSION,
                        "hwdrv": hwdrv,
@@ -219,8 +224,8 @@ class HWDriver(object):
                        "config": hwdrv.config,  # board config, see A4401_BOND.bond_config_get()
                        "usb_path": usb_path,
                        "close": hwdrv.close,
-                       # NOTE: !! If not using jig_closed_detect this should be NONE !!
-                       "play": hwdrv.jig_closed_detect,
+                       # NOTE: !! If not using jig_closed_detect this should be None !!
+                       "play": play,
                        "show_pass_fail": hwdrv.show_pass_fail,
                        "jig_reset": hwdrv.jig_reset}
 

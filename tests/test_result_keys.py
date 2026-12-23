@@ -1,5 +1,5 @@
-"""Tests for public/prism/ResultBaseKeysV1.py add_key() and measurement() limits and fail=,
-and the result record in core/resultBaseClass.py.
+"""Tests for public/prism/ResultBaseKeysV1.py add_key(), blob() and measurement() limits
+and fail=, and the result record in core/resultBaseClass.py.
 
 Run from the scripts repo root: python -m pytest tests
 """
@@ -185,6 +185,38 @@ def test_measurement_two_sided_unchanged():
     _, result, bullet = r.measurement("v3", 3.3, ResultAPI.UNIT_VOLTS, 3.0, 3.6)
     assert result == ResultAPI.RECORD_RESULT_PASS
     assert bullet == "v3: 3 <= 3.3 <= 3.6 Volts :: PASS"
+
+
+def test_blob_own_name_is_not_stored(caplog):
+    # [Unhappy] a "name" key in the blob does not replace the checked name, the key order is kept
+    r = make_record()
+    r.record_item_create("public.prism.scripts.tst00xx.TST000")
+    blob = {**ResultAPI.BLOB_UNKNOWN, "name": "wave"}
+    assert r.blob("a", blob) == (True, None)
+    assert r.blob("a", blob) == (False, "Duplicate blob name tst00xx.TST000.a")
+    stored = r.record_item_get()["blobs"]
+    assert [b["name"] for b in stored] == ["tst00xx.TST000.a"]
+    assert list(stored[0]) == ["name", "type", "data"]
+    assert "its own name wave is not stored" in caplog.text
+    assert blob["name"] == "wave"  # the caller's dict is not changed
+
+
+def test_blobs_with_the_same_name_are_refused():
+    # [Unhappy] also when their own "name" keys differ, those are not stored
+    r = make_record()
+    r.record_item_create("tst00xx.TST000")
+    assert r.blob("a", {**ResultAPI.BLOB_UNKNOWN, "name": "ch1"}) == (True, None)
+    success, msg = r.blob("a", {**ResultAPI.BLOB_UNKNOWN, "name": "ch2"})
+    assert not success and "Duplicate blob name" in msg
+
+
+def test_blob_without_own_name(caplog):
+    r = make_record()
+    r.record_item_create("tst00xx.TST000")
+    assert r.blob("a", ResultAPI.BLOB_UNKNOWN) == (True, None)
+    assert r.record_item_get()["blobs"] == [
+        {"name": "tst00xx.TST000.a", **ResultAPI.BLOB_UNKNOWN}]
+    assert "is not stored" not in caplog.text
 
 
 # ---- result record (core/resultBaseClass.py) ----------------------------------------------
