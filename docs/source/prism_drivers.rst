@@ -409,6 +409,8 @@ Brother QL label printer (QL-700) on USB, to print a label such as a serial numb
   after 30 s, and the driver stops its print helper, so the label is not printed later.
   Close the cover, remove a partly printed label, and switch the printer off and on to clear
   its error.
+* Each print makes its label in its own folder in `drivers/brother_ql/wip`, which is removed after
+  the print, so printers can print at the same time.
 
 
 ble_listener
@@ -459,6 +461,11 @@ its pins.
   time) returns an error and closes the Teensy4's port, so a late answer is not read as the answer
   to a later call.  Every later call returns `not connected, <port> closed after <call> timed
   out`: check the Teensy4, then load the script again.  Before, the call waited forever.
+* When Prism stops a test item during a call (item timeout, Abort-All), the next call first reads
+  away the answer of the stopped call.  If that answer does not come within the timeout of the
+  stopped call, the port is closed, `not connected, <port> closed after <call> did not finish`.
+* An argument that can't be sent (out of range, `None`, text for a number) returns an error, and
+  nothing is sent to the Teensy4.
 * The port is locked while the driver has it open, see `Teensy Ports in Use`_.
 * Building the firmware, see `public/prism/drivers/teensy4/server/README.md`
 
@@ -487,6 +494,9 @@ digital pins, a DUT supply and a battery emulator, see :doc:`BOND <prism_bond>`.
   sampling time) returns an error and closes the BOND's port, as for `teensy4` above.  Every later
   call returns `not connected, <port> closed after <call> timed out`: check the BOND, then load
   the script again.
+* A stopped call and an argument that can't be sent are handled as for `teensy4` above.
+* The jig closed GPIO (`A4401_BOND.JIG_CLOSE_GPIO`) is its `play` function, set it to `None` when
+  the jig has no switch, the operator then starts the test.
 * The port is locked while the driver has it open, see `Teensy Ports in Use`_.
 * Setup and pin rules, see `public/prism/drivers/A4401_BOND/README.md`
 

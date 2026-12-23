@@ -19,6 +19,13 @@ from public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND import teensy_ports
 BOND_ASSETS_PATH = "./public/prism/scripts/example/BOND_v0/assets"
 BOND_TEENSY_CLI_LOADER_PATH = './public/prism/drivers/A4401_BOND/server/teensy_loader_cli'
 
+# teensy_loader_cli -w waits forever for a Teensy bootloader.  The timeout command stops it, not
+# subprocess.run(timeout=): Prism forces a late item to stop, which would then kill the loader
+# while it is programming.  Keep these below the item "timeout" in the script
+PROG_LOADER_TIMEOUT_S = 60  # PROG020_program, time to press the Teensy program button
+UPD_LOADER_TIMEOUT_S = 20   # UPD010_update, for each attempt
+LOADER_TIMED_OUT = 124      # exit code of the timeout command
+
 # file and class name must match
 
 
@@ -121,7 +128,8 @@ class bond_P00xx(TestItem):
                  the Teensy is programmed by the Arduino IDE.  So this is here as
                  a prototype...
 
-        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG020_program",        "enable": true, "file": "teensy4_server.ino.hex",
+                                         "timeout": 90 },
 
         """
         ctx = self.item_start()  # always first line of test
@@ -137,14 +145,15 @@ class bond_P00xx(TestItem):
 
         # one Teensy CLI loader at a time, released even if the item is stopped
         with self.shared_lock(DRIVER_TYPE_PROG):
-            result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
+            result = subprocess.run(['timeout', str(PROG_LOADER_TIMEOUT_S),
+                                     BOND_TEENSY_CLI_LOADER_PATH,
                                      '--mcu=TEENSY41',
                                      '-w',
                                      '-v',
                                      '-s',
                                      file_path],
                                     stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT,
                                     text=True)
 
         self.logger.info(result)
@@ -155,6 +164,11 @@ class bond_P00xx(TestItem):
         # Found HalfKay Bootloader
         # Programming.................................................................................................
         # Booting
+
+        if result.returncode == LOADER_TIMED_OUT:
+            self.log_bullet("loader timeout, press the program button")
+            self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
+            return
 
         # check for some key words to confirm success
         if not result.stdout.count('Programming'):
@@ -351,7 +365,10 @@ class bond_P00xx(TestItem):
     def UPD010_update(self):
         """ Update the teensy Firmware
 
-        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex" },
+        - BONDs are updated one at a time, the timeout includes waiting for the others
+
+        {"id": "UPD010_update",         "enable": true, "file": "teensy4_server.ino.hex",
+                                        "timeout": 180 },
 
         :return:
         """
@@ -368,6 +385,8 @@ class bond_P00xx(TestItem):
         # block other instances from reboot/Teensy CLI loader,
         # released even if the item is stopped
         with self.shared_lock(DRIVER_TYPE_UPDATE):
+            self.check_abort()  # stopped while waiting for its turn, leave the board as it is
+
             # close teensy connection, its going to get rebooted
             self.logger.info("reboot_to_bootloader")
             self.expect(self.teensy.reboot_to_bootloader())
@@ -380,13 +399,14 @@ class bond_P00xx(TestItem):
                 # NOTE: there is a bug somewhere, so we have to try this twice!
                 #       see https://forum.pjrc.com/threads/69236-TeensyLoader-CLI-issues
 
-                result = subprocess.run([BOND_TEENSY_CLI_LOADER_PATH,
+                result = subprocess.run(['timeout', str(UPD_LOADER_TIMEOUT_S),
+                                         BOND_TEENSY_CLI_LOADER_PATH,
                                          '--mcu=TEENSY41',
                                          '-w',
                                          '-v',
                                          file_path],
                                         stdout=subprocess.PIPE,
-                                        stderr=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT,
                                         text=True)
                 self.logger.info(result)
 

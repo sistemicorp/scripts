@@ -423,6 +423,23 @@ Bug fixes,
   drivers now lock their port, and skip a port in use, see
   :ref:`prism_drivers:Teensy Ports in Use`
 * [BUGFIX] `teensy4_Update_0.scr` left the Teensy4's port open after the update
+* [BUGFIX] `A4401_BOND` and `teensy4`: when Prism stopped a test item during a call (item timeout,
+  Abort-All), every later call returned the answer of the call before it, with `success` True, also
+  for the next DUT, until the script was loaded again.  See Migration Guide
+* [BUGFIX] `A4401_BOND` and `teensy4`: after a call with an argument that can't be sent (out of
+  range, `None`, text for a number) the board took the start of the next call as the argument, and
+  that call, for example the teardown's `reset()`, was lost
+* [BUGFIX] `A4401_BOND` and `teensy4`: loading a script waited forever on a Teensy whose sketch
+  prints text all the time
+* [BUGFIX] `hwdrv_A4401_BOND` with `JIG_CLOSE_GPIO = None` waited forever for the jig to close
+* [BUGFIX] `A4401_BOND_cli.py vdut_get_fault` never showed a latched fault, as the CLI reset BOND
+  first
+* [BUGFIX] `brother_ql`: two printers printing at the same time could print each other's label
+* [BUGFIX] BOND_v0 and teensy4_v0 examples: `PROG020_program` and `UPD010_update` waited forever
+  when there was no Teensy bootloader.  The loader is now stopped after 60 s and 20 s, and the
+  items have a longer `timeout`
+* [BUGFIX] BOND_v0 and teensy4_v0 examples: after Abort-All, `UPD010_update` still updated the
+  boards that waited for their turn
 
 
 Migration Guide
@@ -457,6 +474,13 @@ Migration Guide
   without it can still disturb a running test.  In a copy of `teensy4_P00xx.py`, also take the
   `UPD020_verify` and `PROG030_verify` changes, otherwise the Teensy4 can be reported as in use
   after an update.
+* Take the commit "BOND, Teensy4, brother_ql: driver and update fixes" into your copies of the BOND,
+  Teensy4 and `brother_ql` drivers.  A copy of the BOND or Teensy4 driver without it can record the
+  measurements of one call as the result of another, after a test item timed out or was aborted.
+  The firmware does not change.
+* In a copy of `bond_P00xx.py` or `teensy4_P00xx.py`, take the `PROG020_program` and `UPD010_update`
+  changes together with the item `timeout` in the `.scr` files (90 and 180 seconds).  Without the
+  `timeout` the item times out after 10 s, while it is still programming.
 * A BOND header definition file (`pogo_hdr_definition._json`) with a header or pin number listed
   twice now fails the script `Validate`, remove the extra entry.
 * Every station must be enrolled, see :ref:`Moving to Station Enrolment <migrate-enrolment>`.

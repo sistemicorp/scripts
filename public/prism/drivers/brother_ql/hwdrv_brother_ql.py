@@ -23,7 +23,7 @@ import re
 import os
 import signal
 import subprocess
-import base64
+import tempfile
 import pyudev
 from core.const import NOTICE_TYPE
 from core.sys_log import pub_notice
@@ -151,7 +151,7 @@ class BrotherQL(object):
         if error_lines:
             self.logger.error("%s: %s", prefix, "\n".join(error_lines))
 
-    def _create_barcode(self, string):
+    def _create_barcode(self, string, folder):
         qr = qrcode.QRCode(version=1,
                            error_correction=qrcode.constants.ERROR_CORRECT_L,
                            box_size=5,
@@ -162,11 +162,11 @@ class BrotherQL(object):
         qr.add_data(encrypted_info)
         qr.make(fit=True)
         img = qr.make_image(fill_color="black", back_color="white")
-        img_filename = os.path.join(self.WORKING_PATH, "qrcode.PNG")
+        img_filename = os.path.join(folder, "qrcode.PNG")
         img.save(img_filename)
         return img_filename
 
-    def _create_text(self, ruid, chan):
+    def _create_text(self, ruid, chan, folder):
         img = Image.new('RGB', (696, 309), color='white')
 
         d = ImageDraw.Draw(img)
@@ -176,29 +176,21 @@ class BrotherQL(object):
         d.text((10, 10), "RUID:{}".format(chan), fill=(0, 0, 0), font=font)
         font = ImageFont.truetype(font_path, 40)
         d.text((10, 54), "{}".format(ruid), fill=(0, 0, 0), font=font)
-        img_file = os.path.join(self.WORKING_PATH, 'pil_text.png')
+        img_file = os.path.join(folder, 'pil_text.png')
         img.save(img_file)
         return img_file
 
-    def _create_label(self, text_path, barcode_path):
+    def _create_label(self, text_path, barcode_path, folder):
         text = Image.open(text_path, 'r')
         barcode = Image.open(barcode_path, 'r')
 
         label = Image.new('RGBA', (696, 280), color="white")
         label.paste(text, (0, 0))
         label.paste(barcode, (540, 120))
-        img_file = os.path.join(self.WORKING_PATH, 'label.png')
+        img_file = os.path.join(folder, 'label.png')
         label.save(img_file)
         self.logger.info(img_file)
-        self._save_as_base64(img_file)
         return img_file
-
-    def _save_as_base64(self, img_path):
-        with open("{}".format(img_path), 'rb') as image:
-            str = base64.b64encode(image.read())
-            file = open(os.path.join(self.WORKING_PATH, "img.txt"), 'w')
-            file.write(str.decode("utf-8"))
-            file.close()
 
     def _stop(self, proc):
         """ Stop a helper process that timed out, and its children
@@ -219,10 +211,12 @@ class BrotherQL(object):
             self.logger.error("pid %s did not exit", proc.pid)
 
     def _print_label(self, img_path):
+        """ Print a label image, label.bin is made in the folder of the image """
         brother_ql = os.path.abspath(self.DRIVER_PATH + "/brother_ql")
+        label_bin = os.path.join(os.path.dirname(img_path), "label.bin")
 
         create_cmd = (f'python3 {brother_ql}/brother_ql_create.py --model {self.model} {img_path}'
-                      f' > {self.WORKING_PATH}/label.bin')
+                      f' > {label_bin}')
         self.logger.debug("create_cmd: %s", create_cmd)
 
         try:
@@ -256,7 +250,7 @@ class BrotherQL(object):
         print_cmd = [
             'python3',
             '{}/brother_ql_print.py'.format(brother_ql),
-            '{}/label.bin'.format(self.WORKING_PATH),
+            label_bin,
             self.path
         ]
         self.logger.debug("print_cmd: %s", " ".join(print_cmd))
@@ -302,10 +296,11 @@ class BrotherQL(object):
         :param ruid:
         :return: success <True/False>
         """
-        with self.lock:
-            barcode_path = self._create_barcode(ruid)
-            text_path = self._create_text(ruid, chan)
-            label_path = self._create_label(text_path, barcode_path)
+        # a folder per print, two printers can print at the same time
+        with self.lock, tempfile.TemporaryDirectory(dir=self.WORKING_PATH) as folder:
+            barcode_path = self._create_barcode(ruid, folder)
+            text_path = self._create_text(ruid, chan, folder)
+            label_path = self._create_label(text_path, barcode_path, folder)
             return self._print_label(label_path)
 
     def get_id_path(self):

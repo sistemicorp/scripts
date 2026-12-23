@@ -211,6 +211,7 @@ class HWDriver(object):
                 hwdrv.close()
                 continue
 
+            play = hwdrv.jig_closed_detect if hwdrv.JIG_CLOSE_GPIO is not None else None
             _teensy = {"port": port,
                        "version": self.VERSION,
                        "hwdrv": hwdrv,
@@ -219,8 +220,8 @@ class HWDriver(object):
                        "config": hwdrv.config,  # board config, see A4401_BOND.bond_config_get()
                        "usb_path": usb_path,
                        "close": hwdrv.close,
-                       # NOTE: !! If not using jig_closed_detect this should be NONE !!
-                       "play": hwdrv.jig_closed_detect,
+                       # NOTE: !! If not using jig_closed_detect this should be None !!
+                       "play": play,
                        "show_pass_fail": hwdrv.show_pass_fail,
                        "jig_reset": hwdrv.jig_reset}
 

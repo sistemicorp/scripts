@@ -37,7 +37,7 @@
       "items": [
         {"id": "PROG000_SETUP",     "enable": true },
         {"id": "PROG010_check",     "enable": true },
-        {"id": "PROG020_program",   "enable": true, "file": "teensy4_server.ino.hex" },
+        {"id": "PROG020_program",   "enable": true, "file": "teensy4_server.ino.hex", "timeout": 90 },
         {"id": "PROG030_connect",   "enable": true, "delay": 24, "timeout": 40 },
         {"id": "PROG040_config",    "enable": true, "prompt_timeout": 120, "timeout": 600 },
         {"id": "PROG050_verify",    "enable": true, "delay": 24, "timeout": 40 },

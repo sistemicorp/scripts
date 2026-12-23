@@ -6,6 +6,7 @@ Owen Li, Martin Guthrie
 
 """
 import errno
+import io
 import os
 import traceback
 import json
@@ -13,7 +14,9 @@ import jstyleson
 import threading
 import re
 import struct
+import time
 from simple_rpc import Interface
+from simple_rpc import io as simple_rpc_io
 from serial import SerialException, SerialTimeoutException
 
 try:
@@ -26,6 +29,10 @@ except ImportError:
 DRIVER_TYPE = "A4401_BOND"
 DRIVER_TYPE_PROG = "A4401_BOND_PROG"
 DRIVER_TYPE_UPDATE = "A4401_BOND_UPDATE"
+
+
+# time limit of the simpleRPC handshake from its first byte, it takes milliseconds
+HANDSHAKE_S = 5.0
 
 
 class PortInUseError(SerialException):
@@ -50,6 +57,30 @@ def _raise_on_short_read(connection):
     connection.read = read
 
 
+def _handshake_read(connection):
+    """ A read for the simpleRPC handshake, it raises SerialTimeoutException when the handshake
+    is not done HANDSHAKE_S after its first byte
+    - a Teensy with another sketch can print text all the time, each read then gets its byte
+      in time, and simple_rpc waits forever for the end of the text
+
+    :param connection: the serial port of a simple_rpc Interface
+    :return: read function
+    """
+    serial_read = connection.read
+    deadline = None
+
+    def read(size=1):
+        nonlocal deadline
+        data = serial_read(size)
+        if deadline is None:
+            deadline = time.monotonic() + HANDSHAKE_S
+        elif time.monotonic() > deadline:
+            raise SerialTimeoutException("not a simpleRPC server, it keeps sending other data")
+        return data
+
+    return read
+
+
 def _no_duplicate_keys(pairs):
     """ json object_pairs_hook, a repeated key (header or pin number) is an error
     - json keeps only the last value of a repeated key, the earlier entry would be dropped
@@ -67,6 +98,7 @@ def _open_rpc(port, timeout_s):
     """ Open a simpleRPC Interface whose reads time out
     - simple_rpc 2.4.2 opens the serial port with no timeout, a read then waits forever
       for a board that stays on USB but stops answering
+    - the handshake has a time limit, see _handshake_read()
     - the port is locked (exclusive) until it is closed.  The lock only stops programs that
       also ask for it, so everything that opens a Teensy port must open it exclusive
 
@@ -79,8 +111,11 @@ def _open_rpc(port, timeout_s):
     rpc._connection.timeout = timeout_s
     rpc._connection.exclusive = True
     _raise_on_short_read(rpc._connection)
+    rpc_read = rpc._connection.read
+    rpc._connection.read = _handshake_read(rpc._connection)
     try:
         rpc.open()
+        rpc._connection.read = rpc_read
 
     except Exception as e:
         rpc._connection.close()
@@ -175,6 +210,7 @@ class A4401_BOND:
     # RPC read timeout, the slowest RPC is the battery emulator calibration, a few seconds.
     # read_adc() adds its sampling time.
     RPC_TIMEOUT_S = 20.0
+    DROP_ANSWER_MIN_S = 0.5  # least time to read away the answer of a stopped call
 
     # For Teensy FW version checking the SAME (c code) header file that created the Teensy4
     # firmware is used to check if that firmware is now running (deployed) on Teensy4.
@@ -204,6 +240,7 @@ class A4401_BOND:
         self.port = port
         self.rpc = None
         self._closed_reason = None  # why _call() closed the port, see _call()
+        self._open_call = None  # (method, deadline) of the call that waits for its answer
         self.port_in_use = False  # the last connect() failed, the port is in use elsewhere
         self.fw_mismatch = None  # firmware version read by init() when it is not my_version
         self.a44BOND_max_config = None
@@ -308,6 +345,7 @@ class A4401_BOND:
         try:
             self.rpc = _open_rpc(self.port, self.RPC_TIMEOUT_S)
             self._closed_reason = None
+            self._open_call = None
 
         except PortInUseError as e:
             self.logger.error(e)
@@ -360,13 +398,20 @@ class A4401_BOND:
                     return self._error(method, f"not connected, {self._closed_reason}")
                 return self._error(method, "not connected")
 
+            timeout_s = timeout_s or self.RPC_TIMEOUT_S
+            connection = getattr(self.rpc, "_connection", None)  # the simple_rpc serial port
             try:
-                timeout_s = timeout_s or self.RPC_TIMEOUT_S
-                connection = getattr(self.rpc, "_connection", None)  # the simple_rpc serial port
+                if self._open_call and not self._drop_answer(connection):
+                    return self._error(method, f"not connected, {self._closed_reason}")
+
+                self._check_args(method, args)
                 if connection is not None and connection.timeout != timeout_s:
                     connection.timeout = timeout_s
 
+                # still set at the next call when Prism stops the test item during this one
+                self._open_call = (method, time.monotonic() + timeout_s)
                 answer = self.rpc.call_method(method, *args)
+                self._open_call = None
 
             except SerialTimeoutException as e:
                 # a late answer could be read as the answer to a later RPC, close the port.
@@ -374,20 +419,68 @@ class A4401_BOND:
                 # for the timeout.  Later calls fail with "not connected, ..." until the driver
                 # is opened again (Prism opens drivers when the script is loaded)
                 self.logger.error(f"{method}: {e}, closing {self.port}")
-                self._closed_reason = (f"{self.port} closed after {method} timed out, "
-                                       "check the BOND, then load the script again")
-                try:
-                    self.rpc.close()
-                except (SerialException, OSError) as close_e:
-                    self.logger.error(close_e)
-                self.rpc = None
+                self._close_port(f"{method} timed out")
                 return self._error(method, f"{e}, {self._closed_reason}")
 
-            except (SerialException, OSError, ValueError, TypeError, struct.error) as e:
+            except (ValueError, TypeError, OverflowError, struct.error) as e:
+                self._open_call = None  # a bad method or argument, nothing was sent
+                self.logger.error(f"{method}: {e}")
+                return self._error(method, str(e))
+
+            except (SerialException, OSError) as e:
                 self.logger.error(f"{method}: {e}")
                 return self._error(method, str(e))
 
             return self._rpc_validate(answer, squelch)
+
+    def _drop_answer(self, connection):
+        """ Read away the answer of the call before this one, which was stopped while it waited
+        (item timeout, Abort-All, Ctrl-C)
+        - left in the port, this call would return it, and every later call the one before it
+        - every answer is a string.  The port is closed when its end does not come within the
+          timeout of the stopped call
+
+        :return: True when the port is ready for the next call, False when it is closed
+        """
+        method, deadline = self._open_call
+        self.logger.warning(f"{method} did not finish, dropping its answer")
+        connection.timeout = max(deadline - time.monotonic(), self.DROP_ANSWER_MIN_S)
+        try:
+            simple_rpc_io.read_byte_string(connection)
+
+        except (SerialException, OSError) as e:
+            self.logger.error(f"{method}: {e}, closing {self.port}")
+            self._close_port(f"{method} did not finish")
+            return False
+
+        self._open_call = None
+        return True
+
+    def _close_port(self, reason):
+        """ Close the port after a call without an answer, see _call() """
+        self._closed_reason = (f"{self.port} closed after {reason}, "
+                               "check the BOND, then load the script again")
+        try:
+            self.rpc.close()
+        except (SerialException, OSError) as e:
+            self.logger.error(e)
+        self.rpc = None
+        self._open_call = None
+
+    def _check_args(self, method, args):
+        """ Encode the arguments of a call without sending them, a bad one raises here
+        - simple_rpc sends the method number before it encodes the arguments.  After a bad one
+          (out of range, None, text for a number) the BOND waits for the rest, and takes it
+          from the next call, for example the reset() of the teardown
+
+        :raises: struct.error, ValueError, TypeError or OverflowError
+        """
+        device = self.rpc.device
+        # call_method() refuses an unknown method or argument count before it sends anything
+        parameters = device['methods'].get(method, {}).get('parameters', [])
+        for parameter, arg in zip(parameters, args):
+            simple_rpc_io.write(io.BytesIO(), device['endianness'], device['size_t'],
+                                parameter['fmt'], arg)
 
     def _error(self, method, error):
         return {'success': False, 'method': method, 'result': {'error': error}}
