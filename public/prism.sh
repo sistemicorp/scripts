@@ -164,7 +164,10 @@ docker_pull () {
       pull_image=${flag_image}:latest
     fi
     echo docker pull ${pull_image}...
-    docker pull ${pull_image}
+    if ! docker pull ${pull_image}; then
+        echo "docker pull failed, nothing was changed" >&2
+        exit 1
+    fi
     echo "Stopping Prism... (if its running)"
     docker update --restart=no prism${flag_instno}
     docker stop prism${flag_instno}
@@ -209,15 +212,25 @@ handle_command () {
   exit 0
 }
 
+# need_value "$@": the flag $1 must have a value after it
+need_value () {
+  if [[ $# -lt 2 ]]; then
+    echo "$1 requires an argument" >&2
+    exit 1
+  fi
+}
+
 # see https://stackoverflow.com/questions/192249/how-do-i-parse-command-line-arguments-in-bash
 
+# the command runs after all the flags are read
+command=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    -r) flag_restart="$2"; shift 2;;
-    -h) flag_hostname="$2"; shift 2;;
-    -s) flag_server_ip="$2"; shift 2;;
-    -n) flag_instno="$2"; shift 2;;
-    -i) flag_image="$2"; shift 2;;
+    -r) need_value "$@"; flag_restart="$2"; shift 2;;
+    -h) need_value "$@"; flag_hostname="$2"; shift 2;;
+    -s) need_value "$@"; flag_server_ip="$2"; shift 2;;
+    -n) need_value "$@"; flag_instno="$2"; shift 2;;
+    -i) need_value "$@"; flag_image="$2"; shift 2;;
     -b) flag_network="bridge"; shift 1;;
 
     --restart=*) flag_restart="${1#*=}"; shift 1;;
@@ -227,6 +240,12 @@ while [ "$#" -gt 0 ]; do
     --restart|--hostname|--server|--image) echo "$1 requires an argument" >&2; exit 1;;
 
     -*) echo "unknown option: $1" >&2; exit 1;;
-    *) handle_command "$1"; shift 1;;
+    *)
+      if [[ -n $command ]]; then
+        echo "only one command is allowed: $command, $1" >&2
+        exit 1
+      fi
+      command="$1"; shift 1;;
   esac
 done
+handle_command "$command"

@@ -452,6 +452,10 @@ Bug fixes,
   measurement failed.  See Migration Guide
 * [BUGFIX] prod_v0 example, `prod_2.scr`: `Lot` accepted more than five digits, and the location
   `buffalo` was misspelled
+* [BUGFIX] `prism.sh` and `lente.sh`: `update` stopped the running container when the `docker pull`
+  failed, for example without a network.  It now stops with an error, and Prism/Lente keeps running
+* [BUGFIX] `prism.sh` and `lente.sh`: flags after the command were ignored, `./lente.sh stop -n 2`
+  stopped `lente`, not `lente2`.  A short flag without its value, `./lente.sh -n`, waited forever
 
 
 Migration Guide
