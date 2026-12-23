@@ -417,6 +417,7 @@ The script linter finds most of these mistakes before the script runs, see
 
 The ``ResultAPI.BLOB_*`` dicts are templates.  Copy one with ``copy.deepcopy()`` before filling it in,
 as the example does; changing the template itself changes it for every later test and channel.
+You may add your own keys to a blob, except ``name``, which holds the name given to ``ctx.record.blob()``.
 
 
 Everything Example

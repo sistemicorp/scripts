@@ -250,3 +250,16 @@ def test_meta_duration():
     assert r.record_meta_get_duration() == 1.5
     r.record_record_meta_set({"end": ""})
     assert r.record_meta_get_duration() is None
+
+
+def test_blob_own_name_key_is_not_stored(caplog):
+    # [Unhappy] scripts#82: a name key in the blob does not replace the checked name
+    r = make_record()
+    r._item["blobs"] = []
+    blob = {"type": "BLOB_UNKNOWN", "data": 1, "name": "x" * 200}
+    assert r.blob("b", blob) == (True, None)
+    assert r._item["blobs"] == [{"type": "BLOB_UNKNOWN", "data": 1, "name": "tst00xx.TST000.b"}]
+    assert blob["name"] == "x" * 200  # the caller's dict is not changed
+    assert "is not stored" in caplog.text
+    success, msg = r.blob("b", blob)
+    assert not success and "Duplicate" in msg

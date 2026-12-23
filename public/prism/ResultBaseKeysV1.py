@@ -123,6 +123,7 @@ class ResultBaseKeysV1(ResultBaseClass):
 
         :param name: name of the blob, must be unique per test item
         :param blob: a dict of the blob data, see ResultAPI.BLOB_
+                     - "name" is reserved, a "name" key in blob is not stored
         :return: True|False, None|message
                  True - success, False - failed, msg is failure message
         """
@@ -150,8 +151,10 @@ class ResultBaseKeysV1(ResultBaseClass):
             self.logger.error(msg)
             return False, msg
 
-        d = {"name": lname}
-        d.update(blob)
+        if "name" in blob:
+            self.logger.warning("blob {}: its own name key {!r} is not stored".format(
+                lname, blob["name"]))
+        d = {**blob, "name": lname}
 
         try:  # validate this can be turned into JSON
             _ = json.dumps(d)
