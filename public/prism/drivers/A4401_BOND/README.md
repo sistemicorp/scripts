@@ -113,9 +113,9 @@ arguments.
      (item `PROG040_config`) asks the operator which parts are fitted, writes the config and
      reboots BOND.  `bond_config_0.scr` asks again for a BOND that is already programmed.
    - `name`: `hwdrv_A4401_BOND` only uses the BONDs with the name in its script driver
-     arguments, `{"hdr_def": <file>, "name": <name>}`.  `bond_progfresh_0.scr` and
-     `bond_config_0.scr` write the name in their driver arguments (`{"name": "EXAMPLE"}`),
-     `bond_update_0.scr` updates only the BONDs named in its `BondName` field.  BOND shows its name
+     arguments, `{"hdr_def": <file>, "name": <name>}`.  `bond_progfresh_0.scr` writes the
+     name in its driver arguments (`{"name": "EXAMPLE"}`), `bond_config_0.scr` the name typed in
+     its `BondName` field, `bond_update_0.scr` updates only the BONDs named in its `BondName` field.  BOND shows its name
      on the bottom display line at boot, until the first RPC.  The first RPC after a good setup
      shows the name on the top display line, in place of `SETUP:COMPLETE` (firmware 0.4.1).  `BOND_ALL` in the driver
      arguments (or `BondName`) means every BOND, it can't be a BOND's name.  Pick a naming

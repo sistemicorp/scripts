@@ -275,6 +275,8 @@ screenshots.
   scheme (Prism Assistant 0.5.9).  Update each BOND with `bond_update_0.scr`, see Migration Guide
 * BOND firmware 0.4.1: the first call from Prism after a good setup shows the BOND name on the
   top display line, in place of `SETUP:COMPLETE`.  Update each BOND with `bond_update_0.scr`
+* `bond_config_0.scr`: the operator types the BOND name to write in the `BondName` field, it was
+  always `EXAMPLE` (Prism Assistant 0.6.4)
 * `prism_dev.py --sub KEY=VALUE` gives a script sub its value, instead of its default
 * `prism_dev.py` logs a warning when the drivers find more than one channel, it only runs
   channel 0 (the first device by USB path)
@@ -518,7 +520,7 @@ Migration Guide
 * BOND firmware 0.4.0 (BOND name): update each BOND with `bond_update_0.scr`, type `EXAMPLE`
   (or `BOND_ALL`) in `BondName`, a BOND before 0.4.0 has no name and counts as `EXAMPLE`.  It
   keeps its board config and is named `EXAMPLE`.  Pick a BOND naming scheme, one name per kind of
-  jig, name each BOND with `bond_config_0.scr` (set the name in its driver arguments).  Change the
+  jig, name each BOND with `bond_config_0.scr` (type the name in `BondName`).  Change the
   `hwdrv_A4401_BOND` driver argument in your scripts from the header definition file path to
   `{"hdr_def": <path>, "name": <BOND name>}`, the path alone fails to load.  Take the BOND
   commit into your copy of the BOND driver.

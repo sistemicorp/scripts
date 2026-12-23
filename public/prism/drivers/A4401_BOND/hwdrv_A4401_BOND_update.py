@@ -46,7 +46,7 @@ class HWDriver(object):
     found whatever their name is,
 
         "drivers": [["public.prism.drivers.A4401_BOND.hwdrv_A4401_BOND_update",
-                     {"name": "<BOND name>"}]]
+                     {"name": "%%BondName"}]]
 
     drivers is a list, so multiple HWDriver can be installed.
 
