@@ -144,9 +144,9 @@ class tst00xx(TestItem):
         if self.hw_fake is None:
             self.log_bullet("no fake hardware to play a sound")
         elif meta_result == ResultAPI.RECORD_RESULT_PASS:
-            self.hw_fake.play_sound("pass")
+            self.hw_fake.play_sound(True)
         else:
-            self.hw_fake.play_sound("fail")
+            self.hw_fake.play_sound(False)
 
         self.item_end()  # always last line of test
 
@@ -465,11 +465,7 @@ class tst00xx(TestItem):
         success, _result, _bullet = ctx.record.measurement(
             "template", within_template, ResultAPI.UNIT_BOOLEAN)
         self.log_bullet(_bullet)
-        if not success:
-            self.item_end(_result)
-            return
-
-        self.item_end()  # always last line of test
+        self.item_end(_result)  # always last line of test
 
     def TST130_jsonb(self):
         """ postgres JSONB object example

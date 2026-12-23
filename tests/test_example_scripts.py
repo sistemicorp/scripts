@@ -4,6 +4,7 @@ Run from the scripts repo root: python -m pytest tests
 No hardware is used, the BOND/Teensy driver objects and udev are replaced with fakes.
 """
 import logging
+import re
 import types
 
 import jstyleson
@@ -11,7 +12,9 @@ import pytest
 
 from public.prism.api import ResultAPI
 from public.prism.ResultBaseKeysV1 import ResultBaseKeysV1
+from public.prism.drivers.fake.Fake import Fake
 from public.prism.scripts.example.BOND_v0 import bond_P00xx as bond_example
+from public.prism.scripts.example.prod_v0 import tst00xx as prod_example
 from public.prism.scripts.example.teensy4_v0 import teensy4_P00xx as teensy4_example
 
 
@@ -179,6 +182,52 @@ def test_bond_teardown_without_bond():
     item = make_item(bond_example.bond_P00xx, None)
     item.BOND990_TEARDOWN()
     assert item.ended == [None]
+
+
+# ---- prod_v0 -----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("result, sound", [
+    (ResultAPI.RECORD_RESULT_PASS, "pass.wav"),
+    (ResultAPI.RECORD_RESULT_FAIL, "fail.wav"),  # [Unhappy] played the pass sound
+])
+def test_prod_teardown_sound(result, sound):
+    fake = Fake.__new__(Fake)
+    fake.sound_pass_path, fake.sound_fail_path = "pass.wav", "fail.wav"
+    played = []
+    fake._play_wav = played.append
+    item = make_item(prod_example.tst00xx)
+    item.hw_fake = fake
+    item.item_start().record.record_meta_get_result = lambda: result
+    item.TST990_TEARDOWN()
+    assert played == [sound]
+    assert item.ended == [None]
+
+
+@pytest.mark.parametrize("result", [
+    ResultAPI.RECORD_RESULT_PASS,
+    ResultAPI.RECORD_RESULT_FAIL,            # [Unhappy] the item passed
+    ResultAPI.RECORD_RESULT_INTERNAL_ERROR,
+])
+def test_prod_blob_xy_ends_with_the_measurement_result(result):
+    pytest.importorskip("numpy")
+    item = make_item(prod_example.tst00xx)
+    success = result != ResultAPI.RECORD_RESULT_INTERNAL_ERROR
+    record = types.SimpleNamespace(blob=lambda name, blob: (True, ""),
+                                   measurement=lambda *args: (success, result, "bullet"))
+    item.item_start().record = record
+    item.TST120_blob_xy()
+    assert item.ended == [result]
+
+
+@pytest.mark.parametrize("lot, accepted", [
+    ("95035", True),
+    ("950351", False),  # [Unhappy] was accepted
+    ("9503", False),
+])
+def test_prod_2_lot_is_five_digits(lot, accepted):
+    with open("public/prism/scripts/example/prod_v0/prod_2.scr") as f:
+        regex = jstyleson.load(f)["subs"]["Lot"]["regex"]
+    assert bool(re.match(regex, lot)) == accepted
 
 
 # ---- prod_v0 BLE example ---------------------------------------------------------------------

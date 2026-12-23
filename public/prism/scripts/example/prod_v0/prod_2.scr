@@ -4,11 +4,11 @@
   "subs": {
     "Lot": {
       "title": "Lot (format #####)",
-      "type" : "str", "widget": "textinput", "regex": "\\d{5}", "default": "95035"
+      "type" : "str", "widget": "textinput", "regex": "^\\d{5}$", "default": "95035"
     },
     "Loc": {
       "title": "Location",
-      "type" : "str", "widget": "select", "choices": ["canada/ontario/milton", "us/newyork/bufalo"]
+      "type" : "str", "widget": "select", "choices": ["canada/ontario/milton", "us/newyork/buffalo"]
     },
     "TST010Max": {
       "title": "TST010 Max Attenuation (db)",
