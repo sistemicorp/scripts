@@ -21,9 +21,6 @@ usage () {
   echo "    --image=, -i   Docker image to use (default sistemicorp/lente, which is :latest)."
   echo "                   To hold at a version, pass the same tag to every update and start,"
   echo "                   for example -i sistemicorp/lente:v0.8.21"
-  echo "    -n             Instance number, appended to the container name and hostname,"
-  echo "                   for example -n 2 runs container lente2"
-  echo "    -b             Use the docker bridge network instead of the host network"
   echo "    -v             Start Lente with verbose logging (start only)"
   echo ""
 }
@@ -35,9 +32,7 @@ fi
 
 # set defaults here
 flag_restart=no
-flag_instno=""
 flag_image="sistemicorp/lente"
-flag_network="host"
 flag_verbose=""
 
 start () {
@@ -49,23 +44,23 @@ start () {
         echo "--restart= must be always or no"
         exit 1
     fi
-    docker stop lente${flag_instno} 2> /dev/null
-    docker rm lente${flag_instno} 2> /dev/null
+    docker stop lente 2> /dev/null
+    docker rm lente 2> /dev/null
     if [[ $flag_restart == "always" ]]; then
         docker run -d \
-            --network=${flag_network}\
-            --hostname=${HOSTNAME}${flag_instno} \
+            --network=host \
+            --hostname=${HOSTNAME} \
             --restart=${flag_restart} \
             -v $(pwd):/app/public \
-            --name lente${flag_instno} \
+            --name lente \
             ${flag_image} \
 	    ${flag_verbose}
     elif [[ $flag_restart == "no" ]]; then
         docker run -d \
-            --network=${flag_network}\
-            --hostname=${HOSTNAME}${flag_instno} \
+            --network=host \
+            --hostname=${HOSTNAME} \
             -v $(pwd):/app/public \
-            --name lente${flag_instno} \
+            --name lente \
             --rm \
             ${flag_image} \
 	    ${flag_verbose}
@@ -84,19 +79,19 @@ docker_pull () {
         echo "docker pull failed, nothing was changed" >&2
         exit 1
     fi
-    docker update --restart=no lente${flag_instno}
+    docker update --restart=no lente
     echo Stopping Lente...
-    docker stop lente${flag_instno}
-    docker container rm lente${flag_instno}
+    docker stop lente
+    docker container rm lente
     echo
     echo Now restart Lente: ./lente.sh --restart=always start
 }
 
 stop () {
     echo Stopping Lente...
-    docker update --restart=no lente${flag_instno}
-    docker stop lente${flag_instno}
-    docker container rm lente${flag_instno}
+    docker update --restart=no lente
+    docker stop lente
+    docker container rm lente
 }
 
 handle_command () {
@@ -138,9 +133,7 @@ command=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -r) need_value "$@"; flag_restart="$2"; shift 2;;
-    -n) need_value "$@"; flag_instno="$2"; shift 2;;
     -i) need_value "$@"; flag_image="$2"; shift 2;;
-    -b) flag_network="bridge"; shift 1;;
     -v) flag_verbose="--verbose"; shift 1;;
 
 

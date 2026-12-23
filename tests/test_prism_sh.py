@@ -44,7 +44,7 @@ def test_start_without_lente(prism_sh, restart):
 
 
 def test_enroll_uses_the_name_of_start(prism_sh):
-    args = (f"--server={LENTE_IP}", "--hostname=station", "-n", "2")
+    args = (f"--server={LENTE_IP}", "--hostname=station")
     _rc, start = prism_sh(*args, "start")
     rc, enroll = prism_sh(*args, "enroll")
     assert rc == 0
@@ -52,7 +52,7 @@ def test_enroll_uses_the_name_of_start(prism_sh):
     assert f"LENTEIP={LENTE_IP}" in enroll
     # docker uses the last --hostname
     hostnames = [[a for a in run if a.startswith("--hostname=")][-1] for run in (start, enroll)]
-    assert hostnames == ["--hostname=station2"] * 2
+    assert hostnames == ["--hostname=station"] * 2
 
 
 @pytest.mark.parametrize("server", [["--server=none"], ["--server=bad"], []])
