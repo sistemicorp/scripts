@@ -140,6 +140,85 @@ def test_search_code_scope(repo):
 
 # --- read_file ------------------------------------------------------------
 
+SECRET_FILES = (
+    "public/proxy/generated/postgres_password",
+    "public/proxy/letsencrypt/live/lente/privkey.pem",
+    "public/proxy/letsencrypt/accounts/x/private_key.json",
+    "public/proxy/.env",
+    "public/actions-runner/.credentials_rsaparams",
+    "public/actions-runner/.runner",
+    # copies of refused files
+    "public/settings.json.bak",
+    "public/settings.json~",
+    "public/settings.json_old",
+    "public/settings.json2",
+    "public/settings (copy).json",
+    "public/old_settings.json",
+    "public/.settings.json.swp",
+    "public/settings.bak",
+    "public/key.pem.old",
+    "public/key.old",
+    "public/.env.old",
+    "public/sistemi.lic.1",
+    "public/users.sqlite-journal",
+    "public/generated.bak/postgres_password",
+    "public/actions-runner-old/.credentials_rsaparams",
+    # on a Mac these open the same file as the lower case name
+    "deploy/mac/Settings.JSON",
+    "public/Proxy/Generated/x",
+    "public/KEY.PEM",
+)
+
+
+@pytest.mark.parametrize("path", SECRET_FILES)
+def test_secret_files_refused_and_not_listed(repo, path):
+    """[Unhappy] files with secrets, and their copies"""
+    write(repo, path, "secret")
+    with pytest.raises(pk.KnowledgeError, match="not readable"):
+        pk.read_file(path, root=repo)
+    with pytest.raises(pk.KnowledgeError, match="not readable"):
+        pk.read_doc(path, root=repo)
+    folder, name = os.path.split(path)
+    try:
+        assert name not in pk.read_file(folder, root=repo).splitlines()
+    except pk.KnowledgeError as e:
+        assert "not readable" in str(e)  # the whole folder is refused
+
+
+def link_settings(root):
+    """ public/settings.json as a link to a file without settings in its name """
+    write(root, "deploy/station1.json", SETTINGS_GOOD)
+    link = os.path.join(root, "public/settings.json")
+    os.remove(link)
+    os.symlink("../deploy/station1.json", link)
+
+
+@pytest.mark.parametrize("path", ["public/settings.json", "public/../public/settings.json",
+                                  "deploy/station1.json"])
+def test_read_file_refuses_linked_settings(repo, path):
+    """[Unhappy] both the link and the file it points to"""
+    link_settings(repo)
+    with pytest.raises(pk.KnowledgeError, match="not readable"):
+        pk.read_file(path, root=repo)
+
+
+def test_read_file_refuses_other_link_with_secret_name(repo):
+    """[Unhappy] a link named like a secret, to a file with another name"""
+    write(repo, "deploy/a.txt", "secret")
+    os.symlink("a.txt", os.path.join(repo, "deploy/key.pem"))
+    with pytest.raises(pk.KnowledgeError, match="not readable"):
+        pk.read_file("deploy/key.pem", root=repo)
+
+
+@pytest.mark.parametrize("path", [
+    "public/prism/scripts/mine/P1.keypad_0.scr", "public/prism/scripts/mine/settings_check.py",
+    "public/prism/scripts/mine/env_0.scr", "public/proxy/proxy_config.py",
+    "public/proxy/nginx/templates/lente.conf.template", "docs/source/settings_json.rst"])
+def test_read_file_names_like_secrets(repo, path):
+    """[Edge] names that look like a refused file, but are not"""
+    write(repo, path, "some text")
+    assert "some text" in pk.read_file(path, root=repo)
+
 
 @pytest.mark.parametrize("path", ["public/settings.json", "deploy/lente/settings.json",
                                   "public/sistemi.lic", "public/.ssh/id_ed25519"])
@@ -376,6 +455,23 @@ def test_read_doc_ref_refuses(fork, path, ref, match):
     """[Unhappy] a ref gives no way around the rules for secrets and paths"""
     with pytest.raises(pk.KnowledgeError, match=match):
         pk.read_doc(path, ref=ref, root=str(fork))
+
+
+@pytest.mark.parametrize("path", SECRET_FILES)
+def test_read_doc_ref_refuses_secret_files(fork, path):
+    """[Unhappy] committed by mistake, and read from a branch"""
+    commit(fork, path, "secret")
+    with pytest.raises(pk.KnowledgeError, match="not readable"):
+        pk.read_doc(path, ref="master", root=str(fork))
+
+
+def test_read_doc_ref_refuses_linked_settings(fork):
+    """[Unhappy] the file public/settings.json points to, read from a branch"""
+    commit(fork, "public/settings.json", "{}")
+    link_settings(str(fork))
+    commit(fork, "deploy/station1.json", SETTINGS_GOOD)
+    with pytest.raises(pk.KnowledgeError, match="not readable"):
+        pk.read_doc("deploy/station1.json", ref="master", root=str(fork))
 
 
 def test_repo_status_good_fork(fork):

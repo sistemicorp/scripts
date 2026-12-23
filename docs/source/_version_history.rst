@@ -462,6 +462,12 @@ Bug fixes,
   Mac, ports 6595 and 5432 were reported as closed without a check.  See Migration Guide
 * [BUGFIX] `check_exposed.sh` without `--insecure` or `--resolve` failed every check on a Mac
 * [BUGFIX] `udev-install-usbusers.sh` was not executable
+* [BUGFIX] The Prism Assistant could read the proxy's Postgres password and certificate keys, the
+  GitHub runner's private key, and copies of refused files, such as `settings.json.bak` and
+  `key.pem.old`.  It could also read a `public/settings.json` that is a link to a file with another
+  name (Prism Assistant 0.6.3)
+* [BUGFIX] `public/actions-runner` was not in `.gitignore`, so the GitHub runner's private key could
+  be committed.  See Migration Guide
 
 
 Migration Guide
@@ -476,6 +482,17 @@ Migration Guide
   in your test code to keep its value, and change any query that looks for the old name.
 * If you ran `check_exposed.sh --server` on a computer without the `timeout` command, for example a
   Mac, run it again with the new version.  Its PASS for ports 6595 and 5432 meant nothing.
+* If you use the GitHub runner, check that its private key was not committed.  In your scripts repo run
+  ``git log --all --oneline -- public/actions-runner``.  If it lists a commit, the key is in the repo's
+  history, also when `git ls-files public/actions-runner` lists nothing now.  Then,
+
+  #. On GitHub, in the repo the runner is registered with, remove the runner (`Settings`, `Actions`,
+     `Runners`).  Its key then no longer works.
+  #. Run ``git rm -r -q --cached public/actions-runner``, commit and push.  This keeps the files on
+     your computer.  Other clones, such as Lente's, lose the folder at their next `git pull`.
+  #. Set up the runner again in an empty `public/actions-runner` folder, see
+     `public/prism/drivers/rest/README_github_prism_ci.md`.
+
 * Test code copied from the prod_v0 example (`tst00xx.py`): in `TST990_TEARDOWN`, call
   `play_sound(True)` for a pass and `play_sound(False)` for a fail, `play_sound("fail")` plays the
   pass sound.  In an item copied from `TST120_blob_xy`, end with `self.item_end(_result)`, the item
