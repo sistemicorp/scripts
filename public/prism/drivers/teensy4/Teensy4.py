@@ -273,13 +273,16 @@ class Teensy4:
                     return self._error(method, f"not connected, {self._closed_reason}")
                 return self._error(method, "not connected")
 
+            timeout_s = timeout_s or self.RPC_TIMEOUT_S
+            deadline = time.monotonic() + timeout_s
+            sent = False
             try:
-                timeout_s = timeout_s or self.RPC_TIMEOUT_S
                 connection = getattr(self.rpc, "_connection", None)  # the simple_rpc serial port
                 if connection is not None and connection.timeout != timeout_s:
                     connection.timeout = timeout_s
 
                 self._check_args(method, args)
+                sent = True
                 answer = self.rpc.call_method(method, *args)
 
             except SerialTimeoutException as e:
@@ -288,13 +291,7 @@ class Teensy4:
                 # for the timeout.  Later calls fail with "not connected, ..." until the driver
                 # is opened again (Prism opens drivers when the script is loaded)
                 self.logger.error(f"{method}: {e}, closing {self.port}")
-                self._closed_reason = (f"{self.port} closed after {method} timed out, "
-                                       "check the Teensy, then load the script again")
-                try:
-                    self.rpc.close()
-                except (SerialException, OSError) as close_e:
-                    self.logger.error(close_e)
-                self.rpc = None
+                self._close_port(f"{method} timed out")
                 return self._error(method, f"{e}, {self._closed_reason}")
 
             except (SerialException, OSError, ValueError, TypeError, OverflowError,
@@ -302,7 +299,38 @@ class Teensy4:
                 self.logger.error(f"{method}: {e}")
                 return self._error(method, str(e))
 
+            except BaseException:  # Prism's forced stop, or Ctrl-C
+                if sent:
+                    self._drop_answer(method, connection, deadline)
+                raise
+
             return self._rpc_validate(answer, squelch)
+
+    def _drop_answer(self, method, connection, deadline):
+        """ Read the rest of the answer of a call that was stopped, a string that ends with 0
+        - left in the port, every later RPC would return the answer of the one before it
+        - the port stays open for the teardown.  It is closed when the answer does not come
+
+        :param deadline: time.monotonic() at which the call times out
+        """
+        try:
+            connection.timeout = max(deadline - time.monotonic(), 0.1)
+            while connection.read(1) != b"\0":
+                if time.monotonic() > deadline:
+                    raise SerialTimeoutException("no end of the answer")
+        except BaseException as e:
+            self.logger.error(f"{method}: {e}, closing {self.port}")
+            self._close_port(f"{method} was stopped")
+
+    def _close_port(self, reason):
+        """ Close the port, later calls fail with "not connected, ..." """
+        self._closed_reason = (f"{self.port} closed after {reason}, "
+                               "check the Teensy, then load the script again")
+        try:
+            self.rpc.close()
+        except (SerialException, OSError) as e:
+            self.logger.error(e)
+        self.rpc = None
 
     def _check_args(self, method, args):
         """ Encode the RPC arguments like simple_rpc does, without sending them
