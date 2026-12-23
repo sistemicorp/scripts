@@ -6,6 +6,9 @@ it in order.  The details of each step are in :doc:`Deployment <_deployment>`.
 
 To only try Prism/Lente on one computer, see :doc:`Try It <try_it>`.
 
+An AI assistant can help you with the plan and these steps, see :doc:`Prism Assistant <_assistant>` for how to install and
+run it.  Use its `plan_deployment` prompt.
+
 
 1. Plan
 *******

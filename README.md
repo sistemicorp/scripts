@@ -11,6 +11,21 @@
 * postgresql backend
 * deployed as Docker containers for easy installation
 
+# AI Assistant
+The Prism Assistant is an MCP server in this repo. It lets an AI assistant, such as Claude Code or
+Claude Desktop, help you write tests, and plan a deployment or an upgrade. To install it, and run it
+with Claude Code (needs the `.venv` of the
+[development setup](https://sistemicorp.github.io/scripts/build/html/_development.html#installing-python)),
+
+    cd ~/git/scripts
+    source .venv/bin/activate
+    pip install -r assistant/requirements.txt
+    claude
+
+Approve the `prism-assistant` server when asked. See
+[Prism Assistant](https://sistemicorp.github.io/scripts/build/html/_assistant.html) for other AI
+assistants, and what it can do.
+
 # Screenshots
 ![prism_1](docs/source/static/Screenshot_test_01.png)
 
