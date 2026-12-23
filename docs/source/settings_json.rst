@@ -211,9 +211,18 @@ An email is sent,
 * once a day, when there are new results or a computer is not healthy
 * when the health of a computer becomes `Warn`, `Error` or `Critical`, gets worse, or recovers
 * when the disk usage of a computer changed by more than 5 points since the last email
+* when the CPU or memory usage of Lente is 80% or more for 5 minutes
 
 Changes are collected for 5 minutes and sent as one email.  A station that is switched off does not cause
 an email, it is listed as `not reported`.
+
+Every email has,
+
+* the results of the last 24 hours, by location, lot and product, with the yield
+* the 5 tests that failed most in the last 24 hours
+* the health, disk usage and versions of each computer
+* the CPU and memory usage and the free memory of the Lente that sends the email.  Both should be low,
+  a value of 80% or more is shown as `High`
 
 Add this to the `settings.json` of Lente,
 
