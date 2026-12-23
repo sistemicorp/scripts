@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 import types
 
@@ -211,9 +212,33 @@ def test_print_label_fails_when_print_step_fails(monkeypatch, tmp_path):
             return b"", b""
 
     monkeypatch.setattr(hwdrv_module.subprocess, "Popen", FakePopen)
-    assert BrotherQL(0, LP0)._print_label("label.png") is False
+    assert BrotherQL(0, LP0)._print_label(str(tmp_path / "label.png")) is False
     assert os.path.samefile(cmds[1][1], PRINT_SCRIPT)
     assert cmds[1][2:] == ["{}/label.bin".format(tmp_path), LP0]
+
+
+def test_two_printers_print_their_own_label(monkeypatch, tmp_path):
+    """ [Unhappy] every print used the same files, two printers printing at the same time could
+    print each other's label """
+    monkeypatch.setattr(BrotherQL, "WORKING_PATH", str(tmp_path))
+    both_made = threading.Barrier(2, timeout=10)
+    labels = {}
+
+    def print_label(self, img_path):
+        both_made.wait()  # both labels are made before one is printed
+        with open(img_path, "rb") as f:
+            labels[self.path] = f.read()
+        return True
+
+    monkeypatch.setattr(BrotherQL, "_print_label", print_label)
+    threads = [threading.Thread(target=BrotherQL(i, lp).print_ruid_barcode, args=("ruid-" + lp,))
+               for i, lp in enumerate((LP0, LP1))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(20)
+    assert labels[LP0] != labels[LP1]
+    assert list(tmp_path.iterdir()) == []  # the work folders are removed
 
 
 @pytest.mark.parametrize("step", ["create", "print"])
@@ -238,7 +263,7 @@ def test_print_label_timeout_stops_helper(monkeypatch, tmp_path, step):
             return super().communicate(input, None if timeout is None else min(timeout, 1))
 
     monkeypatch.setattr(hwdrv_module.subprocess, "Popen", HangingPopen)
-    assert BrotherQL(0, LP0)._print_label("label.png") is False
+    assert BrotherQL(0, LP0)._print_label(str(tmp_path / "label.png")) is False
     child = int(pid_file.read_text())
     assert procs[-1].poll() is not None
     assert not running(child)

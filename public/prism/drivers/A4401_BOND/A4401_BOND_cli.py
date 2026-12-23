@@ -758,7 +758,8 @@ def sequence(args):
 
 
 # commands that only connect to BOND, no firmware version check or init
-NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage', 'pd_status',
+# - vdut_get_fault: init resets BOND, which clears the latched fault
+NO_INIT_COMMANDS = ['status', 'version', 'uid', 'bist_voltage', 'pd_status', 'vdut_get_fault',
                     'bond_config_get', 'bond_config_set', 'bond_config_jig_set', 'reboot']
 
 

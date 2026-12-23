@@ -314,6 +314,7 @@ class FakeUdevDevice:
 class FakeHwdrvBond:
     """Stands in for A4401_BOND in the hwdrv, init fails on /dev/ttyACM9, the BOND on
     /dev/ttyACM7 is named OTHER."""
+    JIG_CLOSE_GPIO = 6
     closed = []
 
     def __init__(self, port, loggerIn=None, header_def_filename=None, name=None):
@@ -378,6 +379,16 @@ def test_hwdrv_discovers_and_orders_by_usb_path(fake_udev):
     assert num == 2 and driver_type == "A4401_BOND"
     assert [(d["id"], d["port"]) for d in drivers] == [(0, "/dev/ttyACM1"), (1, "/dev/ttyACM2")]
     assert drivers[0]["unique_id"] == "uid-/dev/ttyACM1"
+
+
+@pytest.mark.parametrize("gpio, has_play", [(6, True), (None, False)])
+def test_hwdrv_play_needs_jig_close_gpio(fake_udev, monkeypatch, gpio, has_play):
+    """[Unhappy] with JIG_CLOSE_GPIO None the channel waited forever for the jig to close"""
+    monkeypatch.setattr(FakeHwdrvBond, "JIG_CLOSE_GPIO", gpio)
+    fake_udev.append(FakeUdevDevice("/dev/ttyACM0", "/usb3/3-2.1"))
+    _, _, drivers = hwdrv_module.HWDriver().discover_channels(
+        {"hdr_def": HDR_DEF, "name": "LINE1"})
+    assert (drivers[0]["play"] is not None) is has_play
 
 
 def test_hwdrv_skips_non_teensy_ports(fake_udev):
@@ -782,6 +793,10 @@ class FakeCliConfigBond(FakeCliBond):
         FakeCliConfigBond.calls.append("pd_status")
         return {"success": True}
 
+    def vdut_get_fault(self):
+        FakeCliConfigBond.calls.append("vdut_get_fault")
+        return {"success": True}
+
 
 @pytest.mark.parametrize("argv, expected", [
     (["bond_config_set", "--vbat-shunt-mohm", "200", "--vdut-shunt-mohm", "50",
@@ -791,6 +806,7 @@ class FakeCliConfigBond(FakeCliBond):
      ["connect", ("bond_config_jig_set", 2), "reboot"]),
     (["status"], ["connect", "status"]),
     (["pd_status"], ["connect", "pd_status"]),
+    (["vdut_get_fault"], ["connect", "vdut_get_fault"]),  # init resets BOND, clearing the fault
 ])
 def test_cli_config_commands_skip_init(monkeypatch, argv, expected):
     """[Unhappy] the CLI could not reach a BOND that failed its self test, as init() refuses it"""
