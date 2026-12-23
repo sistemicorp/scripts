@@ -26,8 +26,10 @@ TOO_LARGE=10000000000  # bytes, more than any PROXY_MAX_BODY
 ENROLL_TRIES=30        # more than the proxy allows at once
 TIMEOUT_S=10
 NO_REPLY=000           # curl's code when nothing came back
+REFUSED=7 TIMED_OUT=28  # curl's exit codes for a port that is closed or filtered
 PRIVATE_PORTS="6595 5432"
 
+# curl_opts is used as ${curl_opts[@]+...}: the bash of macOS fails on an empty list
 server="" cdn_only=0 curl_opts=()
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -64,7 +66,7 @@ expect () {
   shift 5
   [[ $cors == deny ]] && send=$OTHER_ORIGIN
   code=$(curl -s -o /dev/null -D "$headers" -w '%{http_code}' --max-time "$TIMEOUT_S" \
-      "${curl_opts[@]}" -X "$method" -H "Origin: $send" "$@" "$url$path")
+      ${curl_opts[@]+"${curl_opts[@]}"} -X "$method" -H "Origin: $send" "$@" "$url$path")
   acao=$(grep -i '^access-control-allow-origin:' "$headers" | cut -d' ' -f2- | tr -d '\r')
   if [[ $code != "$want" ]]; then
     fail "$name" "got $code, want $want"
@@ -94,8 +96,8 @@ expect "enrolment too large"         POST "$ENROLL"    413 allow --http1.1 \
     -H "Content-Length: $TOO_LARGE" --data-binary x
 # uses up the enrolments of this address for the next minute
 for ((i = 0; i < ENROLL_TRIES; i++)); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT_S" "${curl_opts[@]}" \
-      -X POST "$url$ENROLL")
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT_S" \
+      ${curl_opts[@]+"${curl_opts[@]}"} -X POST "$url$ENROLL")
   [[ $code == 429 ]] && break
 done
 [[ $code == 429 ]] && pass "enrolment is rate limited" \
@@ -120,11 +122,19 @@ fi
 
 if [[ -n $server ]]; then
   echo "Server $server"
+  [[ $server == *:* && $server != \[* ]] && server="[$server]"  # IPv6, as a url needs it
   for port in $PRIVATE_PORTS; do
-    if timeout "$TIMEOUT_S" bash -c "</dev/tcp/$server/$port" 2> /dev/null; then
+    # the connect time stays 0 when nothing accepts the connection.  The exit code alone does
+    # not tell, an open port that never replies times out too
+    connect_s=$(curl -s -o /dev/null -w '%{time_connect}' --noproxy '*' \
+        --max-time "$TIMEOUT_S" "http://$server:$port/")
+    curl_exit=$?
+    if [[ $connect_s =~ [1-9] ]]; then
       fail "port $port closed" "it is open"
-    else
+    elif [[ $curl_exit == "$REFUSED" || $curl_exit == "$TIMED_OUT" ]]; then
       pass "port $port closed"
+    else
+      fail "port $port closed" "could not check, curl exit code $curl_exit"
     fi
   done
   for scheme in http https; do
