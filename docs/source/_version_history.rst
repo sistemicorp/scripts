@@ -448,6 +448,10 @@ Bug fixes,
   That text now counts as a timeout, like a number out of range
 * [BUGFIX] `ctx.record.blob()`: a `name` key in the blob replaced the blob's name, and passed the
   checks for a duplicate or too long name.  See Migration Guide
+* [BUGFIX] prod_v0 example: a failed test played the pass sound, and `TST120_blob_xy` passed when its
+  measurement failed.  See Migration Guide
+* [BUGFIX] prod_v0 example, `prod_2.scr`: `Lot` accepted more than five digits, and the location
+  `buffalo` was misspelled
 
 
 Migration Guide
@@ -460,6 +464,10 @@ Migration Guide
 * `ctx.record.blob(name, blob)`: a blob with its own `name` key is now stored with the name
   `<module>.<item>.<name>`, like every other blob, and its own `name` is not stored.  Rename that key
   in your test code to keep its value, and change any query that looks for the old name.
+* Test code copied from the prod_v0 example (`tst00xx.py`): in `TST990_TEARDOWN`, call
+  `play_sound(True)` for a pass and `play_sound(False)` for a fail, `play_sound("fail")` plays the
+  pass sound.  In an item copied from `TST120_blob_xy`, end with `self.item_end(_result)`, the item
+  passed when its measurement failed.
 * `stlinkv3mods`: the probe serial number (`unique_id`, `serial_num`, recorded as `stlink_sn`
   in the example) keeps its leading zeros, it no longer matches records made before.  Pass
   `cli_cmd()` each part of the connect option as its own string, `["-c", "port=SWD"]`, a
