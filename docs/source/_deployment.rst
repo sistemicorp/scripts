@@ -32,6 +32,12 @@ System Requirements
 
   * Ubuntu 24.04
 
+* Docker
+
+  * Use a current Docker Engine, check with ``docker version``.  Lente does not start on Docker 19.03, its log
+    shows `can't start new thread`, and works on 28.1.1.  Versions in between are not tested.  Docker added
+    support for containers based on recent Ubuntu versions in
+    `20.10.10 <https://docs.docker.com/engine/release-notes/20.10/>`__, so don't use one before that.
 
 
 .. _deployment-ubuntu-filesystem:
@@ -305,7 +311,8 @@ This is a typical deployment of one product with two test stages, on one product
         public/prism/scripts/<project>/FAT/<project>_FAT_01.py
         public/prism/scripts/<project>/<lib>/              <---- code shared by both stages
 
-  * examples and drivers that are not used are deleted from the fork
+  * the examples and drivers of Sistemi are kept, even if not used, as the tests of the repo need
+    them, see :ref:`Getting Updates From Sistemi <fork-updates>`
   * a `deploy` folder at the top of the repo, outside `public`, with a template `settings.json`
     for the Lente and for the Prism stations.  The real passwords and `site_key` are filled in
     when a computer is installed, and are not committed.

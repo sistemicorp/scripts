@@ -79,15 +79,31 @@ private repo, and merge it into your branch,
 
    cd ~/git/private-repo
    git remote add --no-tags scripts https://github.com/sistemicorp/scripts.git   # once
+   git checkout master      # your main branch
+   git pull
    git fetch scripts
    git checkout -b scripts-sync
    git merge scripts/master
 
-* Merge on a branch, run your scripts with ``prism_dev.py`` (and ``--lint``), then merge the
-  branch into your main branch.
-* Files you deleted from your fork, for example examples or drivers you don't use, come back as
-  `modify/delete` conflicts when Sistemi changes them.  Keep your deletion with
-  ``git rm <file>``.
+* Start from an up to date main branch, as above.  A sync branch made from an old one repeats merges that
+  were already done, and misses the newer work in your fork.
+* Merge on a branch, and check it before you merge the branch into your main branch,
+
+  #. run the tests of the repo, see `Run the Tests`_.  A merge without conflicts can still be
+     broken, for example in a Sistemi driver that you changed, and lint does not find that
+  #. lint your scripts with ``prism_dev.py --lint``, and run them with ``prism_dev.py`` on the jig
+
+* Keep Sistemi's drivers and examples, even those you don't use.  The tests of the repo import them, and
+  one missing driver stops the whole test run.  They also come back as `modify/delete` conflicts when
+  Sistemi changes them.  If you did delete some, keep the deletion with ``git rm <file>``, see
+  `Run the Tests`_ for the tests.
+* Keep all of `docs`, or delete the whole folder with ``git rm -r docs`` and read the documentation
+  online.  With only some pages deleted, each update has conflicts and the documentation can't be built.
+  The :doc:`Prism Assistant <_assistant>` reads `docs`, so keep it if you use the assistant.
+* Don't commit `public/sistemi.lic`.  The license belongs in the `public` folder of the Lente computer, and
+  Lente sends it to the stations.  If your fork has it in git, remove it from git and keep the file with
+  ``git rm --cached public/sistemi.lic``, then commit.  When you pull that commit on the Lente computer git
+  deletes the file there, so copy it first and put it back after.
 * If you changed a Sistemi driver, merge carefully, or copy the driver into a folder of your own
   so later updates don't conflict.
 * Keep the deployment `settings.json` files outside of `public`, see
@@ -96,7 +112,42 @@ private repo, and merge it into your branch,
 * An update to a new Prism/Lente major or minor version (for example `0.8` to `0.9`) can need
   changes to your deployment, read the :doc:`Migration Guide <_version_history>` first.
 * Your scripts version comes from your own tags, see `Create a Tag` below.  ``--no-tags``
-  keeps Sistemi's tags out of your repo, so they don't change your version.
+  keeps Sistemi's tags out of your repo, so they don't change your version.  If you added the
+  remote without it, turn tags off, and list the tags that came from Sistemi,
+
+  .. code-block:: bash
+
+     git config remote.scripts.tagopt --no-tags
+     git ls-remote --tags --refs scripts
+
+  Delete each of these from your repo, unless you made a tag with the same name yourself, and then
+  make your own, see `Create a Tag`_.
+
+
+Run the Tests
+=============
+
+The `tests` folder has the tests of the drivers, the examples and the tools.  They need no hardware.  In the
+Python environment of `Installing Python`_,
+
+.. code-block:: bash
+
+   pip install pytest
+   pip install -r assistant/requirements.txt    # without it the Prism Assistant tests are skipped
+   python -m pytest tests
+
+Run them before and after a merge, all of them should pass.
+
+If you deleted a driver or example, the tests that import it stop the run with `ERROR` before any test
+starts.  Get it back from Sistemi, for example,
+
+.. code-block:: bash
+
+   git checkout scripts/master -- public/prism/drivers/nrfprog
+
+or leave out the test files that are named in the errors, with ``--ignore=tests/<file>`` for each.  This also
+leaves out their tests of the other drivers.  An example script that uses a deleted driver fails too, delete the
+example with it.
 
 
 Install Git Hooks
