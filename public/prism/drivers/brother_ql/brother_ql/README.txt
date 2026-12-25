@@ -3,7 +3,7 @@
 when printing in the entrypoint docker
 
 docker command:
-            docker run -ti -p 6590:6590 -v $(pwd):/app/public -e "DOCKER_HOST=$(ip -4 addr show wlan0 | grep -Po 'inet \K[\d.]+')" --device=/dev/usb/lp0 --entrypoint "/bin/sh" sistemicorp/prismrpi
+            docker run -ti -p 6590:6590 -v $(pwd):/app/public -e "DOCKER_HOST=$(ip -4 addr show wlan0 | grep -Po 'inet \K[\d.]+')" --device=/dev/usb/lp0 --entrypoint "/bin/sh" sistemicorp/prismng
 shell print command:
     python3 ./public/prism/drivers/brother_printer/brother_ql/brother_ql_print.py ./public/prism/label/label.bin /dev/usb/lp0
 
