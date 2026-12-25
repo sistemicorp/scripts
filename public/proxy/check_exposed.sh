@@ -21,9 +21,10 @@ usage () {
 PING=/result/resultbasekeysv1/ping
 UPLOAD=/result/resultbasekeysv1
 ENROLL=/station/enroll
+SCRIPTS=/serverScripts
 OTHER_ORIGIN=https://not-allowed.invalid
 TOO_LARGE=10000000000  # bytes, more than any PROXY_MAX_BODY
-ENROLL_TRIES=30        # more than the proxy allows at once
+LIMIT_TRIES=30         # more enrolments or script downloads than the proxy allows at once
 TIMEOUT_S=10
 NO_REPLY=000           # curl's code when nothing came back
 REFUSED=7 TIMED_OUT=28  # curl's exit codes for a port that is closed or filtered
@@ -94,24 +95,32 @@ expect "enrolment preflight"         OPTIONS "$ENROLL" 204 allow "${PREFLIGHT[@]
 expect "enrolment without code"      POST "$ENROLL"    400 allow
 expect "enrolment too large"         POST "$ENROLL"    413 allow --http1.1 \
     -H "Content-Length: $TOO_LARGE" --data-binary x
-# uses up the enrolments of this address for the next minute
-for ((i = 0; i < ENROLL_TRIES; i++)); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT_S" \
-      ${curl_opts[@]+"${curl_opts[@]}"} -X POST "$url$ENROLL")
-  [[ $code == 429 ]] && break
-done
-[[ $code == 429 ]] && pass "enrolment is rate limited" \
-    || fail "enrolment is rate limited" "got $code after $ENROLL_TRIES requests"
+expect "scripts without credential"  GET "$SCRIPTS"    403 -
+
+# rate_limited "name" METHOD path: uses up the requests of this address for the next minute
+rate_limited () {
+  local name=$1 method=$2 path=$3 code i
+  for ((i = 0; i < LIMIT_TRIES; i++)); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT_S" \
+        ${curl_opts[@]+"${curl_opts[@]}"} -X "$method" "$url$path")
+    [[ $code == 429 ]] && break
+  done
+  [[ $code == 429 ]] && pass "$name is rate limited" \
+      || fail "$name is rate limited" "got $code after $LIMIT_TRIES requests"
+}
+rate_limited "enrolment"       POST "$ENROLL"
+rate_limited "script download" GET "$SCRIPTS"
 
 echo "Nothing else answers"
 expect "ping by GET"                 GET "$PING"       405 -
 expect "upload by GET"               GET "$UPLOAD"     405 -
 expect "enrolment by GET"            GET "$ENROLL"     405 -
-for path in / /docs /openapi.json /serverScripts /prism.sh /health /login /_nicegui/ \
+expect "scripts by POST"             POST "$SCRIPTS"   405 -
+for path in / /docs /openapi.json "$SCRIPTS/" /prism.sh /health /login /_nicegui/ \
     "$PING/" "$UPLOAD/state" "$UPLOAD/x" "$ENROLL/" /station /RESULT/resultbasekeysv1/ping; do
   expect "hidden $path"              GET "$path"       404 -
 done
-expect "hidden by .."                GET "$PING/../../../serverScripts" 404 - --path-as-is
+expect "hidden by .."                GET "$PING/../../../health" 404 - --path-as-is
 
 server_header=$(grep -i '^server:' "$headers" | tr -d '\r')
 if [[ $server_header =~ [0-9] ]]; then

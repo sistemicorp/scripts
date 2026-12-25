@@ -346,7 +346,7 @@ Public Lente Behind a Proxy
 ===========================
 
 Browser stations reach Lente over the internet through a reverse proxy.
-The proxy passes on only the station ping, result upload and enrolment.
+The proxy passes on only the station ping, result upload, enrolment and script sync.
 Python Prism stations and the Lente web pages stay on the LAN or VPN.
 
 ::
@@ -407,9 +407,7 @@ Add the other users in Account Management.
   Its password is taken from ``settings.json`` when the database is first made.
 * A Lente at a factory can send its results to this Lente, with ``result_server_url`` set
   to ``https://lente.example.com``.
-  Users are synced to it, but scripts are not, as the proxy does not pass them on.
-  Update the scripts on the factory Lente itself, or connect it over the VPN, with
-  ``result_server_url`` set to the VPN address, and scripts are synced too.
+  Users and scripts are synced to it the same way, so it needs no VPN.
 * Each station is enrolled once, see :ref:`Station Enrolment <station-enrolment>`.
 
 From a computer outside the VPN, check that only the station paths answer.

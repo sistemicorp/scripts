@@ -376,7 +376,7 @@ Bug fixes,
   was not reset
 * [BUGFIX] Auto script sync did not try a station again after a failed sync, and synced a
   downstream Lente only once until it was restarted
-* [BUGFIX] Lente tried to sync scripts to a downstream Lente behind the proxy, which always failed
+* [BUGFIX] Script sync to a downstream Lente that uses the proxy's address failed
 * [BUGFIX] Lente to upstream Lente result uploads used the wrong password
 * [BUGFIX] Prism and Lente were slow to exit on shutdown
 * [BUGFIX] After a test item timeout, the teardown item's waits and prompts were skipped and it
