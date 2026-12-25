@@ -117,6 +117,9 @@ screenshots.
   operator or that there is no valid license
 * Lente can email a summary of the results and the health of the stations, see
   :ref:`Email Notifications <email-notifications>`
+* The root Lente checks Docker Hub for new Prism and Lente versions once a day, and the Station Manager
+  shows which computers are outdated.  To turn it off set `update_check` to `false`, see
+  :doc:`settings.json <settings_json>`
 * Lente menus only list the pages the user's roles can open
 * Prism and Lente side menus show each page as an icon row, with the current page highlighted
 * Test Portal channel logs, and the log on the Lente record page, use a monospace font and keep

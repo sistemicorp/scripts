@@ -108,6 +108,10 @@ Prism and Lente Station management console, Admin only.
 * `git pull` (shown only on the root Lente, `"root_authority": true`) updates the Lente scripts from
   GitHub.  It requires `public/git_pull_watcher.sh` to be running on the Lente host, see
   :ref:`Lente Git Pull <lente-git-pull>`.
+* `Latest release` (shown only on the root Lente) is the newest Prism and Lente version on Docker Hub.
+  A computer with an older version has `(outdated)` after its version.  Update it with `./prism.sh update`
+  or `./lente.sh update`, there is no need to if you hold your deployment at a version.
+  Set `update_check` to `false` in :doc:`settings.json <settings_json>` to turn the check off.
 * `Offline Stations` lists every station that has pinged this Lente but is not pinging now, with its
   last version, IP and when it was last seen.  Stations from downstream Lentes are included.
   The list is kept in `public/stations.sqlite`, so it survives a Lente restart.  A station moves

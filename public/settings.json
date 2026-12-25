@@ -105,6 +105,10 @@
   // This Lente computer is pyramid root and creates manifest
   "root_authority": true,
 
+  // The root Lente checks Docker Hub for new Prism and Lente versions once a day, and shows
+  // which computers are outdated.  Nothing is installed.  Set to false to turn it off
+  "update_check": true,
+
   // maximum size (MB, uncompressed) of the scripts package sent to stations,
   // see public/prism/scripts_zip.exclude to exclude files
   //"scripts_zip_max_mb": 100,
