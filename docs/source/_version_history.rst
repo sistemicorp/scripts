@@ -38,7 +38,7 @@ run it.  Use its `migrate_version` prompt.
    for every upgrade: a new Lente can change the tables of the results database when it first
    starts, and there is no step that changes them back.  The stations keep new results until
    Lente is back.
-#. Upgrade Lente: `update` the image, then `start` it again, see
+#. Upgrade Lente: `update` the image, then `start` Lente, see
    :ref:`Docker Images <_deployment:Prism/Lente Docker Images>`.  Use `--image=` with the new tag
    if the deployment is held at a version.
 #. Merge your branch, and update Lente's scripts (`git pull`).
@@ -104,6 +104,8 @@ screenshots.
 * New Prism stations no longer need a `git clone` of the scripts repo.  Lente serves `prism.sh`,
   and on first start Prism downloads its scripts from Lente.
   See :doc:`Deployment <_deployment>`.
+* `prism.sh` and `lente.sh` remember their options, and `update` starts Prism/Lente again if it was
+  running.  See :ref:`Saved Options <saved-options>` and Migration Guide
 * Lente builds the scripts package for stations on demand, when it is missing or older than
   `public/VERSION`
 * Station Manager user sync matches users by email.  Synced users that are left out of a later
@@ -489,6 +491,10 @@ Migration Guide
   and are now refused as an unknown option.  One Prism per computer is supported.  `stop` and
   `update` don't stop a container that was started with `-n`, for example `prism2`.  Stop it with
   ``docker update --restart=no prism2``, then ``docker stop prism2`` and ``docker rm prism2``.
+* `prism.sh` and `lente.sh` now remember their options.  Give all of them once with the new scripts,
+  for example ``./prism.sh --server=192.168.0.10 --restart=always start``, also ``--image=`` if the
+  computer is held at a version.  Leaving out ``--image=`` no longer goes back to `latest`, use
+  ``--image=latest``.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
 * `ctx.record.blob(name, blob)`: a blob with its own `name` key is now stored with the name

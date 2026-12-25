@@ -166,6 +166,7 @@ The scripts can be found here:
         settings.json            <---- local settings, not synced
         VERSION                  <---- scripts version
         log/  result/  traveller/  users.sqlite  .env   <---- created by Prism/Lente when running
+        .prism_options  .lente_options   <---- options saved by the helpers, not synced
 
 
 Each script will display a help if run with no arguments,
@@ -175,25 +176,31 @@ Each script will display a help if run with no arguments,
         ~/git/scripts/public$ ./prism.sh
         Usage: prism.sh [flags] <command>
 
-        command:
-          start                     Start Prism
+        Run it from the public folder.  The flags are saved in .prism_options when the command
+        succeeds, and are used when they are not given.  A flag that is given replaces the saved one.
 
-            flags, --server=, -s    (REQUIRED) Lente IP address. Use 'none' if no Lente.
-                   --hostname=, -h  Specify an alternative hostname for this computer (default martin-staric2)
-                   --restart=, -r   <always|no> (default no) 'always' will start Lente EVERY time the
-                                    computer is booted, which is typically used on a node that
-                                    is in actual deployment.
-                                    To disable restart, use 'docker update --restart=no prism'
-                                    and then reboot the node.
+        command:
+          start                     Start Prism, and show the options it uses
 
           enroll                    Enrol this station with Lente, before its first start, or when
-                                    Lente refuses it.  Asks for a code from Lente.  Use the same
-                                    --server and --hostname as for start.
+                                    Lente refuses it.  Asks for a code from Lente.
 
           update                    Update the docker image, requires internet connection.
-                                    You will need to restart Prism with the start command.
+                                    Prism is started again if it was running.
 
           stop                      Stop Prism
+
+        flags (start, enroll, update):
+            --server=, -s    (REQUIRED the first time) Lente IP address. Use 'none' if no Lente.
+            --hostname=, -h  Specify an alternative hostname for this computer (default station1)
+            --restart=, -r   <always|no> (default no) 'always' will start Prism EVERY time the
+                             computer is booted, which is typically used on a node that
+                             is in actual deployment.
+                             To disable restart, use '--restart=no start'
+            --image=, -i     Docker image to use (default sistemicorp/prismng, which is :latest).
+                             A tag holds this computer at that version, for example
+                             '-i sistemicorp/prismng:<tag> update'
+                             '-i latest update' goes back to the latest version.
 
 
 How to use these scripts in detail is covered in :ref:`_deployment:Deployment` section.

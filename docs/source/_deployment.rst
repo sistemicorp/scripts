@@ -114,7 +114,9 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
   * Start Prism, also from the `public` folder.  Use ``--restart=always`` so Prism starts every time
     the computer is turned on::
 
-        ./prism.sh --server=192.168.0.10 --restart=always start
+        ./prism.sh --restart=always start
+
+    ``--server`` was saved by `enroll`, see :ref:`Saved Options <saved-options>`.
 
   * On its first start Prism downloads the scripts package from Lente, installs it into
     `public/prism`, and then starts as usual.  After that Lente keeps the scripts up to date,
@@ -169,8 +171,9 @@ Lente is enrolled once, and then keeps its own credential.
 
   * A downstream Lente has `Upstream Lente` in its own `Station Manager`, when `result_server_url`
     is set.  It shows the name to use for the code.
-  * On a Prism run `prism.sh` with `enroll`, from its `public` folder, with the same ``--server``,
-    ``--hostname`` and ``-n`` as for ``start``.  It shows the name to use for the code, and asks for the
+  * On a Prism run `prism.sh` with `enroll`, from its `public` folder.  ``--server`` and
+    ``--hostname`` are only needed if they are not saved yet, see
+    :ref:`Saved Options <saved-options>`.  It shows the name to use for the code, and asks for the
     code::
 
         ./prism.sh --server=192.168.0.10 enroll
@@ -399,7 +402,7 @@ A script names its jigs in its `config` section, see :ref:`prism_scripts:config`
 * Lente syncs the file to every station with the scripts, unlike `settings.json`.  Edit it in your
   scripts repo.
 * A computer is named by its hostname, which is shown on the Prism Home page.  With ``--hostname``
-  or ``-n`` in `prism.sh`, it is that name, for example `eol-012` for ``-n 2`` on `eol-01`.
+  in `prism.sh`, it is that name.
 * `*` and `?` are wildcards, and case is ignored.  With names such as `line1-01` and `line1-02`, a new
   station needs no change to the file, see :ref:`Prism Computer Names <prism-computer-names>`.
 * A computer can be listed for more than one jig.
@@ -424,15 +427,20 @@ The helper scripts to start Prism/Lente (see :ref:`Helpers <system-helper-docker
 have a `restart=always` option that should be used.  Once that is done, Prism/Lente will forever
 startup.
 
-By default the helper scripts use the `latest` image from Docker Hub.  To hold a deployment at a
-version, pass the image with its tag using `--image=` (or `-i`), and use the same tag on every
-`update` and `start`.  Leaving it off any of these commands goes back to `latest`::
+`update` gets the image, and starts Prism/Lente again with the same options if it was running.  If the
+image can't be downloaded nothing is changed.
+
+By default the helper scripts use the `latest` image from Docker Hub.  To hold a computer at a
+version, pass the image with its tag using `--image=` (or `-i`) once.  It is saved, and every later
+`update` and `start` uses it::
 
     ./lente.sh --image=sistemicorp/lente:v0.8.21 update
-    ./lente.sh --image=sistemicorp/lente:v0.8.21 --restart=always start
 
     ./prism.sh --image=sistemicorp/prismng:<tag> update
-    ./prism.sh --image=sistemicorp/prismng:<tag> --server=192.168.0.10 --restart=always start
+
+To go back to the latest version::
+
+    ./prism.sh --image=latest update
 
 The available tags are listed on Docker Hub.  To start Lente with verbose logging, add `-v` to
 its `start`.
@@ -441,6 +449,48 @@ One Prism per computer is supported.  Nothing prevents you from running more tha
 scripts don't do it, and Sistemi does not support it.
 
 Run `./lente.sh --help` or `./prism.sh --help` for the full list.
+
+
+.. _saved-options:
+
+Saved Options
+=============
+
+`prism.sh` and `lente.sh` remember the options you give them, so `start`, `update` and `enroll` need
+them only once.  An option that you give again replaces the saved one.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 30 50
+
+   * - Script
+     - File in `public`
+     - Options
+   * - `prism.sh`
+     - `.prism_options`
+     - ``--server``, ``--hostname``, ``--restart``, ``--image``
+   * - `lente.sh`
+     - `.lente_options`
+     - ``--restart``, ``--image``
+
+* `start` shows the options it uses, and for each one if it was given, saved or is the default.
+* The options are saved when the command succeeds.  A wrong image, for example, is not saved.
+* `stop` keeps the saved options.
+* The file has one `name=value` on each line.  If it is damaged, the scripts say which line and change
+  nothing.  Correct it, or delete the file and give all the options again.
+* The file belongs to this computer.  It is not in Git, and Lente does not sync it.
+
+
+Prism on macOS
+==============
+
+Prism can run on a Mac for demos and for writing scripts.  It is not for production, a container on
+macOS has no direct access to USB, Bluetooth or sound.  This is not tested on a Mac yet.
+
+* Docker Desktop 4.34 or later is needed, with `Enable host networking` turned on in its settings.
+* The images are for Intel/AMD processors.  Docker Desktop runs them on Apple silicon with
+  emulation, which is slower.
+* `start`, `stop`, `update` and `enroll` of `prism.sh` are the same as on Ubuntu.
 
 
 .. _lente-git-pull:
