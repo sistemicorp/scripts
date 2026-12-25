@@ -407,6 +407,9 @@ Add the other users in Account Management.
   Its password is taken from ``settings.json`` when the database is first made.
 * A Lente at a factory can send its results to this Lente, with ``result_server_url`` set
   to ``https://lente.example.com``.
+  Users are synced to it, but scripts are not, as the proxy does not pass them on.
+  Update the scripts on the factory Lente itself, or connect it over the VPN, with
+  ``result_server_url`` set to the VPN address, and scripts are synced too.
 * Each station is enrolled once, see :ref:`Station Enrolment <station-enrolment>`.
 
 From a computer outside the VPN, check that only the station paths answer.
