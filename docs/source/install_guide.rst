@@ -119,7 +119,7 @@ Then turn off the demo accounts,
 #. log out, and log in with your own account
 #. delete all the `@here.com` accounts
 #. in `public/settings.json` set ``"demo": false``
-#. start Lente again, with the same command as before
+#. start Lente again with ``./lente.sh start``, it remembers ``--restart=always``
 
 Check that you can still log in, and that `admin@here.com` can't.
 
@@ -167,7 +167,10 @@ It shows the name of the station and waits for a code.  In the Lente `Station Ma
 
 Start Prism.  It gets its scripts and license from Lente the first time::
 
-    ./prism.sh --server=192.168.0.10 --restart=always start
+    ./prism.sh --restart=always start
+
+`prism.sh` remembers its options, so ``--server`` is not needed again after `enroll`.  See
+:ref:`Saved Options <saved-options>`.
 
 Send it the accounts.  In the Lente `Station Manager` select the station, and press `Sync Users`.
 It takes up to 20 seconds.  Until then nobody can log in to this Prism.

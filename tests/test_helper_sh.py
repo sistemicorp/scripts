@@ -15,11 +15,11 @@ def name(request):
 
 @pytest.fixture
 def helper(tmp_path, name):
-    """helper(args..., pull_rc=0) -> (exit code, stderr, docker command lines)"""
+    """helper(args..., pull_rc=0) -> (exit code, stderr, docker commands that change something)"""
     log = tmp_path / "docker.log"
     docker = tmp_path / "bin" / "docker"
     docker.parent.mkdir()
-    docker.write_text(f'#!/bin/bash\necho "$*" >> {log}\n'
+    docker.write_text(f'#!/bin/bash\n[[ "$*" == *inspect* ]] || echo "$*" >> {log}\n'
                       '[[ $1 == pull ]] && exit $PULL_RC\nexit 0\n')
     docker.chmod(0o755)
 

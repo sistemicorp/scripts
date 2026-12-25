@@ -28,6 +28,9 @@ public/tools/
 
 # runtime files created by Prism/Lente in public/
 public/.env
+# options saved by prism.sh and lente.sh
+public/.prism_options*
+public/.lente_options*
 public/sistemi.lic
 public/.ssh/
 public/.git_trigger

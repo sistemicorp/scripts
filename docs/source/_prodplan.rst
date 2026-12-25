@@ -509,9 +509,7 @@ To set the name of a computer, before Prism is started or enrolled::
 
     sudo hostnamectl set-hostname line1-eol-01
 
-`prism.sh` uses the name of the computer, or the name given with ``--hostname``.  With ``-n`` the
-number is added to the end, so ``-n 2`` on `line1-eol-01` is `line1-eol-012`.  In `jigs.json`,
-`line1-eol-01` does not match it, `line1-eol-*` does.
+`prism.sh` uses the name of the computer, or the name given with ``--hostname``.
 
 
 IP Addressing
