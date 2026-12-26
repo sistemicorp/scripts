@@ -497,6 +497,9 @@ Migration Guide
   for example ``./prism.sh --server=192.168.0.10 --restart=always start``, also ``--image=`` if the
   computer is held at a version.  Leaving out ``--image=`` no longer goes back to `latest`, use
   ``--image=latest``.
+* Do this `start` once on every Prism, and on every Lente that is not the root.  It gives them access to
+  Docker, without it they can't replace their own container with another version, see
+  :ref:`Prism/Lente Docker Images <prism-image-from-lente>`.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
 * `ctx.record.blob(name, blob)`: a blob with its own `name` key is now stored with the name
