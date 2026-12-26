@@ -154,7 +154,7 @@ is_valid_name () {
 }
 
 # Lente knows the computer by its name, so it stays after an installation
-set_computer_name () {
+change_computer_name () {
     local current name=$1
     current=$(hostname)
     if [[ -n $(docker ps -aq --filter "name=^(prism|lente)$") \
@@ -180,6 +180,14 @@ see Station Enrolment in the docs"
                 sed -i "s/^127\.0\.1\.1[[:space:]].*/127.0.1.1\t$name/" "$HOSTS_FILE"
         fi
     fi
+}
+
+# set_computer_name <name, or empty to ask for it>
+set_computer_name () {
+    change_computer_name "$1"
+    # prism.sh and lente.sh use it, and an exported one is still the old name
+    HOSTNAME=$(hostname)
+    export HOSTNAME
 }
 
 # --- settings and files ---

@@ -19,6 +19,7 @@ URL = "git@git.example.com:me/scripts.git"
 EMAIL, PASSWORD = "me@example.com", "a-long-password"
 LENTE_SH = """#!/bin/bash
 echo "lente.sh $*" >> "$CALLS"
+echo "$HOSTNAME" > "$SECRETS/hostname"
 echo "restart=always" > .lente_options
 """
 LENTE_FAKES = {
@@ -116,6 +117,12 @@ def test_root_lente(computer):
     assert _mode(computer.public / "settings.json") == 0o600
     assert _mode(computer.public / "key.pem") == 0o600
     assert (computer.public / "cert.pem").exists()
+
+
+def test_new_name_is_used(computer):
+    """[Edge] the session has the old name in its environment"""
+    assert computer.run(HOSTNAME="ubuntu").rc == 0
+    assert computer.secret("hostname") == NAME
 
 
 def test_secrets_are_not_shown(computer):
