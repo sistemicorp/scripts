@@ -99,12 +99,8 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
 
     * `site_key` must be the same as on Lente.
 
-  * Get the Prism Docker image (needs internet access, or load the image from a file with
-    `docker load`)::
-
-        docker pull sistemicorp/prismng
-
-  * Enrol the station with its Lente.  This shows the name of the station and asks for a code,
+  * Enrol the station with its Lente.  This first gets the Prism image from Lente, no internet access
+    is needed, see :ref:`Prism/Lente Docker Images <prism-image-from-lente>`.  Then it shows the name of the station and asks for a code,
     see :ref:`Station Enrolment <station-enrolment>`.  The script must be run from the `public`
     folder, because that folder is mounted into the Prism container.  The ``--server`` flag is the
     IP address of the Lente this Prism reports to::
@@ -427,20 +423,40 @@ The helper scripts to start Prism/Lente (see :ref:`Helpers <system-helper-docker
 have a `restart=always` option that should be used.  Once that is done, Prism/Lente will forever
 startup.
 
+.. _prism-image-from-lente:
+
+A Prism gets its image from its Lente, so only the root Lente needs internet access.  The root Lente
+downloads it from Docker Hub, about 400 MB, and keeps it in `public/images`.  All Prisms get the same
+version, the one that Lente offers.  A new version on Docker Hub does not change it.
+
 `update` gets the image, and starts Prism/Lente again with the same options if it was running.  If the
 image can't be downloaded nothing is changed.
 
-By default the helper scripts use the `latest` image from Docker Hub.  To hold a computer at a
-version, pass the image with its tag using `--image=` (or `-i`) once.  It is saved, and every later
+`prism.sh` checks that the image is the one that Lente offers, with the `site_key`.  It needs
+`settings.json`, and the Python 3 of Ubuntu.
+
+* While Lente downloads the image itself, `prism.sh` waits.
+* ``--hub`` downloads the same version from Docker Hub instead, for example
+  ``./prism.sh --hub update``.  This is not saved.
+* A Prism without a Lente, `--server=none`, gets the `latest` image from Docker Hub.
+* If Lente has no image, load one from a file with `docker load`, or get it with
+  ``docker pull sistemicorp/prismng``.  `start` uses the image that is on the computer.
+
+`lente.sh` uses the `latest` image from Docker Hub.
+
+All Prisms, and all Lentes, of a deployment should have the same version, other combinations are not
+tested.  To still hold a computer at a version, for example to try it, pass the image with its tag using `--image=` (or `-i`) once.  It is saved, and every later
 `update` and `start` uses it::
 
     ./lente.sh --image=sistemicorp/lente:v0.8.21 update
 
     ./prism.sh --image=sistemicorp/prismng:<tag> update
 
-To go back to the latest version::
+That image is from Docker Hub.  To go back to the version that Lente offers::
 
     ./prism.sh --image=latest update
+
+For `lente.sh` this is the latest version on Docker Hub.
 
 The available tags are listed on Docker Hub.  To start Lente with verbose logging, add `-v` to
 its `start`.
@@ -490,7 +506,8 @@ macOS has no direct access to USB, Bluetooth or sound.  This is not tested on a 
 * Docker Desktop 4.34 or later is needed, with `Enable host networking` turned on in its settings.
 * The images are for Intel/AMD processors.  Docker Desktop runs them on Apple silicon with
   emulation, which is slower.
-* `start`, `stop`, `update` and `enroll` of `prism.sh` are the same as on Ubuntu.
+* `start`, `stop`, `update` and `enroll` of `prism.sh` are the same as on Ubuntu, but the image is
+  downloaded from Docker Hub, as with ``--hub``.  Python 3 is needed.
 
 
 .. _lente-git-pull:

@@ -1,0 +1,294 @@
+"""prism.sh gets the Prism image from Lente (a09-lente#130).
+
+FakeLente makes the offers.  The fake docker logs its commands, and its "pull" gets one path of
+the registry through the address that prism.sh gives it.
+"""
+import hashlib
+import hmac
+import json
+import os
+import ssl
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+PRISM_SH = Path(__file__).resolve().parents[1] / "public" / "prism.sh"
+IMAGE = "sistemicorp/prismng"
+DIGEST = "sha256:" + "a" * 64
+SERVER = "127.0.0.1"
+SITE_KEY = "site-a-key-0123456789"
+# from core/site_key.py of Lente, for SITE_KEY
+DEPLOYMENT_KEY = bytes.fromhex(
+    "64c415622c8d03603c4307329536a2ce41589b9c4fa77919d29319b2eb6dc507")
+SETTINGS = """{
+  // a comment, "with": "quotes"
+  "site_key": "%s", /* another
+  one */
+  "url": "http://not.a.comment",
+  "use_https": %s,
+  %s
+}
+"""
+
+FAKE_DOCKER = """#!/bin/bash
+echo "$*" >> docker.log
+case "$1 $2" in
+  "inspect "*) echo true;;
+  "image inspect") [[ -n $HAS_IMAGE ]]; exit;;
+  "info "*) pwd;;
+  "pull 127.0.0.1:"*) name=${2%%/*}
+    curl -sf --max-time 5 "http://$name/v2/" > pulled || exit 1;;
+esac
+[[ $1 != "$FAILS" ]]
+"""
+
+
+class FakeLente(ThreadingHTTPServer):
+    def __init__(self):
+        super().__init__((SERVER, 0), Handler)
+        self.key = DEPLOYMENT_KEY
+        self.offer = {"product": "Prism", "repository": IMAGE, "number": 1, "version": "0.9.111",
+                      "digest": DIGEST, "size": 1000, "files": {}}
+        self.busy = []        # Retry-After of the next replies
+        self.nonce = None     # None: the one of the request
+        self.requests = []
+        threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
+
+    def reply(self, url):
+        """:return: (status code, headers, dict)"""
+        self.requests.append(url.path)
+        if url.path == "/v2/":
+            return 200, {}, {"registry": True}
+        if self.busy:
+            retry_after = self.busy.pop(0)
+            headers = {} if retry_after is None else {"Retry-After": retry_after}
+            return 503, headers, {"problem": "Lente is getting the image"}
+        nonce = self.nonce or parse_qs(url.query)["nonce"][0]
+        text = json.dumps({"nonce": nonce, **self.offer})
+        return 200, {}, {"offer": text,
+                         "mac": hmac.new(self.key, text.encode(), hashlib.sha256).hexdigest()}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        status, headers, reply = self.server.reply(urlparse(self.path))
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(json.dumps(reply).encode())
+
+    def log_message(self, *_args):
+        pass
+
+
+@pytest.fixture
+def lente():
+    server = FakeLente()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def station(tmp_path, lente):
+    """The public folder of a station: run(args...), settings(...), and the state it leaves"""
+    bin_dir, log = tmp_path / "bin", tmp_path / "docker.log"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text(FAKE_DOCKER)
+    (bin_dir / "docker").chmod(0o755)
+    port = lente.server_address[1]
+    prism_sh = tmp_path / "prism.sh"
+    prism_sh.write_text(PRISM_SH.read_text().replace("LENTE_PORT=6595", f"LENTE_PORT={port}"))
+    prism_sh.chmod(0o755)
+
+    def settings(site_key=SITE_KEY, use_https=False, more=""):
+        (tmp_path / "settings.json").write_text(
+            SETTINGS % (site_key, json.dumps(use_https), more))
+
+    def run(*args, **env):
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", **env}
+        log.unlink(missing_ok=True)
+        r = subprocess.run([prism_sh, *args], env=env, cwd=tmp_path, capture_output=True,
+                           text=True, stdin=subprocess.DEVNULL, timeout=30)
+        docker = log.read_text().splitlines() if log.exists() else []
+        return SimpleNamespace(
+            rc=r.returncode, out=r.stdout, err=r.stderr,
+            pulls=[c for c in docker if c.startswith("pull")],
+            tags=[c for c in docker if c.startswith("tag")],
+            stopped="stop prism" in docker)
+
+    settings()
+    return SimpleNamespace(run=run, settings=settings, folder=tmp_path, saved=tmp_path
+                           / ".prism_options", server=f"--server={SERVER}")
+
+
+def assert_refused(result, text):
+    assert result.rc == 1
+    assert text in result.err
+    assert result.tags == [] and not result.stopped
+
+
+# --- the image comes from Lente ---
+
+@pytest.mark.parametrize("command", ["start", "update", "enroll"])
+def test_image_from_lente(station, lente, command):
+    r = station.run(station.server, command)
+    assert r.rc == 0, r.err
+    [pull], [tag] = r.pulls, r.tags
+    name = pull.removeprefix("pull ")
+    assert name.startswith("127.0.0.1:") and name.endswith(f"/{IMAGE}@{DIGEST}")
+    assert tag == f"tag {name} {IMAGE}"
+    assert "/v2/" in lente.requests
+
+
+@pytest.mark.parametrize("command", ["start", "enroll"])
+def test_image_is_here(station, lente, command):
+    """[Edge] only update asks Lente for another version"""
+    assert station.run(station.server, command, HAS_IMAGE="1").rc == 0
+    assert lente.requests == []
+
+
+def test_lente_gets_the_image_first(station, lente):
+    lente.busy = ["0", "0"]
+    r = station.run(station.server, "update")
+    assert r.rc == 0
+    assert r.out.count("waiting") == 1
+
+
+@pytest.fixture
+def certificate(tmp_path):
+    """certificate(name) -> (cert file, key file)"""
+    def make(name):
+        cert, key = tmp_path / f"{name}.pem", tmp_path / f"{name}_key.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+                        "-subj", "/CN=prism_lente", "-keyout", key, "-out", cert],
+                       check=True, capture_output=True)
+        return cert, key
+    return make
+
+
+def use_https(lente, cert, key):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    lente.socket = context.wrap_socket(lente.socket, server_side=True)
+
+
+def test_https(station, lente, certificate):
+    use_https(lente, *certificate("cert"))
+    station.settings(use_https=True)
+    assert station.run(station.server, "update").rc == 0
+    assert "/v2/" in lente.requests
+
+
+def test_https_wrong_certificate(station, lente, certificate):
+    """[Unhappy] refers to test_https"""
+    use_https(lente, *certificate("other"))
+    certificate("cert")
+    station.settings(use_https=True)
+    assert_refused(station.run(station.server, "update"), "certificate")
+    assert lente.requests == []
+
+
+# --- the offer is checked ---
+
+def test_other_site_key(station):
+    """[Unhappy]"""
+    station.settings(site_key="site-b-key-0123456789")
+    assert_refused(station.run(station.server, "update"), "site_key")
+
+
+def test_old_offer(station, lente):
+    """[Unhappy] an offer that was recorded before, its MAC is right"""
+    lente.nonce = "0" * 32
+    assert_refused(station.run(station.server, "update"), "not for this request")
+
+
+@pytest.mark.parametrize("change", [{"product": "Lente"}, {"repository": "other/image"},
+                                    {"digest": "latest"}])
+def test_other_offer(station, lente, change):
+    """[Unhappy] the MAC is right, but it is not for a Prism"""
+    lente.offer.update(change)
+    assert_refused(station.run(station.server, "update"), "not for this request")
+
+
+@pytest.mark.parametrize("site_key, text", [("short", "too short"),
+                                            ("demo-site-key-change-me", "demo placeholder")])
+def test_site_key_not_valid(station, lente, site_key, text):
+    """[Unhappy]"""
+    station.settings(site_key=site_key)
+    assert_refused(station.run(station.server, "update"), text)
+    assert lente.requests == []
+
+
+# --- nothing is changed after an error ---
+
+def test_lente_has_no_image(station, lente):
+    """[Unhappy] says why, and does not wait"""
+    lente.busy = [None]
+    assert_refused(station.run(station.server, "update"), "Lente is getting the image")
+
+
+def test_lente_not_reachable(station, lente):
+    """[Unhappy]"""
+    lente.shutdown()
+    lente.server_close()
+    assert_refused(station.run(station.server, "update"), "can't be reached")
+
+
+def test_download_failed(station):
+    """[Unhappy] says how to get it without Lente"""
+    assert_refused(station.run(station.server, "update", FAILS="pull"), "--hub")
+
+
+def test_disk_full(station, lente):
+    """[Unhappy] nothing is downloaded"""
+    lente.offer["size"] = 10 ** 15
+    r = station.run(station.server, "update")
+    assert_refused(r, "disk space")
+    assert r.pulls == []
+
+
+def test_disk_would_be_critical(station):
+    """[Unhappy] the image is small, but the disk_space health check needs all of the disk"""
+    station.settings(more='"health_checks": {"disk_space": {"rules": '
+                          '[{"free": "100%", "level": "Critical"},]}},')
+    assert_refused(station.run(station.server, "update"), "disk space")
+
+
+def test_no_settings(station):
+    """[Unhappy]"""
+    (station.folder / "settings.json").unlink()
+    assert_refused(station.run(station.server, "update"), "settings.json")
+
+
+# --- not from Lente ---
+
+def test_from_docker_hub(station, lente):
+    """--hub: still the version that Lente offers, and it is not saved"""
+    r = station.run(station.server, "--hub", "update")
+    assert r.rc == 0
+    assert r.pulls == [f"pull {IMAGE}@{DIGEST}"]
+    assert "/v2/" not in lente.requests
+    assert "hub" not in station.saved.read_text()
+
+
+@pytest.mark.parametrize("args, pulled", [
+    (["--server=none"], IMAGE), ([f"--server={SERVER}", f"--image={IMAGE}:v1"], f"{IMAGE}:v1")])
+def test_lente_is_not_asked(station, lente, args, pulled):
+    """[Edge] a Prism without a Lente, or held at a version"""
+    assert station.run(*args, "update").pulls == [f"pull {pulled}"]
+    assert lente.requests == []
+
+
+def test_macos_uses_docker_hub(station):
+    """[Edge] with a fake uname, Docker may not reach 127.0.0.1 of a Mac"""
+    uname = station.folder / "bin" / "uname"
+    uname.write_text("#!/bin/bash\necho Darwin\n")
+    uname.chmod(0o755)
+    assert station.run(station.server, "update").pulls == [f"pull {IMAGE}@{DIGEST}"]

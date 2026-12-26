@@ -106,6 +106,8 @@ screenshots.
   See :doc:`Deployment <_deployment>`.
 * `prism.sh` and `lente.sh` remember their options, and `update` starts Prism/Lente again if it was
   running.  See :ref:`Saved Options <saved-options>` and Migration Guide
+* A Prism gets its Docker image from its Lente, only the root Lente needs internet access.  See
+  :ref:`Prism/Lente Docker Images <prism-image-from-lente>`
 * Lente builds the scripts package for stations on demand, when it is missing or older than
   `public/VERSION`
 * Station Manager user sync matches users by email.  Synced users that are left out of a later
@@ -628,7 +630,7 @@ same time, versions before and after this change don't work together.
      ::
 
          curl -O http://192.168.0.10:6595/prism.sh
-         ./prism.sh update
+         ./prism.sh --server=192.168.0.10 update
          ./prism.sh --server=192.168.0.10 enroll
          ./prism.sh --server=192.168.0.10 --restart=always start
 

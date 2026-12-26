@@ -158,8 +158,8 @@ start () {
     check_start_options
     show_options
     # before the stop, so that a wrong image leaves the running container alone
-    if ! docker image inspect "$opt_image" > /dev/null 2>&1 && ! docker pull "$opt_image"; then
-        fail "docker pull failed, nothing was changed"
+    if ! docker image inspect "$opt_image" > /dev/null 2>&1 && ! get_image; then
+        fail "The image was not downloaded, nothing was changed"
     fi
     remove_container
     run_container || fail "$TITLE did not start, the options were not saved"
@@ -174,9 +174,8 @@ update () {
         check_start_options
     fi
     show_options
-    echo "docker pull $opt_image"
-    if ! docker pull "$opt_image"; then
-        fail "docker pull failed, nothing was changed"
+    if ! get_image; then
+        fail "The image was not downloaded, nothing was changed"
     fi
     remove_container
     if [[ $running == "true" ]]; then
@@ -197,6 +196,10 @@ need_value () {
 # --- end of common ---
 
 verbose_args=()
+
+get_image () {
+    docker pull "$opt_image"
+}
 
 # Lente has no required options
 check_start_options () {

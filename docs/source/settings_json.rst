@@ -155,7 +155,8 @@ Lente Only
      - ``true``
      - The root Lente (``root_authority``) checks Docker Hub for new Prism and Lente versions once a day, and the
        `Station Manager` shows which computers are outdated.  Nothing is installed, and nothing about your site is
-       sent.  Without internet access it shows `not checked`.  ``false`` turns it off
+       sent.  Without internet access it shows `not checked`.  ``false`` turns it off, Docker Hub is then only
+       used when a Prism asks for its image
    * - ``results_bkup_encrypted``
      - ``false``
      - Keep the copies of encrypted results encrypted.  Results that Prism did not encrypt are not encrypted here

@@ -11,6 +11,7 @@ default_restart=no
 default_image=sistemicorp/prismng
 # seconds docker stop waits: an aborted test runs its teardown item first
 STOP_TIMEOUT_SEC=20
+LENTE_PORT=6595
 
 usage () {
   echo "Usage: prism.sh [flags] <command>"
@@ -24,7 +25,7 @@ usage () {
   echo "  enroll                    Enrol this station with Lente, before its first start, or when"
   echo "                            Lente refuses it.  Asks for a code from Lente."
   echo ""
-  echo "  update                    Update the docker image, requires internet connection."
+  echo "  update                    Get the version of Prism that Lente offers, no internet is needed."
   echo "                            Prism is started again if it was running."
   echo ""
   echo "  stop                      Stop Prism"
@@ -36,10 +37,12 @@ usage () {
   echo "                     computer is booted, which is typically used on a node that"
   echo "                     is in actual deployment."
   echo "                     To disable restart, use '--restart=no start'"
-  echo "    --image=, -i     Docker image to use (default $default_image, which is :latest)."
+  echo "    --image=, -i     Docker image to use (default $default_image, the version of Lente)."
   echo "                     A tag holds this computer at that version, for example"
   echo "                     '-i $default_image:<tag> update'"
-  echo "                     '-i latest update' goes back to the latest version."
+  echo "                     '-i latest update' goes back to the version that Lente offers."
+  echo "    --hub            Download from Docker Hub instead of Lente, still the version that Lente"
+  echo "                     offers.  This is not saved."
   echo ""
 }
 
@@ -53,6 +56,13 @@ OS_MACOS=Darwin
 if [[ $OS == "$OS_MACOS" ]]; then
     # the images are amd64 only, Apple silicon runs them with emulation
     export DOCKER_DEFAULT_PLATFORM=linux/amd64
+fi
+
+# where the image that Lente offers is downloaded from: lente or hub
+image_source=lente
+if [[ $OS == "$OS_MACOS" ]]; then
+    # Docker runs in a virtual machine there, it may not reach 127.0.0.1 of the Mac
+    image_source=hub
 fi
 
 # --- common: the same text in prism.sh and lente.sh, each works without the other file ---
@@ -165,8 +175,8 @@ start () {
     check_start_options
     show_options
     # before the stop, so that a wrong image leaves the running container alone
-    if ! docker image inspect "$opt_image" > /dev/null 2>&1 && ! docker pull "$opt_image"; then
-        fail "docker pull failed, nothing was changed"
+    if ! docker image inspect "$opt_image" > /dev/null 2>&1 && ! get_image; then
+        fail "The image was not downloaded, nothing was changed"
     fi
     remove_container
     run_container || fail "$TITLE did not start, the options were not saved"
@@ -181,9 +191,8 @@ update () {
         check_start_options
     fi
     show_options
-    echo "docker pull $opt_image"
-    if ! docker pull "$opt_image"; then
-        fail "docker pull failed, nothing was changed"
+    if ! get_image; then
+        fail "The image was not downloaded, nothing was changed"
     fi
     remove_container
     if [[ $running == "true" ]]; then
@@ -202,6 +211,290 @@ need_value () {
 }
 
 # --- end of common ---
+
+# Gets the image that Lente offers, checks the offer with the site_key of settings.json, and
+# tags it as the default image.  Only needs the Python 3 of Ubuntu 24.04.
+# Docker only pulls from Lente through 127.0.0.1, so this passes the connections on.
+image_of_lente () {
+    if [[ -z $opt_server ]]; then
+        echo "Lente IP address is required flag (--server), it is not saved yet" >&2
+        return 1
+    fi
+    if ! command -v python3 > /dev/null; then
+        echo "python3 is needed to get the image, install it first" >&2
+        return 1
+    fi
+    python3 -I - "$opt_server" "$LENTE_PORT" "$default_image" "$1" << 'PYTHON'
+import asyncio
+import hashlib
+import hmac
+import http.client
+import json
+import re
+import secrets
+import shutil
+import ssl
+import subprocess
+import sys
+import time
+
+SERVER, PORT, IMAGE, SOURCE = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+SOURCE_HUB = "hub"
+PRODUCT = "Prism"
+LOCALHOST = "127.0.0.1"
+SETTINGS_FILE, CERT_FILE = "settings.json", "cert.pem"
+TIMEOUT_S = 15
+MAX_OFFER_BYTES = 64 * 1024
+MAX_WAIT_S = 60
+BLOCK_SIZE = 64 * 1024
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+
+# the same as in site_key.py of Lente and Prism
+KDF_SALT = b"sistemi-prism-lente-site-key"
+KEY_LEN = 32
+SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1, "maxmem": 64 * 1024 * 1024}
+PURPOSE_DEPLOYMENT = b"deployment"
+SITE_KEY_DEMO = "demo-site-key-change-me"
+SITE_KEY_MIN_LEN = 16
+
+# bytes on the disk for each byte of the download: Docker can keep it packed and unpacked
+DISK_FACTOR = 3.5
+UNITS = {"MB": 2 ** 20, "GB": 2 ** 30}
+
+
+class Problem(Exception):
+    pass
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def load_settings():
+    """ settings.json can have comments, and a comma after the last item """
+    string = r'("(?:\\.|[^"\\])*")'
+    try:
+        with open(SETTINGS_FILE) as f:
+            text = f.read()
+        text = re.sub(string + r"|//[^\n]*|/\*.*?\*/", lambda m: m[1] or "", text, flags=re.S)
+        text = re.sub(string + r"|,(?=\s*[}\]])", lambda m: m[1] or "", text)
+        settings = json.loads(text)
+    except (OSError, ValueError) as e:
+        raise Problem(f"{SETTINGS_FILE} can't be read: {e}")
+    if not isinstance(settings, dict):
+        raise Problem(f"{SETTINGS_FILE} is not valid")
+    return settings
+
+
+def deployment_key(settings):
+    site_key = settings.get("site_key")
+    if not isinstance(site_key, str) or len(site_key) < SITE_KEY_MIN_LEN:
+        raise Problem(f"site_key in {SETTINGS_FILE} is missing or too short")
+    if site_key == SITE_KEY_DEMO and not settings.get("demo"):
+        raise Problem(f"site_key in {SETTINGS_FILE} is the demo placeholder, set a real key")
+    if not hasattr(hashlib, "scrypt"):
+        raise Problem("this Python has no scrypt, install another Python 3")
+    master = hashlib.scrypt(site_key.encode(), salt=KDF_SALT, dklen=KEY_LEN, **SCRYPT)
+    # HKDF
+    key = hmac.new(KDF_SALT, master, hashlib.sha256).digest()
+    return hmac.new(key, PURPOSE_DEPLOYMENT + b"\x01", hashlib.sha256).digest()
+
+
+# --- the connection to Lente ---
+
+def cert_hash(settings):
+    """ :return: of the certificate that Lente must have, None without HTTPS """
+    if not settings.get("use_https"):
+        return None
+    try:
+        with open(CERT_FILE) as f:
+            return hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).digest()
+    except (OSError, ValueError) as e:
+        raise Problem(f"use_https is on, but {CERT_FILE} can't be read: {e}")
+
+
+def tls_context():
+    """ Lente has a certificate of its own, its hash is checked instead of its chain """
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+def check_cert(tls, expected):
+    if hashlib.sha256(tls.getpeercert(True)).digest() != expected:
+        raise Problem(f"the certificate of Lente is not the one in {CERT_FILE}")
+
+
+def get(path, expected_cert):
+    """ :return: (status code, Retry-After or None, dict) """
+    if expected_cert:
+        c = http.client.HTTPSConnection(SERVER, PORT, timeout=TIMEOUT_S, context=tls_context())
+    else:
+        c = http.client.HTTPConnection(SERVER, PORT, timeout=TIMEOUT_S)
+    try:
+        c.connect()
+        if expected_cert:
+            check_cert(c.sock, expected_cert)
+        c.request("GET", path)
+        r = c.getresponse()
+        data = r.read(MAX_OFFER_BYTES)
+    except (OSError, http.client.HTTPException) as e:
+        raise Problem(f"Lente at {SERVER} can't be reached: {e or type(e).__name__}")
+    finally:
+        c.close()
+    try:
+        reply = json.loads(data)
+    except ValueError:
+        reply = None
+    return r.status, r.getheader("Retry-After"), reply if isinstance(reply, dict) else {}
+
+
+def get_offer(key, expected_cert):
+    """ Waits while Lente gets the image itself
+    :return: the offer, after its MAC is checked
+    """
+    waiting = False
+    while True:
+        nonce = secrets.token_hex(16)
+        status, retry_after, reply = get(f"/imageOffer?product={PRODUCT}&nonce={nonce}",
+                                         expected_cert)
+        if status == 200:
+            break
+        problem = reply.get("problem", f"status code {status}")
+        if not retry_after or not retry_after.isdecimal():
+            raise Problem(f"Lente has no image: {problem}")
+        if not waiting:
+            say(f"{problem}, waiting...")
+            waiting = True
+        time.sleep(min(int(retry_after), MAX_WAIT_S))
+
+    text, mac = reply.get("offer"), reply.get("mac")
+    if not isinstance(text, str) or not isinstance(mac, str) or not hmac.compare_digest(
+            hmac.new(key, text.encode(), hashlib.sha256).hexdigest().encode(), mac.encode()):
+        raise Problem("the offer of Lente is refused, check that site_key is the same as on Lente")
+    offer = json.loads(text)
+    if (offer["nonce"], offer["product"], offer["repository"]) != (nonce, PRODUCT, IMAGE) \
+            or not DIGEST.fullmatch(offer["digest"]):
+        raise Problem("the offer of Lente is refused, it is not for this request")
+    return offer
+
+
+# --- the download ---
+
+def docker(*args):
+    """ :return: output, None if the command failed """
+    r = subprocess.run(["docker", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def critical_free(settings, total):
+    """ :return: bytes that must stay free, from the Critical rules of the disk_space check """
+    limits = [0]
+    try:
+        check = settings["health_checks"]["disk_space"]
+        for rule in check["rules"] if check.get("enable", True) else []:
+            m = re.fullmatch(r"([\d.]+)\s*(%|MB|GB)", rule.get("free", ""), re.I)
+            if m and rule.get("level", "").upper() == "CRITICAL" and rule.get("enable", True):
+                unit = total / 100 if m[2] == "%" else UNITS[m[2].upper()]
+                limits.append(float(m[1]) * unit)
+    except (KeyError, TypeError, AttributeError, ValueError):
+        pass  # Prism shows what is wrong with the rules
+    return max(limits)
+
+
+def check_disk(settings, size):
+    folder = docker("info", "--format", "{{.DockerRootDir}}")
+    try:
+        disk = shutil.disk_usage(folder or "/")
+    except OSError:
+        disk = shutil.disk_usage("/")
+    needed = size * DISK_FACTOR + critical_free(settings, disk.total)
+    if disk.free < needed:
+        raise Problem(f"not enough free disk space, {disk.free // 10 ** 6} MB of "
+                      f"{int(needed) // 10 ** 6} MB")
+
+
+async def pump(reader, writer):
+    try:
+        while True:
+            data = await reader.read(BLOCK_SIZE)
+            if not data:
+                break
+            writer.write(data)
+            await writer.drain()
+    except OSError:
+        pass
+    finally:
+        writer.close()
+
+
+async def pull(name):
+    """ :return: True if docker pull succeeded """
+    p = await asyncio.create_subprocess_exec("docker", "pull", name, stdin=subprocess.DEVNULL)
+    return await p.wait() == 0
+
+
+async def pull_from_lente(digest, expected_cert):
+    """ :return: name of the image, None if docker pull failed """
+    async def forward(reader, writer):
+        try:
+            up_reader, up_writer = await asyncio.wait_for(asyncio.open_connection(
+                SERVER, PORT, ssl=tls_context() if expected_cert else None), TIMEOUT_S)
+            if expected_cert:
+                check_cert(up_writer.get_extra_info("ssl_object"), expected_cert)
+        except (OSError, asyncio.TimeoutError, Problem) as e:
+            say(f"Lente can't be reached: {e or type(e).__name__}")
+            writer.close()
+            return
+        await asyncio.gather(pump(reader, up_writer), pump(up_reader, writer))
+
+    server = await asyncio.start_server(forward, LOCALHOST, 0)
+    port = server.sockets[0].getsockname()[1]
+    name = f"{LOCALHOST}:{port}/{IMAGE}@{digest}"
+    ok = await pull(name)
+    server.close()
+    return name if ok else None
+
+
+def main():
+    settings = load_settings()
+    expected_cert = cert_hash(settings)
+    offer = get_offer(deployment_key(settings), expected_cert)
+    digest = offer["digest"]
+    say(f"Lente offers {PRODUCT} {offer['version']}, {offer['size'] // 10 ** 6} MB")
+    check_disk(settings, offer["size"])
+    if SOURCE == SOURCE_HUB:
+        name = f"{IMAGE}@{digest}"
+        ok = asyncio.run(pull(name))
+    else:
+        name = asyncio.run(pull_from_lente(digest, expected_cert))
+        ok = name is not None
+    if not ok or docker("tag", name, IMAGE) is None:
+        raise Problem("the download failed" if SOURCE == SOURCE_HUB else
+                      "the download failed, --hub gets the image from Docker Hub instead")
+    if SOURCE != SOURCE_HUB:
+        docker("rmi", name)  # only this name, the port is another one each time
+
+
+try:
+    main()
+except Problem as e:
+    sys.exit(f"ERROR: {e}")
+except KeyboardInterrupt:
+    sys.exit(1)
+PYTHON
+}
+
+# Gets opt_image.  A station with a Lente gets the version that Lente offers, an image that was
+# chosen with --image is from Docker Hub.
+get_image () {
+    if [[ $opt_image != "$default_image" || $opt_server == "none" ]]; then
+        docker pull "$opt_image"
+    else
+        image_of_lente "$image_source"
+    fi
+}
 
 check_start_options () {
     if [[ -z $opt_server ]]; then
@@ -261,6 +554,9 @@ enroll () {
         fail "enroll needs the IP address of Lente (--server)"
     fi
     show_options
+    if ! docker image inspect "$opt_image" > /dev/null 2>&1 && ! get_image; then
+        fail "The image was not downloaded, nothing was changed"
+    fi
     local tty_args=()
     if [[ -t 0 ]]; then
         tty_args=(-t)
@@ -284,6 +580,7 @@ while [ "$#" -gt 0 ]; do
     -s) need_value "$@"; give_option server "$2"; shift 2;;
     -i) need_value "$@"; give_option image "$2"; shift 2;;
 
+    --hub) image_source=hub; shift 1;;
     --restart=*) give_option restart "${1#*=}"; shift 1;;
     --hostname=*) give_option hostname "${1#*=}"; shift 1;;
     --server=*) give_option server "${1#*=}"; shift 1;;
