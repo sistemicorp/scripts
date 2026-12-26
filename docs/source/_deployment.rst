@@ -470,6 +470,21 @@ To go back to the version that Lente offers::
 
 For `lente.sh` this is the latest version on Docker Hub.
 
+Prism, and a Lente that is not the root (`"root_authority": false`), can also replace their own container
+with another version, when an administrator asks for it.  They need access to Docker for it, which `start`
+gives them.  If the new version does not work, the old one is started again.
+
+* While this is in progress `start`, `update` and `enroll` stop with a message.  It takes a few minutes,
+  also after a power cut.
+* `stop` cancels it.  `start` then starts the version from before, or the new one if it was already
+  found to work.
+* The new container has the options of the old one.  The Migration Guide says when a new version needs
+  another `start`.
+* After it, only the new image and the one before it are kept on the computer.
+* `log/image_update.log` in `public` shows what was done.
+* The root Lente is updated with ``./lente.sh update``, and a Lente behind the proxy with
+  ``./proxy.sh update`` and ``./proxy.sh start``.
+
 All tags are listed on Docker Hub.  To start Lente with verbose logging, add `-v` to
 its `start`.
 
@@ -504,6 +519,7 @@ them only once.  An option that you give again replaces the saved one.
 * `start` shows the options it uses, and for each one if it was given, saved or is the default.
 * The options are saved when the command succeeds.  A wrong image, for example, is not saved.
 * `stop` keeps the saved options.
+* When Prism or Lente replaces itself with another version, it changes the saved ``--image``.
 * The file has one `name=value` on each line.  If it is damaged, the scripts say which line and change
   nothing.  Correct it, or delete the file and give all the options again.
 * The file belongs to this computer.  It is not in Git, and Lente does not sync it.

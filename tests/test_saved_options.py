@@ -14,9 +14,11 @@ PUBLIC = Path(__file__).resolve().parents[1] / "public"
 SERVER = "192.168.0.10"
 IMAGE = {"prism": "sistemicorp/prismng", "lente": "sistemicorp/lente"}
 NO_CONTAINER = ""
+SOCKET = "/var/run/docker.sock"
 
 FAKE_DOCKER = """#!/bin/bash
 case "$1 $2" in
+  "ps -aq") [[ $4 == "name=^${UPDATE}_update$" ]] && echo 123; exit 0;;
   "inspect "*) [[ -s running ]] && echo true; exit 0;;
   "image inspect") [[ $3 != "$MISSING_IMAGE" ]]; exit;;
 esac
@@ -209,6 +211,56 @@ def test_no_file_and_no_server(prism, command):
     assert r.docker == []
 
 
+# --- while Prism or Lente replaces itself (a09-lente#129) ---
+
+@pytest.mark.parametrize("command", ["start", "update", "enroll"])
+def test_update_in_progress(helper, command):
+    """[Unhappy] nothing is changed"""
+    if command == "enroll" and helper.name == "lente":
+        pytest.skip("lente.sh has no enroll")
+    helper.run(*helper.required, "start")
+    before = helper.container()
+    r = helper.run("--restart=always", command, UPDATE=helper.name)
+    assert r.rc == 1
+    assert "in progress" in r.err and f"./{helper.name}.sh stop" in r.err
+    assert r.docker == []
+    assert helper.container() == before
+    assert "restart" not in helper.saved.read_text()
+
+
+def test_stop_cancels_the_update(helper):
+    """[Edge] first the update, else it starts the container again"""
+    helper.run(*helper.required, "start")
+    r = helper.run("stop", UPDATE=helper.name)
+    assert r.rc == 0
+    assert r.docker.index(f"rm -f {helper.name}_update") < r.docker.index(f"stop {helper.name}")
+    assert helper.container() == NO_CONTAINER
+
+
+needs_docker = pytest.mark.skipif(not Path(SOCKET).is_socket(), reason="no Docker here")
+
+
+@needs_docker
+def test_prism_gets_the_docker_socket(prism):
+    prism.run(f"--server={SERVER}", "start")
+    assert f"{SOCKET}:{SOCKET}" in prism.container()
+
+
+@needs_docker
+@pytest.mark.parametrize("settings, has_socket", [
+    ('  "root_authority": false,', True),
+    ('{"root_authority":false}', True),
+    ('  "root_authority": true,  // not "false"', False),
+    ('  // "root_authority": false', False),  # [Edge] a comment
+    ("", False),                              # [Edge]
+])
+def test_only_a_downstream_lente_gets_the_docker_socket(tmp_path, settings, has_socket):
+    lente = make_helper(tmp_path, "lente")
+    (tmp_path / "settings.json").write_text(settings)
+    lente.run("start")
+    assert (SOCKET in lente.container()) == has_socket
+
+
 # --- others ---
 
 def test_macos_has_no_linux_options(prism):
@@ -216,7 +268,7 @@ def test_macos_has_no_linux_options(prism):
     prism.fake_command("uname", "#!/bin/bash\necho Darwin\n")
     prism.fake_command("ip", "#!/bin/bash\ntouch ip_used\n")
     assert prism.run(f"--server={SERVER}", "start").rc == 0
-    for linux_only in ("/dev", "dbus", "--privileged", "audio", "HOSTIP"):
+    for linux_only in ("/dev", "dbus", "--privileged", "audio", "HOSTIP", "docker.sock"):
         assert linux_only not in prism.container()
     assert not (prism.saved.parent / "ip_used").exists()
 
@@ -228,6 +280,7 @@ def test_common_part_is_the_same():
     assert prism_sh == lente_sh
 
 
-def test_not_in_git(helper):
-    r = subprocess.run(["git", "check-ignore", "-q", PUBLIC / helper.saved.name], cwd=PUBLIC)
+@pytest.mark.parametrize("name", [".prism_options", ".lente_options", ".update_result.json"])
+def test_not_in_git(name):
+    r = subprocess.run(["git", "check-ignore", "-q", PUBLIC / name], cwd=PUBLIC)
     assert r.returncode == 0

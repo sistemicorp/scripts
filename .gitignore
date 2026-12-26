@@ -31,6 +31,8 @@ public/.env
 # options saved by prism.sh and lente.sh
 public/.prism_options*
 public/.lente_options*
+# the result of an update
+public/.update_result.json*
 # Docker images that Lente serves to its stations
 public/images/
 public/sistemi.lic
