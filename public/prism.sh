@@ -11,7 +11,6 @@ default_restart=no
 default_image=sistemicorp/prismng
 # seconds docker stop waits: an aborted test runs its teardown item first
 STOP_TIMEOUT_SEC=20
-LENTE_PORT=6595
 
 usage () {
   echo "Usage: prism.sh [flags] <command>"
@@ -58,16 +57,17 @@ if [[ $OS == "$OS_MACOS" ]]; then
     export DOCKER_DEFAULT_PLATFORM=linux/amd64
 fi
 
+# --- common: the same text in prism.sh and lente.sh, each works without the other file ---
+
+DOCKER_SOCKET=/var/run/docker.sock
+LENTE_PORT=6595
+
 # where the image that Lente offers is downloaded from: lente or hub
 image_source=lente
 if [[ $OS == "$OS_MACOS" ]]; then
     # Docker runs in a virtual machine there, it may not reach 127.0.0.1 of the Mac
     image_source=hub
 fi
-
-# --- common: the same text in prism.sh and lente.sh, each works without the other file ---
-
-DOCKER_SOCKET=/var/run/docker.sock
 
 fail () {
     echo "$1" >&2
@@ -228,22 +228,16 @@ need_value () {
     fi
 }
 
-# --- end of common ---
-
-# image_of_lente <lente|hub> <tag, or empty for the version that Lente offers>
+# image_of_lente <IP address of Lente> <lente|hub> <tag, or empty for the version that it offers>
 # Checks the offer of Lente with the site_key of settings.json, and tags the image as the default
 # image with the tag.  Only needs the Python 3 of Ubuntu 24.04.
 # Docker only pulls from Lente through 127.0.0.1, so this passes the connections on.
 image_of_lente () {
-    if [[ -z $opt_server ]]; then
-        echo "Lente IP address is required flag (--server), it is not saved yet" >&2
-        return 1
-    fi
     if ! command -v python3 > /dev/null; then
         echo "python3 is needed to get the image, install it first" >&2
         return 1
     fi
-    python3 -I - "$opt_server" "$LENTE_PORT" "$default_image" "$1" "$2" << 'PYTHON'
+    python3 -I - "$TITLE" "$1" "$LENTE_PORT" "$default_image" "$2" "$3" << 'PYTHON'
 import asyncio
 import hashlib
 import hmac
@@ -257,9 +251,8 @@ import subprocess
 import sys
 import time
 
-SERVER, PORT, IMAGE, SOURCE, TAG = sys.argv[1], int(sys.argv[2]), *sys.argv[3:]
+PRODUCT, SERVER, PORT, IMAGE, SOURCE, TAG = *sys.argv[1:3], int(sys.argv[3]), *sys.argv[4:]
 SOURCE_HUB = "hub"
-PRODUCT = "Prism"
 LOCALHOST = "127.0.0.1"
 SETTINGS_FILE, CERT_FILE = "settings.json", "cert.pem"
 TIMEOUT_S = 15
@@ -421,7 +414,7 @@ def critical_free(settings, total):
                 unit = total / 100 if m[2] == "%" else UNITS[m[2].upper()]
                 limits.append(float(m[1]) * unit)
     except (KeyError, TypeError, AttributeError, ValueError):
-        pass  # Prism shows what is wrong with the rules
+        pass  # Prism and Lente show what is wrong with the rules
     return max(limits)
 
 
@@ -508,19 +501,29 @@ except KeyboardInterrupt:
 PYTHON
 }
 
+# Sets image_tag for a version of the default image.  Fails for any other image
+set_image_tag () {
+    image_tag=""
+    if [[ $opt_image =~ ^"$default_image":([A-Za-z0-9._-]+)$ ]]; then
+        image_tag=${BASH_REMATCH[1]}
+    fi
+    [[ -n $image_tag || $opt_image == "$default_image" ]]
+}
+
+# --- end of common ---
+
 # Gets opt_image.  A station with a Lente gets it from Lente, the version that Lente offers or the
 # one of the tag.  Any other image is pulled as it is given.
 get_image () {
-    local tag="" is_ours=yes
-    if [[ $opt_image =~ ^"$default_image":([A-Za-z0-9._-]+)$ ]]; then
-        tag=${BASH_REMATCH[1]}
-    elif [[ $opt_image != "$default_image" ]]; then
-        is_ours=no
-    fi
-    if [[ $is_ours == "no" || $opt_server == "none" || ( -n $tag && $image_source == "hub" ) ]]; then
+    local image_tag
+    if ! set_image_tag || [[ $opt_server == "none" || ( -n $image_tag && $image_source == "hub" ) ]]
+    then
         docker pull "$opt_image"
+    elif [[ -z $opt_server ]]; then
+        echo "Lente IP address is required flag (--server), it is not saved yet" >&2
+        return 1
     else
-        image_of_lente "$image_source" "$tag"
+        image_of_lente "$opt_server" "$image_source" "$image_tag"
     fi
 }
 
