@@ -573,8 +573,8 @@ Migration Guide
 * With `"demo": false` the demo `@here.com` users are deactivated at startup, see
   :ref:`Demo Users and the First Admin <first-admin>`.
 * Prism no longer has a self sign up page, accounts are created by an Admin.
-* With `use_https`, every Prism/Lente computer of a site needs the same `public/cert.pem` and
-  `public/key.pem`.  An upstream Lente needs a certificate from a public certificate authority.
+* With `use_https`, a Lente and the Prisms directly below it need the same `public/cert.pem`.  A Prism gets
+  `public/key.pem` from its Lente.  An upstream Lente needs a certificate from a public certificate authority.
   See :ref:`HTTPS <https>`.
 * Scripts using the `brother_ql` driver without `{"shared": true}` now get one printer per
   channel, and the number of printers must match the other drivers' number of channels.  Add
