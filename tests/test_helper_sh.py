@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
+NO_LENTE = {"prism": ["--server=none"], "lente": []}
 
 
 @pytest.fixture(params=["prism", "lente"])
@@ -34,17 +35,17 @@ def helper(tmp_path, name):
 
 
 def test_update(helper, name):
-    rc, _err, docker = helper("update")
+    rc, _err, docker = helper(*NO_LENTE[name], "update")
     assert rc == 0
     assert docker[0].startswith("pull ")
     assert f"stop {name}" in docker
 
 
-def test_update_pull_failed(helper):
+def test_update_pull_failed(helper, name):
     """[Unhappy] the running container is not touched"""
-    rc, err, docker = helper("update", pull_rc=1)
+    rc, err, docker = helper(*NO_LENTE[name], "update", pull_rc=1)
     assert rc == 1
-    assert "docker pull failed" in err
+    assert "The image was not downloaded" in err
     assert len(docker) == 1 and docker[0].startswith("pull ")
 
 

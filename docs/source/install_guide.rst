@@ -161,6 +161,9 @@ Enrol the station with Lente::
 
     ./prism.sh --server=192.168.0.10 enroll
 
+The first time it gets the Prism image from Lente, this Prism needs no internet access.  Right after
+Lente is installed it waits until Lente has the image itself.
+
 It shows the name of the station and waits for a code.  In the Lente `Station Manager`, under
 `Station Credentials`, press `New Code`, enter that exact name, select the type `Prism`, and press
 `Create`.  Enter the code on the Prism.  See :ref:`Station Enrolment <station-enrolment>`.
@@ -252,6 +255,9 @@ If Something Is Wrong
    * - The page of a new Prism doesn't open
      - `docker logs prism` shows `new station setup failed` and the reason.  Lente can't be reached, the station is not
        enrolled, or `site_key` is not the same as on Lente.
+   * - `prism.sh` shows `The image was not downloaded`
+     - The line before it has the reason.  If the offer of Lente is refused, `site_key` is not the
+       same as on Lente.  If Lente has no image, it needs internet access.
    * - The code is refused
      - It works once, for one hour, and only for the exact name that Prism shows.  Make a new code.
    * - Nobody can log in to a new Prism

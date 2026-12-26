@@ -29,6 +29,12 @@ esac
 exit 0
 """
 
+# prism.sh gets the image of Lente with Python, see test_prism_image.py
+FAKE_PYTHON = """#!/bin/bash
+cat > /dev/null
+docker pull sistemicorp/prismng
+"""
+
 
 def make_helper(tmp_path, name):
     """Object with run(args...) and the state it leaves in tmp_path, the public folder"""
@@ -49,6 +55,7 @@ def make_helper(tmp_path, name):
                                docker=log.read_text().splitlines() if log.exists() else [])
 
     fake_command("docker", FAKE_DOCKER)
+    fake_command("python3", FAKE_PYTHON)
     return SimpleNamespace(
         run=run, name=name, image=IMAGE[name], saved=saved, fake_command=fake_command,
         required=[f"--server={SERVER}"] if name == "prism" else [],
@@ -181,7 +188,7 @@ def test_image_that_does_not_exist(helper, command):
     wrong = f"{helper.image}:wrong"
     r = helper.run(f"--image={wrong}", command, MISSING_IMAGE=wrong)
     assert r.rc == 1
-    assert "docker pull failed" in r.err
+    assert "The image was not downloaded" in r.err
     assert helper.container() == container
     assert not helper.saved.exists() or wrong not in helper.saved.read_text()
 
