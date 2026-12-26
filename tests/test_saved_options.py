@@ -32,7 +32,8 @@ exit 0
 # prism.sh gets the image of Lente with Python, see test_prism_image.py
 FAKE_PYTHON = """#!/bin/bash
 cat > /dev/null
-docker pull sistemicorp/prismng
+tag="${@: -1}"
+docker pull "sistemicorp/prismng${tag:+:$tag}"
 """
 
 
