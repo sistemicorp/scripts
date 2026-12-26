@@ -425,14 +425,15 @@ startup.
 
 .. _prism-image-from-lente:
 
-A Prism gets its image from its Lente, so only the root Lente needs internet access.  The root Lente
-downloads it from Docker Hub, about 400 MB, and keeps it in `public/images`.
+A Prism gets its image from its Lente, so only the root Lente needs internet access.  At its first
+start the root Lente downloads the Prism and the Lente image from Docker Hub, about 650 MB, and keeps
+them in `public/images`.
 
 A downstream Lente gets it from its upstream Lente, once it is enrolled there, and keeps it for its
 own stations.  An interrupted download continues where it stopped.
 
-All Prisms get the same version, the one that the root Lente offers.  A new version on Docker Hub
-does not change it.
+The root Lente has a library of versions.  One of them is released, a Prism gets it unless you ask for
+another one.  A new version on Docker Hub changes nothing.
 
 `update` gets the image, and starts Prism/Lente again with the same options if it was running.  If the
 image can't be downloaded nothing is changed.
@@ -441,29 +442,35 @@ image can't be downloaded nothing is changed.
 `settings.json`, and the Python 3 of Ubuntu.
 
 * While Lente downloads the image itself, `prism.sh` waits.
-* ``--hub`` downloads the same version from Docker Hub instead, for example
-  ``./prism.sh --hub update``.  This is not saved.
+* ``--hub`` downloads from Docker Hub instead, for example ``./prism.sh --hub update``.  Without a tag
+  it is still the version that Lente offers.  This is not saved.
 * A Prism without a Lente, `--server=none`, gets the `latest` image from Docker Hub.
 * If Lente has no image, load one from a file with `docker load`, or get it with
   ``docker pull sistemicorp/prismng``.  `start` uses the image that is on the computer.
 
 `lente.sh` uses the `latest` image from Docker Hub.
 
-All Prisms, and all Lentes, of a deployment should have the same version, other combinations are not
-tested.  To still hold a computer at a version, for example to try it, pass the image with its tag using `--image=` (or `-i`) once.  It is saved, and every later
-`update` and `start` uses it::
+All Prisms and Lentes with the same first two numbers in their version work together, for example all
+0.9.x.  So you can try a new version on one Prism first, and keep a Prism on an older one.
+
+To hold a computer at a version, pass the image with its tag using `--image=` (or `-i`) once.  It is
+saved, and every later `update` and `start` uses it::
 
     ./lente.sh --image=sistemicorp/lente:v0.8.21 update
 
     ./prism.sh --image=sistemicorp/prismng:<tag> update
 
-That image is from Docker Hub.  To go back to the version that Lente offers::
+`prism.sh` gets that version from Lente too, also a downstream Lente, and it needs no internet access.
+If it is not in the library of the root Lente nothing is changed, and it shows which versions are.
+``--hub`` gets it from Docker Hub.  `lente.sh` always uses Docker Hub.
+
+To go back to the version that Lente offers::
 
     ./prism.sh --image=latest update
 
 For `lente.sh` this is the latest version on Docker Hub.
 
-The available tags are listed on Docker Hub.  To start Lente with verbose logging, add `-v` to
+All tags are listed on Docker Hub.  To start Lente with verbose logging, add `-v` to
 its `start`.
 
 One Prism per computer is supported.  Nothing prevents you from running more than one, but the helper

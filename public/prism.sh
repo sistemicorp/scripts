@@ -38,11 +38,11 @@ usage () {
   echo "                     is in actual deployment."
   echo "                     To disable restart, use '--restart=no start'"
   echo "    --image=, -i     Docker image to use (default $default_image, the version of Lente)."
-  echo "                     A tag holds this computer at that version, for example"
+  echo "                     A tag holds this computer at that version, also from Lente, for example"
   echo "                     '-i $default_image:<tag> update'"
   echo "                     '-i latest update' goes back to the version that Lente offers."
-  echo "    --hub            Download from Docker Hub instead of Lente, still the version that Lente"
-  echo "                     offers.  This is not saved."
+  echo "    --hub            Download from Docker Hub instead of Lente.  Without a tag it is still the"
+  echo "                     version that Lente offers.  This is not saved."
   echo ""
 }
 
@@ -212,8 +212,9 @@ need_value () {
 
 # --- end of common ---
 
-# Gets the image that Lente offers, checks the offer with the site_key of settings.json, and
-# tags it as the default image.  Only needs the Python 3 of Ubuntu 24.04.
+# image_of_lente <lente|hub> <tag, or empty for the version that Lente offers>
+# Checks the offer of Lente with the site_key of settings.json, and tags the image as the default
+# image with the tag.  Only needs the Python 3 of Ubuntu 24.04.
 # Docker only pulls from Lente through 127.0.0.1, so this passes the connections on.
 image_of_lente () {
     if [[ -z $opt_server ]]; then
@@ -224,7 +225,7 @@ image_of_lente () {
         echo "python3 is needed to get the image, install it first" >&2
         return 1
     fi
-    python3 -I - "$opt_server" "$LENTE_PORT" "$default_image" "$1" << 'PYTHON'
+    python3 -I - "$opt_server" "$LENTE_PORT" "$default_image" "$1" "$2" << 'PYTHON'
 import asyncio
 import hashlib
 import hmac
@@ -238,7 +239,7 @@ import subprocess
 import sys
 import time
 
-SERVER, PORT, IMAGE, SOURCE = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+SERVER, PORT, IMAGE, SOURCE, TAG = sys.argv[1], int(sys.argv[2]), *sys.argv[3:]
 SOURCE_HUB = "hub"
 PRODUCT = "Prism"
 LOCALHOST = "127.0.0.1"
@@ -351,19 +352,21 @@ def get(path, expected_cert):
 
 
 def get_offer(key, expected_cert):
-    """ Waits while Lente gets the image itself
+    """ Waits while Lente gets the image itself.  With TAG it is for that version
+
     :return: the offer, after its MAC is checked
     """
     waiting = False
     while True:
         nonce = secrets.token_hex(16)
-        status, retry_after, reply = get(f"/imageOffer?product={PRODUCT}&nonce={nonce}",
-                                         expected_cert)
+        status, retry_after, reply = get(
+            f"/imageOffer?product={PRODUCT}&nonce={nonce}&version={TAG}", expected_cert)
         if status == 200:
             break
         problem = reply.get("problem", f"status code {status}")
         if not retry_after or not retry_after.isdecimal():
-            raise Problem(f"Lente has no image: {problem}")
+            raise Problem(f"Lente has no image: {problem}" + (
+                ".  --hub gets it from Docker Hub" if TAG and status == 404 else ""))
         if not waiting:
             say(f"{problem}, waiting...")
             waiting = True
@@ -375,6 +378,7 @@ def get_offer(key, expected_cert):
         raise Problem("the offer of Lente is refused, check that site_key is the same as on Lente")
     offer = json.loads(text)
     if (offer["nonce"], offer["product"], offer["repository"]) != (nonce, PRODUCT, IMAGE) \
+            or TAG and offer["version"] != TAG.removeprefix("v") \
             or not DIGEST.fullmatch(offer["digest"]):
         raise Problem("the offer of Lente is refused, it is not for this request")
     return offer
@@ -470,7 +474,7 @@ def main():
     else:
         name = asyncio.run(pull_from_lente(digest, expected_cert))
         ok = name is not None
-    if not ok or docker("tag", name, IMAGE) is None:
+    if not ok or docker("tag", name, f"{IMAGE}:{TAG}" if TAG else IMAGE) is None:
         raise Problem("the download failed" if SOURCE == SOURCE_HUB else
                       "the download failed, --hub gets the image from Docker Hub instead")
     if SOURCE != SOURCE_HUB:
@@ -486,13 +490,19 @@ except KeyboardInterrupt:
 PYTHON
 }
 
-# Gets opt_image.  A station with a Lente gets the version that Lente offers, an image that was
-# chosen with --image is from Docker Hub.
+# Gets opt_image.  A station with a Lente gets it from Lente, the version that Lente offers or the
+# one of the tag.  Any other image is pulled as it is given.
 get_image () {
-    if [[ $opt_image != "$default_image" || $opt_server == "none" ]]; then
+    local tag="" is_ours=yes
+    if [[ $opt_image =~ ^"$default_image":([A-Za-z0-9._-]+)$ ]]; then
+        tag=${BASH_REMATCH[1]}
+    elif [[ $opt_image != "$default_image" ]]; then
+        is_ours=no
+    fi
+    if [[ $is_ours == "no" || $opt_server == "none" || ( -n $tag && $image_source == "hub" ) ]]; then
         docker pull "$opt_image"
     else
-        image_of_lente "$image_source"
+        image_of_lente "$image_source" "$tag"
     fi
 }
 

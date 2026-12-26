@@ -55,7 +55,9 @@ class FakeLente(ThreadingHTTPServer):
         self.offer = {"product": "Prism", "repository": IMAGE, "number": 1, "version": "0.9.111",
                       "digest": DIGEST, "size": 1000, "files": {}}
         self.busy = []        # Retry-After of the next replies
+        self.missing = False  # the version is not in the library
         self.nonce = None     # None: the one of the request
+        self.asked = []       # version of each request for an offer
         self.requests = []
         threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
 
@@ -64,11 +66,15 @@ class FakeLente(ThreadingHTTPServer):
         self.requests.append(url.path)
         if url.path == "/v2/":
             return 200, {}, {"registry": True}
+        query = parse_qs(url.query)
+        self.asked.append(query.get("version", [""])[0])
+        if self.missing:
+            return 404, {}, {"problem": "Prism is not in the library, it has: 0.9.111"}
         if self.busy:
             retry_after = self.busy.pop(0)
             headers = {} if retry_after is None else {"Retry-After": retry_after}
             return 503, headers, {"problem": "Lente is getting the image"}
-        nonce = self.nonce or parse_qs(url.query)["nonce"][0]
+        nonce = self.nonce or query["nonce"][0]
         text = json.dumps({"nonce": nonce, **self.offer})
         return 200, {}, {"offer": text,
                          "mac": hmac.new(self.key, text.encode(), hashlib.sha256).hexdigest()}
@@ -154,6 +160,25 @@ def test_image_is_here(station, lente, command):
     assert lente.requests == []
 
 
+@pytest.mark.parametrize("command", ["start", "update", "enroll"])
+@pytest.mark.parametrize("tag", ["v0.9.111", "0.9.111"])
+def test_version_from_lente(station, lente, command, tag):
+    """It gets the tag that was given, so that start finds it"""
+    r = station.run(station.server, f"--image={IMAGE}:{tag}", command)
+    assert r.rc == 0, r.err
+    assert lente.asked == [tag]
+    name = r.pulls[0].removeprefix("pull ")
+    assert name.endswith(f"@{DIGEST}") and r.tags == [f"tag {name} {IMAGE}:{tag}"]
+    assert f"image={IMAGE}:{tag}" in station.saved.read_text()
+
+
+def test_back_to_the_version_of_lente(station, lente):
+    station.run(station.server, f"--image={IMAGE}:v0.9.111", "update")
+    r = station.run("--image=latest", "update")
+    assert lente.asked == ["v0.9.111", ""]
+    assert r.tags[0].endswith(f" {IMAGE}")
+
+
 def test_lente_gets_the_image_first(station, lente):
     lente.busy = ["0", "0"]
     r = station.run(station.server, "update")
@@ -226,7 +251,21 @@ def test_site_key_not_valid(station, lente, site_key, text):
     assert lente.requests == []
 
 
+def test_offer_of_another_version(station):
+    """[Unhappy] somebody on the network changed the request, the MAC is right"""
+    assert_refused(station.run(station.server, f"--image={IMAGE}:v0.9.112", "update"),
+                   "not for this request")
+
+
 # --- nothing is changed after an error ---
+
+def test_version_is_not_in_the_library(station, lente):
+    """[Unhappy] says what there is, and does not use Docker Hub by itself"""
+    lente.missing = True
+    r = station.run(station.server, f"--image={IMAGE}:v0.9.1", "update")
+    assert_refused(r, "it has: 0.9.111.  --hub")
+    assert r.pulls == [] and not station.saved.exists()
+
 
 def test_lente_has_no_image(station, lente):
     """[Unhappy] says why, and does not wait"""
@@ -279,16 +318,22 @@ def test_from_docker_hub(station, lente):
 
 
 @pytest.mark.parametrize("args, pulled", [
-    (["--server=none"], IMAGE), ([f"--server={SERVER}", f"--image={IMAGE}:v1"], f"{IMAGE}:v1")])
+    (["--server=none"], IMAGE),
+    (["--server=none", f"--image={IMAGE}:v1"], f"{IMAGE}:v1"),
+    ([f"--server={SERVER}", "--hub", f"--image={IMAGE}:v1"], f"{IMAGE}:v1"),
+    ([f"--server={SERVER}", f"--image={IMAGE}@{DIGEST}"], f"{IMAGE}@{DIGEST}"),
+    ([f"--server={SERVER}", "--image=prism:dev"], "prism:dev")])
 def test_lente_is_not_asked(station, lente, args, pulled):
-    """[Edge] a Prism without a Lente, or held at a version"""
+    """[Edge] a Prism without a Lente, a version from Docker Hub, or another image"""
     assert station.run(*args, "update").pulls == [f"pull {pulled}"]
     assert lente.requests == []
 
 
-def test_macos_uses_docker_hub(station):
+@pytest.mark.parametrize("args, pulled", [([], f"{IMAGE}@{DIGEST}"),
+                                          ([f"--image={IMAGE}:v1"], f"{IMAGE}:v1")])
+def test_macos_uses_docker_hub(station, args, pulled):
     """[Edge] with a fake uname, Docker may not reach 127.0.0.1 of a Mac"""
     uname = station.folder / "bin" / "uname"
     uname.write_text("#!/bin/bash\necho Darwin\n")
     uname.chmod(0o755)
-    assert station.run(station.server, "update").pulls == [f"pull {IMAGE}@{DIGEST}"]
+    assert station.run(station.server, *args, "update").pulls == [f"pull {pulled}"]

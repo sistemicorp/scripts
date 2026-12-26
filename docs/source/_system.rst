@@ -185,7 +185,7 @@ Each script will display a help if run with no arguments,
           enroll                    Enrol this station with Lente, before its first start, or when
                                     Lente refuses it.  Asks for a code from Lente.
 
-          update                    Update the docker image, requires internet connection.
+          update                    Get the version of Prism that Lente offers, no internet is needed.
                                     Prism is started again if it was running.
 
           stop                      Stop Prism
@@ -197,10 +197,12 @@ Each script will display a help if run with no arguments,
                              computer is booted, which is typically used on a node that
                              is in actual deployment.
                              To disable restart, use '--restart=no start'
-            --image=, -i     Docker image to use (default sistemicorp/prismng, which is :latest).
-                             A tag holds this computer at that version, for example
+            --image=, -i     Docker image to use (default sistemicorp/prismng, the version of Lente).
+                             A tag holds this computer at that version, also from Lente, for example
                              '-i sistemicorp/prismng:<tag> update'
-                             '-i latest update' goes back to the latest version.
+                             '-i latest update' goes back to the version that Lente offers.
+            --hub            Download from Docker Hub instead of Lente.  Without a tag it is still the
+                             version that Lente offers.  This is not saved.
 
 
 How to use these scripts in detail is covered in :ref:`_deployment:Deployment` section.
