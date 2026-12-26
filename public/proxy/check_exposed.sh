@@ -122,7 +122,8 @@ expect "upload by GET"               GET "$UPLOAD"     405 -
 expect "enrolment by GET"            GET "$ENROLL"     405 -
 expect "scripts by POST"             POST "$SCRIPTS"   405 -
 expect "images by POST"              POST "$IMAGES"    405 -
-for path in / /docs /openapi.json "$SCRIPTS/" "$IMAGES/" /v2/ /imageOffer /prism.sh /health /login /_nicegui/ \
+for path in / /docs /openapi.json "$SCRIPTS/" "$IMAGES/" /v2/ /imageOffer /install.sh /prism.sh \
+    /cert.pem /key.pem /health /login /_nicegui/ \
     "$PING/" "$UPLOAD/state" "$UPLOAD/x" "$ENROLL/" /station /RESULT/resultbasekeysv1/ping; do
   expect "hidden $path"              GET "$path"       404 -
 done
