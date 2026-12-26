@@ -60,8 +60,8 @@ Prism and Lente
        and delete the accounts, turning it off does not remove them
    * - ``use_https``
      - ``false``
-     - Serve over HTTPS.  Needs `cert.pem` and `key.pem` in `public`, and the same value on Lente and all its
-       stations, see :ref:`HTTPS <https>`
+     - Serve over HTTPS.  Needs `cert.pem` and `key.pem` in `public`, a Prism gets `key.pem` from Lente.  The
+       same value on Lente and all its stations, see :ref:`HTTPS <https>`
    * - ``auto_sync_scripts``
      - ``false``
      - On a Prism: its Lente installs new scripts on it automatically.  On a Lente: it takes new scripts from

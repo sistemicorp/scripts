@@ -104,6 +104,8 @@ screenshots.
 * New Prism stations no longer need a `git clone` of the scripts repo.  Lente serves `prism.sh`,
   and on first start Prism downloads its scripts from Lente.
   See :doc:`Deployment <_deployment>`.
+* `install.sh` installs a Prism or Lente on a new computer.  The Station Manager shows the command for it with
+  a new code.  See :doc:`Installation Guide <install_guide>`
 * `prism.sh` and `lente.sh` remember their options, and `update` starts Prism/Lente again if it was
   running.  See :ref:`Saved Options <saved-options>` and Migration Guide
 * A Prism gets its Docker image from its Lente, only the root Lente needs internet access.  See
@@ -571,8 +573,8 @@ Migration Guide
 * With `"demo": false` the demo `@here.com` users are deactivated at startup, see
   :ref:`Demo Users and the First Admin <first-admin>`.
 * Prism no longer has a self sign up page, accounts are created by an Admin.
-* With `use_https`, every Prism/Lente computer of a site needs the same `public/cert.pem` and
-  `public/key.pem`.  An upstream Lente needs a certificate from a public certificate authority.
+* With `use_https`, a Lente and the Prisms directly below it need the same `public/cert.pem`.  A Prism gets
+  `public/key.pem` from its Lente.  An upstream Lente needs a certificate from a public certificate authority.
   See :ref:`HTTPS <https>`.
 * Scripts using the `brother_ql` driver without `{"shared": true}` now get one printer per
   channel, and the number of printers must match the other drivers' number of channels.  Add

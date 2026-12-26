@@ -77,6 +77,8 @@ Installing Prism/Lente Stations
 Set up Lente first, then add the Prism stations.  A Prism station does not need a copy of
 your scripts repo, it gets the scripts, drivers and license from its Lente.
 
+`install.sh` does all of this, see the :doc:`Installation Guide <install_guide>`.  These are the steps by hand.
+
 .. _deployment-new-prism:
 
 * Prism
@@ -132,8 +134,8 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
     change the git source to be your repo.
   * Use Lente Station management to push your repo to downstream Prism (and/or
     Lente) computers.
-  * Lente serves `public/prism.sh` at `http://<lente>:6595/prism.sh`, for setting up new Prism
-    stations.
+  * Lente serves `install.sh`, `prism.sh` and `cert.pem` from its `public` folder, for example at
+    `http://<lente>:6595/prism.sh`, for setting up new stations.  A Lente behind the proxy does not.
   * use the helper script `public/lente.sh`, run from the `public` folder, with option
     `--restart=always` so that Lente will automatically start on every computer boot up::
 
@@ -141,7 +143,7 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
         ./lente.sh --restart=always start
 
   * the Postgres container must also be set to restart, have its own password, and only be reachable
-    from the Lente computer, see :ref:`Install Lente <install_guide:3. Install Lente>`.
+    from the Lente computer, see :ref:`install_guide:Install Lente by Hand`.
   * Optional: to let an admin update the Lente scripts from GitHub with the Station Manager
     `git pull` button, run `public/git_pull_watcher.sh` on the Lente host, see
     :ref:`Lente Git Pull <lente-git-pull>`.
@@ -162,11 +164,12 @@ Lente is enrolled once, and then keeps its own credential.
     including capitals, for example `station1 Prism` for a computer named `station1`.
   * Pick the type: Prism, Browser or Lente.
   * Copy the code.  It is shown once, works once and lasts 1 hour.
+  * For a Prism or Lente that is not installed yet, it also shows the command that installs it.
 
 * Enter the code on the station
 
-  * A downstream Lente has `Upstream Lente` in its own `Station Manager`, when `result_server_url`
-    is set.  It shows the name to use for the code.
+  * A new downstream Lente is enrolled by `install.sh`.  One that is running has `Upstream Lente` in its
+    own `Station Manager`, when `result_server_url` is set.  It shows the name to use for the code.
   * On a Prism run `prism.sh` with `enroll`, from its `public` folder.  ``--server`` and
     ``--hostname`` are only needed if they are not saved yet, see
     :ref:`Saved Options <saved-options>`.  It shows the name to use for the code, and asks for the
@@ -448,7 +451,11 @@ image can't be downloaded nothing is changed.
 * If Lente has no image, load one from a file with `docker load`, or get it with
   ``docker pull sistemicorp/prismng``.  `start` uses the image that is on the computer.
 
-`lente.sh` uses the `latest` image from Docker Hub.
+`lente.sh update` of the root Lente gets the `latest` image from Docker Hub.  For a downstream Lente it gets
+the version that the Lente above it has released, and needs no internet access.
+
+* The downstream Lente must be running for it.  If it is not, `start` it with the image that it has.
+* ``--hub`` gets it from Docker Hub instead, for example ``./lente.sh --hub update``.  This is not saved.
 
 All Prisms and Lentes with the same first two numbers in their version work together, for example all
 0.9.x.  So you can try a new version on one Prism first, and keep a Prism on an older one.
@@ -460,15 +467,15 @@ saved, and every later `update` and `start` uses it::
 
     ./prism.sh --image=sistemicorp/prismng:<tag> update
 
-`prism.sh` gets that version from Lente too, also a downstream Lente, and it needs no internet access.
-If it is not in the library of the root Lente nothing is changed, and it shows which versions are.
-``--hub`` gets it from Docker Hub.  `lente.sh` always uses Docker Hub.
+`prism.sh`, and `lente.sh` of a downstream Lente, get that version from Lente too, and need no internet
+access.  If it is not in the library of the root Lente nothing is changed, and it shows which versions are.
+``--hub`` gets it from Docker Hub.
 
 To go back to the version that Lente offers::
 
     ./prism.sh --image=latest update
 
-For `lente.sh` this is the latest version on Docker Hub.
+For the root Lente this is the latest version on Docker Hub.
 
 Prism, and a Lente that is not the root (`"root_authority": false`), can also replace their own container
 with another version, when an administrator asks for it.  They need access to Docker for it, which `start`
@@ -561,8 +568,8 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
 * If the watcher gives no result within 5 minutes, a notice asks you to check the log.  The full
   git output of each pull is in `public/.git_pull.log` on the Lente host.
 
-Setup, done once on the Lente host.  The full steps, with commands and troubleshooting, are in
-the comments at the top of `public/git_pull_watcher.sh`.
+`install.sh` sets this up.  To do it by hand, once on the Lente host, the full steps, with commands and
+troubleshooting, are in the comments at the top of `public/git_pull_watcher.sh`.
 
 * The scripts repo remote must use SSH (`git@github.com:OWNER/REPO.git`), check with
   `git remote -v`.
