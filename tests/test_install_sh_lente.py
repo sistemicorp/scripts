@@ -104,7 +104,7 @@ def test_root_lente(computer):
     r = computer.run()
     assert r.rc == 0, r.err
     done = [" ".join(call.split()[:2]) for call in r.calls]
-    assert done == ["sudo hostnamectl", "git clone", "docker pull", "docker run", "docker pull",
+    assert done == ["sudo hostnamectl", "git clone", "docker pull", "docker pull", "docker run",
                     "docker run", "lente.sh --restart=always", "curl https://127.0.0.1:6595/ready",
                     "sudo install", "sudo systemctl", "sudo systemctl", "sudo systemctl"]
 
