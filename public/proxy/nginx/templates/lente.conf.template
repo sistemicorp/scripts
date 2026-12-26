@@ -1,12 +1,14 @@
 # Lente reverse proxy site.  ${VARS} come from .env, the nginx image fills them in.
-# Only the station ping, upload, enrolment and script sync reach Lente, everything else
-# gets 404.
+# Only the station ping, upload, enrolment, script sync and the images for a downstream Lente
+# reach Lente, everything else gets 404.
 
 limit_req_zone $binary_remote_addr zone=stations:10m rate=${PROXY_RATE};
 # a station enrols once, all stations behind one address share this
 limit_req_zone $binary_remote_addr zone=enroll:10m rate=10r/m;
 # a large download, needed once per scripts version, shared as above
 limit_req_zone $binary_remote_addr zone=scripts:10m rate=10r/m;
+# Prism and Lente are about 25 files together, asked for one after the other
+limit_req_zone $binary_remote_addr zone=images:10m rate=30r/m;
 limit_req_status 429;
 
 upstream lente {
@@ -72,7 +74,7 @@ server {
     proxy_set_header X-Forwarded-Proto https;
     proxy_read_timeout 60s;
 
-    # the URI is fixed, so Lente only ever gets these four paths
+    # the URI is fixed, so Lente only ever gets these paths
     location = /result/resultbasekeysv1/ping {
         if ($request_method = OPTIONS) {
             return 204;
@@ -113,6 +115,29 @@ server {
             return 405;
         }
         proxy_pass https://lente/serverScripts;
+    }
+
+    # these two only to an enrolled Lente
+    location = /serverDeployment {
+        limit_req zone=images burst=40 nodelay;
+        client_max_body_size 4k;
+        if ($request_method != GET) {
+            return 405;
+        }
+        proxy_pass https://lente/serverDeployment;
+    }
+
+    location = /serverImages {
+        limit_req zone=images burst=40 nodelay;
+        client_max_body_size 4k;
+        if ($request_method != GET) {
+            return 405;
+        }
+        # up to 122 MB, passed on as it comes instead of written to the disk here
+        proxy_buffering off;
+        # a slow line, the other side continues the file if it is cut off
+        send_timeout 60s;
+        proxy_pass https://lente/serverImages;
     }
 
     location / {

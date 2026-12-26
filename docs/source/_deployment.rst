@@ -426,8 +426,13 @@ startup.
 .. _prism-image-from-lente:
 
 A Prism gets its image from its Lente, so only the root Lente needs internet access.  The root Lente
-downloads it from Docker Hub, about 400 MB, and keeps it in `public/images`.  All Prisms get the same
-version, the one that Lente offers.  A new version on Docker Hub does not change it.
+downloads it from Docker Hub, about 400 MB, and keeps it in `public/images`.
+
+A downstream Lente gets it from its upstream Lente, once it is enrolled there, and keeps it for its
+own stations.  An interrupted download continues where it stopped.
+
+All Prisms get the same version, the one that the root Lente offers.  A new version on Docker Hub
+does not change it.
 
 `update` gets the image, and starts Prism/Lente again with the same options if it was running.  If the
 image can't be downloaded nothing is changed.

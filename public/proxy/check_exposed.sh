@@ -22,9 +22,11 @@ PING=/result/resultbasekeysv1/ping
 UPLOAD=/result/resultbasekeysv1
 ENROLL=/station/enroll
 SCRIPTS=/serverScripts
+DEPLOYMENT=/serverDeployment
+IMAGES=/serverImages
 OTHER_ORIGIN=https://not-allowed.invalid
 TOO_LARGE=10000000000  # bytes, more than any PROXY_MAX_BODY
-LIMIT_TRIES=30         # more enrolments or script downloads than the proxy allows at once
+LIMIT_TRIES=60         # more than the proxy allows at once of any of these
 TIMEOUT_S=10
 NO_REPLY=000           # curl's code when nothing came back
 REFUSED=7 TIMED_OUT=28  # curl's exit codes for a port that is closed or filtered
@@ -96,6 +98,8 @@ expect "enrolment without code"      POST "$ENROLL"    400 allow
 expect "enrolment too large"         POST "$ENROLL"    413 allow --http1.1 \
     -H "Content-Length: $TOO_LARGE" --data-binary x
 expect "scripts without credential"  GET "$SCRIPTS"    403 -
+expect "deployment without credential" GET "$DEPLOYMENT" 403 -
+expect "images without credential"   GET "$IMAGES"     403 -
 
 # rate_limited "name" METHOD path: uses up the requests of this address for the next minute
 rate_limited () {
@@ -110,13 +114,15 @@ rate_limited () {
 }
 rate_limited "enrolment"       POST "$ENROLL"
 rate_limited "script download" GET "$SCRIPTS"
+rate_limited "image download"  GET "$IMAGES"
 
 echo "Nothing else answers"
 expect "ping by GET"                 GET "$PING"       405 -
 expect "upload by GET"               GET "$UPLOAD"     405 -
 expect "enrolment by GET"            GET "$ENROLL"     405 -
 expect "scripts by POST"             POST "$SCRIPTS"   405 -
-for path in / /docs /openapi.json "$SCRIPTS/" /prism.sh /health /login /_nicegui/ \
+expect "images by POST"              POST "$IMAGES"    405 -
+for path in / /docs /openapi.json "$SCRIPTS/" "$IMAGES/" /v2/ /imageOffer /prism.sh /health /login /_nicegui/ \
     "$PING/" "$UPLOAD/state" "$UPLOAD/x" "$ENROLL/" /station /RESULT/resultbasekeysv1/ping; do
   expect "hidden $path"              GET "$path"       404 -
 done

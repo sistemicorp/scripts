@@ -346,14 +346,16 @@ Public Lente Behind a Proxy
 ===========================
 
 Browser stations reach Lente over the internet through a reverse proxy.
-The proxy passes on only the station ping, result upload, enrolment and script sync.
+The proxy passes on only the station ping, result upload, enrolment, script sync, and the Docker
+images for a Lente at a factory.
 Python Prism stations and the Lente web pages stay on the LAN or VPN.
 
 ::
 
-    Browser stations --> CDN --> proxy (80, 443) --> Lente --> Postgres
-    Python Prism     --> LAN or VPN -------------> Lente :6595
-    Lente web pages  --> LAN or VPN -------------> Lente :6595
+    Browser stations   --> proxy (80, 443) --> Lente --> Postgres
+    Lente at a factory --> proxy (80, 443) --> Lente
+    Python Prism       --> LAN or VPN -------> Lente :6595
+    Lente web pages    --> LAN or VPN -------> Lente :6595
 
 The files are in ``public/proxy/``.
 ``proxy.sh`` runs the proxy, Lente and Postgres in Docker, and gets the certificate
@@ -361,12 +363,10 @@ from Let's Encrypt.
 
 You need,
 
-* A domain name for Lente, for example ``lente.example.com``, served through a CDN that
-  passes ports 80 and 443 to the VM.
+* A domain name for Lente, for example ``lente.example.com``, that points at the VM.
 * The origins of your browser station apps, for example ``https://app1.example.com``.
-* Firewall rules that allow ports 80 and 443 only from the CDN's address ranges, and port
-  6595 only from the VPN.  With WireGuard on the VM there is no rule for 6595, see
-  :ref:`lente-wireguard`.
+* Firewall rules that allow ports 80 and 443 from everywhere, and port 6595 only from the VPN.
+  With WireGuard on the VM there is no rule for 6595, see :ref:`lente-wireguard`.
   Use the cloud Firewall, as a firewall on the VM (ufw) does not limit ports that Docker
   opens.
 
@@ -381,8 +381,8 @@ Then,
     ./proxy.sh start
     ./proxy.sh status
 
-``setup`` asks for the domain, an email for Let's Encrypt, the station app origins, the VPN
-address for Python Prism, and the CDN's address ranges.
+``setup`` asks for the domain, an email for Let's Encrypt, the station app origins, and the VPN
+address for Python Prism.  Leave the CDN address ranges empty, see below.
 It makes the site certificate if there is none, see :ref:`https`.
 It lists the :doc:`settings.json <settings_json>` values to change, for example
 ``use_https`` on, ``demo`` off, and ``"postgres"`` as the Postgres ``ip``.
@@ -407,17 +407,20 @@ Add the other users in Account Management.
   Its password is taken from ``settings.json`` when the database is first made.
 * A Lente at a factory can send its results to this Lente, with ``result_server_url`` set
   to ``https://lente.example.com``.
-  Users and scripts are synced to it the same way, so it needs no VPN.
+  Users and scripts are synced to it the same way, and it gets the Docker images for its stations,
+  so it needs no VPN and no access to Docker Hub.
 * Each station is enrolled once, see :ref:`Station Enrolment <station-enrolment>`.
+* A CDN in front of the proxy is not needed.  If your company requires one, enter its address ranges
+  in ``setup``, allow ports 80 and 443 only from these, and add ``--cdn-only`` to the check below.
 
 From a computer outside the VPN, check that only the station paths answer.
 Every line should say PASS.
 
 ::
 
-    ./check_exposed.sh --server <VM address> --cdn-only \
+    ./check_exposed.sh --server <VM address> \
         https://lente.example.com https://app1.example.com
 
-To try the setup on a LAN first, without a domain or CDN, use ``./proxy.sh setup --test``.
+To try the setup on a LAN first, without a domain, use ``./proxy.sh setup --test``.
 It makes a self-signed certificate, so check with
 ``./check_exposed.sh --insecure --resolve <address> ...``.
