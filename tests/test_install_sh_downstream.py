@@ -247,16 +247,30 @@ def test_layer_is_missing(computer, upstream):
     assert r.rc == 1 and "could not be downloaded from the Lente above" in r.err
 
 
-def test_https_needs_a_known_certificate(computer, upstream, tmp_path):
-    """[Unhappy] a Lente with its own certificate, not behind the proxy, gets no code"""
+@pytest.fixture
+def https(upstream, tmp_path):
+    """The Lente above has HTTPS with a certificate for localhost -> (its url, its certificate)"""
     cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
-                    "-subj", "/CN=localhost", "-keyout", key, "-out", cert],
-                   check=True, capture_output=True)
+                    "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+                    "-keyout", key, "-out", cert], check=True, capture_output=True)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert, key)
     upstream.socket = context.wrap_socket(upstream.socket, server_side=True)
-    r = computer.run(address=f"https://localhost:{upstream.server_address[1]}")
+    return f"https://localhost:{upstream.server_address[1]}", cert
+
+
+def test_https_as_behind_the_proxy(computer, https):
+    """The certificate is accepted, as that of a real proxy is"""
+    url, cert = https
+    r = computer.run(address=url, SSL_CERT_FILE=str(cert))
+    assert r.rc == 0, r.err
+    assert computer.settings()["result_server_url"] == url
+
+
+def test_https_needs_a_known_certificate(computer, upstream, https):
+    """[Unhappy] a Lente with its own certificate, not behind the proxy, gets no code"""
+    r = computer.run(address=https[0])
     assert r.rc == 1 and "must be behind the proxy" in r.err
     assert upstream.enrolled == []
 
