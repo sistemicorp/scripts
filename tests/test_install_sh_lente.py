@@ -1,0 +1,218 @@
+"""install.sh --lente installs the root Lente (sistemicorp/a09-lente#132).
+
+As in test_install_sh.py, all commands that change the computer only write what they are asked to do
+to calls.log.  "git clone" makes a small scripts repo, with the settings.json of this one.
+"""
+import json
+import os
+import shutil
+import stat
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from test_install_sh import FAKES, INSTALL_SH, NAME
+
+PUBLIC = INSTALL_SH.parent
+URL = "git@git.example.com:me/scripts.git"
+EMAIL, PASSWORD = "me@example.com", "a-long-password"
+LENTE_SH = """#!/bin/bash
+echo "lente.sh $*" >> "$CALLS"
+echo "restart=always" > .lente_options
+"""
+LENTE_FAKES = {
+    **FAKES,
+    # the arguments, and apart from them the secrets that it gets in another way
+    "docker": """
+[[ $1 == version ]] && exit 0
+[[ $1 == ps && $* == *lente_postgres* ]] && { echo "$DATABASE"; exit 0; }
+[[ $1 == ps || $1 == logs ]] && exit 0
+[[ "$1 $2" == "image inspect" ]] && exit 1
+echo "docker $*" >> "$CALLS"
+[[ $* == *POSTGRES_PASSWORD* ]] && echo "$POSTGRES_PASSWORD" > "$SECRETS/database"
+[[ $* == *add_admin* ]] && cat > "$SECRETS/admin"
+exit 0""",
+    "git": """echo "git $*" >> "$CALLS"
+echo "$GIT_SSH_COMMAND" > "$SECRETS/ssh_command"
+[[ -n $CLONE_FAILS ]] && exit 128
+mkdir -p "$3/.git" && cp -r "$REPO" "$3/public" """,
+    "ssh-keyscan": """echo "$*" > "$SECRETS/scan"
+[[ -z $NO_INTERNET ]] && echo "host ssh-ed25519 AAAA" """,
+    "ssh-keygen": """if [[ $1 == -l ]]; then echo "256 SHA256:abc host (ED25519)"; exit; fi
+echo private > "${!#}"; echo "ssh-ed25519 PUBLIC" > "${!#}.pub" """,
+}
+ACCOUNT = ("y", EMAIL, PASSWORD, PASSWORD)
+CLONE = (URL, "y", "y")  # the address, the fingerprints are right, the key is added
+RESTART, HTTPS, NO_HTTPS = "y", "y", "n"
+
+
+def typed(clone=CLONE, https=HTTPS, account=ACCOUNT):
+    return ("y", NAME, *clone, https, *account, RESTART)
+
+
+@pytest.fixture
+def computer(tmp_path):
+    """A new computer: run(*args, typed=...), and the state it leaves"""
+    bin_dir, calls = tmp_path / "bin", tmp_path / "calls.log"
+    secrets, name_file, repo = tmp_path / "secrets", tmp_path / "name", tmp_path / "repo"
+    for folder in (bin_dir, secrets, repo / "prism"):
+        folder.mkdir(parents=True)
+    for name, text in LENTE_FAKES.items():
+        (bin_dir / name).write_text(f"#!/bin/bash\n{text}\n")
+        (bin_dir / name).chmod(0o755)
+    committed = subprocess.run(["git", "show", "HEAD:public/settings.json"], cwd=PUBLIC,
+                               capture_output=True, check=True).stdout
+    (repo / "settings.json").write_bytes(committed)
+    (repo / "prism" / "api.py").touch()
+    (repo / "lente.sh").write_text(LENTE_SH)
+    (repo / "lente.sh").chmod(0o755)
+    for name in ("git_pull_watcher.sh", "openssl_req.cnf"):
+        shutil.copy(PUBLIC / name, repo)
+    name_file.write_text("ubuntu\n")
+    (tmp_path / "os-release").write_text("ID=ubuntu\n")
+    (tmp_path / "hosts").write_text("127.0.0.1 localhost\n")
+    install_sh = tmp_path / "install.sh"
+    install_sh.write_text(INSTALL_SH.read_text().replace("PAGE_TIMEOUT_S=180", "PAGE_TIMEOUT_S=0")
+                          .replace("rsa:4096", "rsa:2048")  # faster
+                          .replace("=/etc/os", f"={tmp_path}/os")
+                          .replace("=/etc/hosts", f"={tmp_path}/hosts"))
+    home = tmp_path / "home"
+    public = home / "git" / "scripts" / "public"
+
+    def run(*args, typed=typed(), **env):
+        calls.write_text("")
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "CALLS": str(calls),
+               "HOME": str(home), "NAME_FILE": str(name_file), "SECRETS": str(secrets),
+               "REPO": str(repo), **env}
+        r = subprocess.run(["bash", install_sh, *(args or ("--lente",))], env=env, cwd=tmp_path,
+                           input="".join(f"{line}\n" for line in typed), capture_output=True,
+                           text=True, timeout=60)
+        return SimpleNamespace(rc=r.returncode, out=r.stdout, err=r.stderr,
+                               calls=calls.read_text().splitlines())
+
+    return SimpleNamespace(run=run, public=public, home=home, repo=repo,
+                           secret=lambda name: (secrets / name).read_text().rstrip("\n"),
+                           settings=lambda: json.loads((public / "settings.json").read_text()))
+
+
+def _mode(path: Path):
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def test_root_lente(computer):
+    r = computer.run()
+    assert r.rc == 0, r.err
+    done = [" ".join(call.split()[:2]) for call in r.calls]
+    assert done == ["sudo hostnamectl", "git clone", "docker pull", "docker run", "docker pull",
+                    "docker run", "lente.sh --restart=always", "curl https://127.0.0.1:6595/ready",
+                    "sudo install", "sudo systemctl", "sudo systemctl", "sudo systemctl"]
+
+    settings = computer.settings()
+    assert (settings["demo"], settings["root_authority"], settings["use_https"]) == (
+        False, True, True)
+    assert len(settings["site_key"]) >= 32
+    assert settings["max_runners"] == 1  # of the example, not changed
+    assert _mode(computer.public / "settings.json") == 0o600
+    assert _mode(computer.public / "key.pem") == 0o600
+    assert (computer.public / "cert.pem").exists()
+
+
+def test_secrets_are_not_shown(computer):
+    """Not on the screen, and not in the arguments of a command, which all users can see"""
+    r = computer.run()
+    settings = computer.settings()
+    password = settings["postgres"]["resultbasekeysv1"]["pw"]
+    assert computer.secret("database") == password
+    assert computer.secret("admin") == PASSWORD
+    for secret in (password, settings["site_key"], PASSWORD):
+        assert secret not in r.out + r.err + "".join(r.calls)
+
+
+def test_key_of_the_repo(computer):
+    """git_pull_watcher.sh finds the key that was used for the clone"""
+    r = computer.run()
+    assert "ssh-ed25519 PUBLIC" in r.out
+    assert "StrictHostKeyChecking=yes" in computer.secret("ssh_command")
+    ssh = computer.public / ".ssh"
+    assert {path.name for path in ssh.iterdir()} == {"id_ed25519", "id_ed25519.pub", "known_hosts"}
+    assert _mode(ssh) == 0o700
+    assert not (computer.home / "git" / "scripts.ssh").exists()
+
+
+@pytest.mark.parametrize("url, scan", [
+    (URL, "-p 22 git.example.com"),
+    ("ssh://git@git.example.com:2222/me/scripts.git", "-p 2222 git.example.com")])
+def test_git_service(computer, url, scan):
+    """[Edge] another service than GitHub, also on another port"""
+    assert computer.run(typed=typed(clone=("https://x/y.git", url, "y", "y"))).rc == 0
+    assert computer.secret("scan") == scan
+
+
+def test_without_https(computer):
+    r = computer.run(typed=typed(https=NO_HTTPS))
+    assert r.rc == 0, r.err
+    assert computer.settings()["use_https"] is False
+    assert not (computer.public / "cert.pem").exists()
+    assert "curl http://127.0.0.1:6595/ready" in r.calls
+
+
+def test_run_again(computer):
+    """[Edge] keeps the clone, the settings, the certificate, the database and the accounts"""
+    computer.run()
+    kept = [computer.public / name for name in ("settings.json", "cert.pem", "key.pem")]
+    before = [path.read_bytes() for path in kept]
+    r = computer.run(typed=("y", "n"), DATABASE="0123")
+    assert r.rc == 0, r.err
+    assert [path.read_bytes() for path in kept] == before
+    assert "docker start lente_postgres" in r.calls
+    assert not any(call.startswith(("git", "docker run", "sudo hostnamectl")) for call in r.calls)
+    assert "lente.sh start" in r.calls
+
+
+def test_clone_failed(computer):
+    """[Unhappy] the key was not added.  Running it again uses the same key"""
+    r = computer.run(typed=typed(clone=(*CLONE, "n"))[:-6], CLONE_FAILS="1")
+    assert r.rc == 1 and "run this script again when the key is added" in r.err
+    key = computer.home / "git" / "scripts.ssh" / "id_ed25519"
+    key.write_text("the same key")
+    assert computer.run().rc == 0
+    assert (computer.public / ".ssh" / "id_ed25519").read_text() == "the same key"
+
+
+def test_fingerprints_are_wrong(computer):
+    """[Unhappy] somebody on the network answers instead of the Git service"""
+    r = computer.run(typed=typed(clone=(URL, "n")))
+    assert r.rc == 1 and "nothing was sent" in r.err
+    assert not any(call.startswith("git") for call in r.calls)
+
+
+def test_git_service_not_reachable(computer):
+    """[Unhappy]"""
+    r = computer.run(NO_INTERNET="1")
+    assert r.rc == 1 and "git.example.com can't be reached" in r.err
+
+
+def test_another_repo(computer):
+    """[Unhappy] it is not a copy of the scripts repo"""
+    (computer.repo / "prism" / "api.py").unlink()
+    r = computer.run()
+    assert r.rc == 1 and "must be a copy of Sistemi's scripts repo" in r.err
+    assert not any(call.startswith("docker") for call in r.calls)
+
+
+def test_existing_database(computer):
+    """[Edge] Lente is installed again, the database of before is kept"""
+    (computer.home / "lente_postgres_data" / "datadir").mkdir(parents=True)
+    r = computer.run(typed=("y", NAME, *CLONE, HTTPS, "the old password", *ACCOUNT, RESTART))
+    assert r.rc == 0, r.err
+    assert computer.settings()["postgres"]["resultbasekeysv1"]["pw"] == "the old password"
+
+
+def test_passwords_differ(computer):
+    """[Unhappy] asks again"""
+    account = ("y", EMAIL, PASSWORD, "other", EMAIL, PASSWORD, PASSWORD)
+    r = computer.run(typed=typed(account=account))
+    assert r.rc == 0, r.err
+    assert "The passwords are not the same" in r.out
+    assert sum("add_admin" in call for call in r.calls) == 1
