@@ -257,7 +257,8 @@ If Something Is Wrong
        enrolled, or `site_key` is not the same as on Lente.
    * - `prism.sh` shows `The image was not downloaded`
      - The line before it has the reason.  If the offer of Lente is refused, `site_key` is not the
-       same as on Lente.  If Lente has no image, it needs internet access.
+       same as on Lente.  If Lente has no image, it needs internet access, or for a
+       downstream Lente, to be enrolled with its upstream Lente.
    * - The code is refused
      - It works once, for one hour, and only for the exact name that Prism shows.  Make a new code.
    * - Nobody can log in to a new Prism

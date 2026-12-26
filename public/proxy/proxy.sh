@@ -75,7 +75,7 @@ setup () {
   [[ -f $ENV_FILE ]] && { set -a; source "$ENV_FILE"; set +a; }
 
   echo "Enter to keep the value in [brackets]."
-  ask LENTE_DOMAIN "Public name of Lente, its DNS points at the CDN" "lente.example.com"
+  ask LENTE_DOMAIN "Public name of Lente, its DNS points at this server" "lente.example.com"
   if [[ $test_mode == 0 ]]; then
     ask LETSENCRYPT_EMAIL "Email for Let's Encrypt certificate notices" ""
   fi
@@ -83,7 +83,9 @@ setup () {
   ask LENTE_LAN_IP "LAN or VPN address for Python Prism and admins" \
       "$(hostname -I | awk '{print $1}')"
   ask CDN_RANGES "CDN address ranges, space separated, empty for no CDN" ""
-  ask CDN_IP_HEADER "CDN header with the client address" "X-Forwarded-For"
+  if [[ -n $CDN_RANGES ]]; then
+    ask CDN_IP_HEADER "CDN header with the client address" "X-Forwarded-For"
+  fi
   ask LENTE_IMAGE "Lente Docker image" "$DEFAULT_IMAGE"
 
   cat > "$ENV_FILE" <<EOF
@@ -93,7 +95,7 @@ LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-}"
 CORS_ORIGINS="$CORS_ORIGINS"
 LENTE_LAN_IP="$LENTE_LAN_IP"
 CDN_RANGES="$CDN_RANGES"
-CDN_IP_HEADER="$CDN_IP_HEADER"
+CDN_IP_HEADER="${CDN_IP_HEADER:-X-Forwarded-For}"
 LENTE_IMAGE="$LENTE_IMAGE"
 PROXY_TEST=$test_mode
 # limits, per client address
@@ -124,7 +126,7 @@ EOF
         -out "$live/fullchain.pem" -keyout "$live/privkey.pem" 2> /dev/null
     echo "Made a self-signed test certificate for $LENTE_DOMAIN"
   else
-    echo "Getting the Let's Encrypt certificate, port 80 must be reachable through the CDN"
+    echo "Getting the Let's Encrypt certificate, port 80 must be reachable from the internet"
     helper generate > /dev/null
     compose run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone \
         -d "$LENTE_DOMAIN" -m "$LETSENCRYPT_EMAIL" --agree-tos -n
