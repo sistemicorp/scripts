@@ -1,11 +1,24 @@
 #!/bin/bash
-# Installs Prism on this computer, see the Installation Guide of the docs.
+# Installs Prism or Lente on this computer, see the Installation Guide of the docs.
 
 LENTE_PORT=6595
 PRISM_PORT=6590
 PRISM_DIR="$HOME/prism/public"
+SCRIPTS_REPO_DIR="$HOME/git/scripts"
+ROOT_LENTE_DIR="$SCRIPTS_REPO_DIR/public"
+# the key for the scripts repo, until there is a clone to put it in
+REPO_KEY_DIR="$SCRIPTS_REPO_DIR.ssh"
+REPO_KEY=id_ed25519
+WATCHER_SERVICE=lente-git-pull-watcher.service
+SYSTEMD_DIR=/etc/systemd/system
+POSTGRES_CONTAINER=lente_postgres
+POSTGRES_IMAGE=postgres:16
+POSTGRES_DIR="$HOME/lente_postgres_data"
+LENTE_IMAGE=sistemicorp/lente
+CERT_DAYS=3650
 SETTINGS_FILE=settings.json
 PRISM_OPTIONS_FILE=.prism_options
+LENTE_OPTIONS_FILE=.lente_options
 DOCKER_INSTALL_URL=https://get.docker.com
 OS_RELEASE_FILE=/etc/os-release
 HOSTS_FILE=/etc/hosts
@@ -16,9 +29,11 @@ IN_DOCKER_GROUP=${INSTALL_IN_DOCKER_GROUP:-}
 
 usage () {
   echo "Usage: bash install.sh [--name=<computer name>] <address of Lente>"
+  echo "       bash install.sh [--name=<computer name>] --lente"
   echo ""
-  echo "Installs Prism on this computer, in $PRISM_DIR.  Run it from the account that will"
-  echo "have the files, not as root.  It can be run again, it keeps what is already there."
+  echo "The first one installs Prism in $PRISM_DIR, the second one the root Lente with your"
+  echo "scripts repo in $SCRIPTS_REPO_DIR.  Run it from the account that will have the files, not"
+  echo "as root.  It can be run again, it keeps what is already there."
   echo ""
   echo "  <address of Lente>  for example 192.168.0.10, or https://192.168.0.10 if Lente uses HTTPS"
   echo "  --name=             new name of this computer, it is asked for if not given"
@@ -84,7 +99,8 @@ check_computer () {
 install_packages () {
     local name missing=()
     for name in "$@"; do
-        command -v "$name" > /dev/null || missing+=("$name")
+        # <command>=<package>, if the package has another name
+        command -v "${name%%=*}" > /dev/null || missing+=("${name#*=}")
     done
     if [[ ${#missing[@]} == 0 ]]; then
         return
@@ -115,7 +131,7 @@ install_docker () {
             rm -f "$script"
             fail "Docker is not installed, and $DOCKER_INSTALL_URL can't be reached.
 Connect this computer to the internet and run this script again.  After Docker is installed
-Prism needs no internet."
+a Prism needs no internet."
         fi
         as_root "install Docker" sh "$script"
         rm -f "$script"
@@ -135,15 +151,17 @@ is_valid_name () {
 set_computer_name () {
     local current name=$1
     current=$(hostname)
-    if [[ -n $(docker ps -aq --filter "name=^(prism|lente)$") || -e $PRISM_OPTIONS_FILE ]]; then
+    if [[ -n $(docker ps -aq --filter "name=^(prism|lente)$") \
+            || -e "$PRISM_DIR/$PRISM_OPTIONS_FILE" \
+            || -e "$ROOT_LENTE_DIR/$LENTE_OPTIONS_FILE" ]]; then
         if [[ -n $name && $name != "$current" ]]; then
-            fail "this computer is already installed as $current.  To rename it, see Station Enrolment
-in the docs"
+            fail "this computer is already installed as $current.  To rename it,
+see Station Enrolment in the docs"
         fi
         return
     fi
     if [[ -z $name ]]; then
-        ask name "Name of this computer, Lente will know it by this name" "$current"
+        ask name "Name of this computer, it can't be changed easily later" "$current"
     fi
     if ! is_valid_name "$name"; then
         fail "'$name' can't be the name of a computer, use letters, digits and -"
@@ -157,10 +175,15 @@ in the docs"
     fi
 }
 
-# --- files from Lente ---
+# --- settings and files ---
 
-# Run with the site_key on stdin.  Only needs the Python 3 of Ubuntu 24.04.
-FILES_FROM_LENTE=$(cat << 'PYTHON'
+# python_action <action> <arguments...>: secrets are on stdin, so they are not in the process list.
+# Only needs the Python 3 of Ubuntu 24.04.
+python_action () {
+    python3 -I -c "$ACTIONS" "$@"
+}
+
+ACTIONS=$(cat << 'PYTHON'
 import hashlib
 import hmac
 import http.client
@@ -172,7 +195,7 @@ import ssl
 import sys
 import time
 
-SCHEME, SERVER, PORT, SETTINGS_FILE = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+SETTINGS_FILE = "settings.json"
 PRODUCT = "Prism"
 PRISM_SH, CERT_FILE = "prism.sh", "cert.pem"
 HTTPS = "https"
@@ -187,6 +210,11 @@ KEY_LEN = 32
 SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1, "maxmem": 64 * 1024 * 1024}
 PURPOSE_DEPLOYMENT = b"deployment"
 SITE_KEY_MIN_LEN = 16
+SITE_KEY_DEMO = "demo-site-key-change-me"
+SECRET_BYTES = 24
+
+DATABASE = "resultbasekeysv1"
+DATABASE_USER, LOCALHOST = "postgres", "127.0.0.1"
 
 NEW_SETTINGS = {
     "demo": False,
@@ -223,6 +251,13 @@ def load_settings():
     return settings
 
 
+def is_configured(settings):
+    """ :return: False for the example of the scripts repo """
+    site_key = (settings or {}).get("site_key")
+    return isinstance(site_key, str) and len(site_key) >= SITE_KEY_MIN_LEN \
+        and site_key != SITE_KEY_DEMO
+
+
 def deployment_key(site_key):
     if not isinstance(site_key, str) or len(site_key) < SITE_KEY_MIN_LEN:
         raise Problem(f"the site_key must have at least {SITE_KEY_MIN_LEN} characters")
@@ -232,30 +267,31 @@ def deployment_key(site_key):
     return hmac.new(key, PURPOSE_DEPLOYMENT + b"\x01", hashlib.sha256).digest()
 
 
-def get(path):
+def get(lente, path):
     """ The certificate is not checked here, all that is used is checked with the site_key
 
     :return: (status code, Retry-After or None, bytes)
     """
-    if SCHEME == HTTPS:
+    scheme, server, port = lente
+    if scheme == HTTPS:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
-        c = http.client.HTTPSConnection(SERVER, PORT, timeout=TIMEOUT_S, context=context)
+        c = http.client.HTTPSConnection(server, port, timeout=TIMEOUT_S, context=context)
     else:
-        c = http.client.HTTPConnection(SERVER, PORT, timeout=TIMEOUT_S)
+        c = http.client.HTTPConnection(server, port, timeout=TIMEOUT_S)
     try:
         c.request("GET", path)
         r = c.getresponse()
         return r.status, r.getheader("Retry-After"), r.read(MAX_FILE_BYTES)
     except (OSError, http.client.HTTPException) as e:
-        hint = "" if SCHEME == HTTPS else f".  If it uses HTTPS, give https://{SERVER}"
-        raise Problem(f"Lente at {SERVER} can't be reached: {e or type(e).__name__}{hint}")
+        hint = "" if scheme == HTTPS else f".  If it uses HTTPS, give https://{server}"
+        raise Problem(f"Lente at {server} can't be reached: {e or type(e).__name__}{hint}")
     finally:
         c.close()
 
 
-def get_offer(key):
+def get_offer(lente, key):
     """ Waits while Lente gets the image itself
 
     :return: the offer, after its MAC is checked
@@ -263,7 +299,7 @@ def get_offer(key):
     waiting = False
     while True:
         nonce = secrets.token_hex(16)
-        status, retry_after, data = get(f"/imageOffer?product={PRODUCT}&nonce={nonce}")
+        status, retry_after, data = get(lente, f"/imageOffer?product={PRODUCT}&nonce={nonce}")
         try:
             reply = json.loads(data)
         except ValueError:
@@ -290,9 +326,9 @@ def get_offer(key):
     return offer
 
 
-def get_file(name, offer):
+def get_file(lente, name, offer):
     """ :return: bytes, checked with the offer """
-    status, _retry, data = get(f"/{name}")
+    status, _retry, data = get(lente, f"/{name}")
     if status != 200:
         raise Problem(f"Lente has no {name}, status code {status}")
     if hashlib.sha256(data).hexdigest() != offer["files"].get(name):
@@ -308,31 +344,73 @@ def write(name, data, mode):
     os.replace(new, name)
 
 
-def main():
+def read_secret():
+    return sys.stdin.readline().rstrip("\n")
+
+
+def write_settings(settings):
+    write(SETTINGS_FILE, json.dumps(settings, indent=2).encode() + b"\n", SECRET_MODE)
+
+
+# --- the actions ---
+
+def prism_files(scheme, server, port):
+    """ prism.sh, cert.pem and the settings of a Prism, the site_key is on stdin """
+    lente = (scheme, server, int(port))
     settings = load_settings()
-    site_key = settings.get("site_key") if settings else sys.stdin.readline().rstrip("\n")
-    offer = get_offer(deployment_key(site_key))
+    site_key = settings.get("site_key") if settings else read_secret()
+    offer = get_offer(lente, deployment_key(site_key))
     use_https = offer["use_https"]
-    if use_https != (SCHEME == HTTPS):
+    if use_https != (scheme == HTTPS):
         raise Problem(f"Lente {'uses' if use_https else 'does not use'} HTTPS, give its address as "
-                      f"{HTTPS if use_https else 'http'}://{SERVER}")
+                      f"{HTTPS if use_https else 'http'}://{server}")
     if settings and bool(settings.get("use_https")) != use_https:
         raise Problem(f"use_https in {SETTINGS_FILE} must be {json.dumps(use_https)}, as on Lente")
 
-    files = [(PRISM_SH, get_file(PRISM_SH, offer), SCRIPT_MODE)]
+    files = [(PRISM_SH, get_file(lente, PRISM_SH, offer), SCRIPT_MODE)]
     if use_https:
-        files.append((CERT_FILE, get_file(CERT_FILE, offer), FILE_MODE))
-    if settings is None:
-        text = json.dumps({"site_key": site_key, "use_https": use_https, **NEW_SETTINGS}, indent=2)
-        files.append((SETTINGS_FILE, text.encode() + b"\n", SECRET_MODE))
+        files.append((CERT_FILE, get_file(lente, CERT_FILE, offer), FILE_MODE))
     for file in files:
         write(*file)
-    if settings is not None:
+    if settings is None:
+        write_settings({"site_key": site_key, "use_https": use_https, **NEW_SETTINGS})
+    else:
         os.chmod(SETTINGS_FILE, SECRET_MODE)
 
 
+def configured():
+    """ Fails if the settings are still the example of the scripts repo """
+    if not is_configured(load_settings()):
+        sys.exit(1)
+
+
+def root_settings(use_https):
+    """ The settings of a new root Lente, with those of the example that are not changed here.
+    The password of a database that is already there is on stdin, empty for a new one
+    """
+    write_settings({
+        **NEW_SETTINGS, **(load_settings() or {}),
+        "demo": False,
+        "site_key": secrets.token_urlsafe(SECRET_BYTES),
+        "use_https": use_https == "y",
+        "root_authority": True,
+        "result_server_url": None,
+        "postgres": {DATABASE: {"user": DATABASE_USER, "ip": LOCALHOST,
+                                "pw": read_secret() or secrets.token_urlsafe(SECRET_BYTES)}}})
+
+
+def database_password():
+    print(load_settings()["postgres"][DATABASE]["pw"])
+
+
+def scheme():
+    print(HTTPS if load_settings().get("use_https") else "http")
+
+
+ACTIONS = {action.__name__: action
+           for action in (prism_files, configured, root_settings, database_password, scheme)}
 try:
-    main()
+    ACTIONS[sys.argv[1]](*sys.argv[2:])
 except (Problem, OSError) as e:
     sys.exit(f"ERROR: {e}")
 except KeyboardInterrupt:
@@ -348,11 +426,23 @@ files_from_lente () {
     fi
     # printf is part of bash, so the key is not in the process list
     printf '%s\n' "$site_key" \
-        | python3 -I -c "$FILES_FROM_LENTE" "$1" "$2" "$LENTE_PORT" "$SETTINGS_FILE" \
+        | python_action prism_files "$1" "$2" "$LENTE_PORT" \
         || fail "Prism is not installed, nothing in $PWD was changed"
 }
 
-# --- Prism ---
+# --- Prism and Lente ---
+
+# ask_restart <title> <options file>: sets restart_args, empty if it is saved
+ask_restart () {
+    restart_args=()
+    if ! grep -qs '^restart=' "$2"; then
+        if ask_yes "Start $1 every time this computer starts?" y; then
+            restart_args=(--restart=always)
+        else
+            restart_args=(--restart=no)
+        fi
+    fi
+}
 
 # wait_for_page <title> <url> <container>
 wait_for_page () {
@@ -367,20 +457,16 @@ wait_for_page () {
     done
 }
 
+# --- Prism ---
+
 install_prism () {
-    local scheme=$1 server=$2 name=$3 start_args=()
+    local scheme=$1 server=$2 name=$3 restart_args
     say "Prism, in $PRISM_DIR"
     mkdir -p "$PRISM_DIR" && cd "$PRISM_DIR" || fail "$PRISM_DIR can't be used"
     files_from_lente "$scheme" "$server"
     set_computer_name "$name"
 
-    if ! grep -qs '^restart=' "$PRISM_OPTIONS_FILE"; then
-        if ask_yes "Start Prism every time this computer starts?" y; then
-            start_args=(--restart=always)
-        else
-            start_args=(--restart=no)
-        fi
-    fi
+    ask_restart Prism "$PRISM_OPTIONS_FILE"
 
     say "Enrolment with Lente"
     if ! grep -qsFx "server=$server" "$PRISM_OPTIONS_FILE" \
@@ -390,7 +476,7 @@ install_prism () {
     fi
 
     say "Starting Prism"
-    ./prism.sh "${start_args[@]}" start || fail "Prism did not start"
+    ./prism.sh "${restart_args[@]}" start || fail "Prism did not start"
     wait_for_page Prism "$scheme://127.0.0.1:$PRISM_PORT/" prism
     say "Prism is installed"
     echo "It runs at $scheme://127.0.0.1:$PRISM_PORT"
@@ -398,12 +484,212 @@ install_prism () {
     echo "'$(hostname) Prism' and press 'Sync Users'."
 }
 
+# --- the root Lente ---
+
+# set_repo_host <url>: sets repo_host and repo_port, fails if it is not an SSH address
+set_repo_host () {
+    repo_port=22
+    if [[ $1 =~ ^ssh://([A-Za-z0-9._-]+@)?([A-Za-z0-9.-]+)(:([0-9]+))?/[^[:space:]]+$ ]]; then
+        repo_host=${BASH_REMATCH[2]}
+        repo_port=${BASH_REMATCH[4]:-22}
+    elif [[ $1 =~ ^[A-Za-z0-9._-]+@([A-Za-z0-9.-]+):[^[:space:]]+$ ]]; then
+        repo_host=${BASH_REMATCH[1]}
+    else
+        return 1
+    fi
+}
+
+# A clone of the scripts repo, with a key that is only for this repo.  git_pull_watcher.sh uses
+# the same key
+clone_scripts_repo () {
+    if [[ -e "$SCRIPTS_REPO_DIR/.git" ]]; then
+        echo "$SCRIPTS_REPO_DIR is already there"
+        return
+    fi
+    local url repo_host repo_port known_hosts="$REPO_KEY_DIR/known_hosts"
+    while true; do
+        ask url "SSH address of your scripts repo" "git@github.com:<owner>/scripts.git"
+        set_repo_host "$url" && break
+        echo "'$url' is not an SSH address, for example git@github.com:my-company/scripts.git"
+    done
+
+    mkdir -p "$REPO_KEY_DIR" && chmod 700 "$REPO_KEY_DIR" || fail "$REPO_KEY_DIR can't be used"
+    if [[ ! -e "$REPO_KEY_DIR/$REPO_KEY" ]]; then
+        ssh-keygen -q -t ed25519 -N "" -C "lente-git-pull@$(hostname)" \
+            -f "$REPO_KEY_DIR/$REPO_KEY" || fail "no SSH key could be made"
+    fi
+    if ! ssh-keyscan -p "$repo_port" "$repo_host" 2> /dev/null > "$known_hosts" \
+            || [[ ! -s $known_hosts ]]; then
+        fail "$repo_host can't be reached"
+    fi
+    chmod 600 "$known_hosts"
+    echo "The fingerprints of $repo_host, compare them with those on its web site:"
+    ssh-keygen -l -f "$known_hosts"
+    ask_yes "Are they the same?" n || fail "stopped, nothing was sent to $repo_host"
+
+    echo ""
+    echo "Add this key to the repo.  On GitHub: Settings, Deploy keys, Add deploy key, without"
+    echo "write access."
+    echo ""
+    cat "$REPO_KEY_DIR/$REPO_KEY.pub"
+    echo ""
+    local ssh_command="ssh -i '$REPO_KEY_DIR/$REPO_KEY' -o UserKnownHostsFile='$known_hosts'"
+    ssh_command+=" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+    while true; do
+        ask_yes "Is the key added?" y || fail "run this script again when the key is added"
+        GIT_SSH_COMMAND=$ssh_command git clone "$url" "$SCRIPTS_REPO_DIR" && break
+    done
+}
+
+# The files of a clone that Lente needs, and the key in the place where git_pull_watcher.sh has it
+check_clone () {
+    local file
+    for file in lente.sh git_pull_watcher.sh "$SETTINGS_FILE" prism/api.py; do
+        if [[ ! -e "$ROOT_LENTE_DIR/$file" ]]; then
+            fail "$ROOT_LENTE_DIR has no $file, the repo must be a copy of Sistemi's scripts repo"
+        fi
+    done
+    if [[ -e "$REPO_KEY_DIR/$REPO_KEY" && ! -e "$ROOT_LENTE_DIR/.ssh" ]]; then
+        mv "$REPO_KEY_DIR" "$ROOT_LENTE_DIR/.ssh" || fail "the SSH key could not be moved"
+    fi
+}
+
+make_certificate () {
+    if [[ -e cert.pem && -e key.pem ]]; then
+        return
+    fi
+    (umask 077 && openssl req -x509 -newkey rsa:4096 -nodes -out cert.pem -keyout key.pem \
+        -days "$CERT_DAYS" -config openssl_req.cnf 2> /dev/null) && chmod 644 cert.pem \
+        || fail "the certificate could not be made"
+    echo "Made cert.pem and key.pem, the browser asks you to accept the certificate"
+}
+
+# The settings of a new root Lente.  Those of an installed one are not changed
+make_root_settings () {
+    local use_https=n db_password=""
+    if python_action configured; then
+        echo "$SETTINGS_FILE is already made, it is not changed"
+        chmod 600 "$SETTINGS_FILE"
+        return
+    fi
+    ask_yes "Use HTTPS, so that passwords and results are encrypted on the network?" y \
+        && use_https=y
+    if [[ -e "$POSTGRES_DIR/datadir" ]]; then
+        echo "There is a database in $POSTGRES_DIR already."
+        ask_secret db_password "Its password, it is not shown"
+        [[ -n $db_password ]] || fail "the password of the database is needed"
+    fi
+    printf '%s\n' "$db_password" | python_action root_settings "$use_https" \
+        || fail "$SETTINGS_FILE could not be written"
+}
+
+start_postgres () {
+    if [[ -n $(docker ps -aq --filter "name=^$POSTGRES_CONTAINER$") ]]; then
+        docker start "$POSTGRES_CONTAINER" > /dev/null || fail "the database did not start"
+        return
+    fi
+    local password
+    password=$(python_action database_password) || fail "no database password in $SETTINGS_FILE"
+    mkdir -p "$POSTGRES_DIR"
+    if ! docker image inspect "$POSTGRES_IMAGE" > /dev/null 2>&1; then
+        docker pull "$POSTGRES_IMAGE" \
+            || fail "$POSTGRES_IMAGE could not be downloaded, it needs internet access"
+    fi
+    # without a value docker takes it from the environment, so it is not in the process list
+    POSTGRES_PASSWORD=$password docker run --name "$POSTGRES_CONTAINER" --restart=always \
+        -p 127.0.0.1:5432:5432 -v "$POSTGRES_DIR/datadir:/var/lib/postgresql/data" \
+        -e POSTGRES_PASSWORD -d "$POSTGRES_IMAGE" > /dev/null \
+        || fail "the database did not start.  Is another Postgres on port 5432?"
+}
+
+# The first admin account, so that the demo accounts are never needed
+add_admin () {
+    local default=n email password again
+    [[ -e $LENTE_OPTIONS_FILE ]] || default=y
+    ask_yes "Add an admin account?" "$default" || return 0
+    while true; do
+        ask email "Email of the admin" ""
+        ask_secret password "Password, at least 12 characters"
+        ask_secret again "Same password again"
+        if [[ $password != "$again" ]]; then
+            echo "The passwords are not the same"
+        elif printf '%s\n' "$password" | docker run --rm -i --entrypoint python \
+                -v "$PWD:/app/public" "$LENTE_IMAGE" -m web_app.common.add_admin "$email"; then
+            return
+        fi
+    done
+}
+
+# git_pull_watcher.sh as a service, for the "git pull" button of the Station Manager
+install_watcher () {
+    local unit
+    unit=$(mktemp)
+    cat > "$unit" << UNIT
+[Unit]
+Description=Lente Git Pull Watcher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$(id -un)
+WorkingDirectory=$SCRIPTS_REPO_DIR
+ExecStart=$ROOT_LENTE_DIR/git_pull_watcher.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    as_root "add the git pull service" install -m 644 "$unit" "$SYSTEMD_DIR/$WATCHER_SERVICE"
+    rm -f "$unit"
+    as_root "find the new service" systemctl daemon-reload
+    as_root "start it now and with the computer" systemctl enable "$WATCHER_SERVICE"
+    as_root "start it" systemctl restart "$WATCHER_SERVICE"
+}
+
+install_root_lente () {
+    local scheme restart_args
+    set_computer_name "$1"
+    say "Your scripts repo, in $SCRIPTS_REPO_DIR"
+    clone_scripts_repo
+    check_clone
+    cd "$ROOT_LENTE_DIR" || fail "$ROOT_LENTE_DIR can't be used"
+
+    say "Settings and database"
+    make_root_settings
+    scheme=$(python_action scheme) || fail "$SETTINGS_FILE can't be used"
+    [[ $scheme == "http" ]] || make_certificate
+    start_postgres
+
+    say "Lente"
+    if ! docker image inspect "$LENTE_IMAGE" > /dev/null 2>&1; then
+        docker pull "$LENTE_IMAGE" || fail "$LENTE_IMAGE could not be downloaded"
+    fi
+    add_admin
+    ask_restart Lente "$LENTE_OPTIONS_FILE"
+    ./lente.sh "${restart_args[@]}" start || fail "Lente did not start"
+    wait_for_page Lente "$scheme://127.0.0.1:$LENTE_PORT/ready" lente
+    install_watcher
+
+    say "Lente is installed"
+    echo "It runs at $scheme://127.0.0.1:$LENTE_PORT"
+    echo "To do:"
+    echo "- Give this computer a fixed IP address"
+    echo "- Save your license file as $ROOT_LENTE_DIR/sistemi.lic"
+    echo "- Keep the site_key in your password manager, every computer needs it.  To see it:"
+    echo "    grep site_key $ROOT_LENTE_DIR/$SETTINGS_FILE"
+    echo "- For each Prism make a code in the Station Manager, with 'New Code'.  It also shows the"
+    echo "  command to install it."
+}
+
 main () {
-    local args=("$@") name="" address="" scheme=http
+    local args=("$@") name="" address="" scheme=http is_lente=""
     local octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
     while [[ $# -gt 0 ]]; do
         case "$1" in
           --help|-h) usage; exit 0;;
+          --lente) is_lente=yes;;
           --name=*) name="${1#*=}"
             is_valid_name "$name" || fail "--name is not valid: '$name'";;
           -*) fail "unknown option: $1";;
@@ -413,6 +699,21 @@ main () {
         shift
     done
     check_computer
+    if [[ -n $is_lente ]]; then
+        [[ -z $address ]] || fail "--lente is for the root Lente, there is none above it"
+        if [[ -z $IN_DOCKER_GROUP ]]; then
+            echo "This installs the root Lente, its database, and a copy of your scripts repo."
+            echo "If they are missing it also installs Docker, git, curl, OpenSSH, OpenSSL and"
+            echo "Python 3, and lets this account use Docker.  It adds a service for the 'git pull'"
+            echo "button, and can change the name of this computer.  It uses sudo for these, and"
+            echo "shows each command."
+            ask_yes "Continue?" y || exit 1
+        fi
+        install_packages curl python3 git openssl ssh-keyscan=openssh-client
+        install_docker "${args[@]}"
+        install_root_lente "$name"
+        return
+    fi
     if [[ -z $address ]]; then
         usage
         fail "the address of Lente is missing"
@@ -427,9 +728,9 @@ main () {
     fi
 
     if [[ -z $IN_DOCKER_GROUP ]]; then
-        echo "This installs Prism for Lente at $address.  If they are missing it also installs Docker,"
-        echo "curl and Python 3, and lets this account use Docker.  It can change the name of this"
-        echo "computer.  It uses sudo for these, and shows each command."
+        echo "This installs Prism for Lente at $address.  If they are missing it also installs"
+        echo "Docker, curl and Python 3, and lets this account use Docker.  It can change the name of"
+        echo "this computer.  It uses sudo for these, and shows each command."
         ask_yes "Continue?" y || exit 1
     fi
     install_packages curl python3
