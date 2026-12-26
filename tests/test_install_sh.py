@@ -38,7 +38,7 @@ FAKES = {
 exit 0""",
     "sudo": """echo "sudo $*" >> "$CALLS"
 [[ $1 == hostnamectl ]] && echo "$3" > "$NAME_FILE"
-exit 0""",
+[[ $* != *"apt-get install"* || -z $NO_INTERNET ]]""",
     "hostname": 'cat "$NAME_FILE"',
     "curl": 'echo "curl ${!#}" >> "$CALLS"; [[ ${!#} != "$NO_PAGE" && -z $NO_INTERNET ]]',
     "sg": 'echo "sg $1" >> "$CALLS"; exec bash -c "$3"',
@@ -315,6 +315,16 @@ def test_no_docker_and_no_internet(computer):
     """[Unhappy] Lente is not asked, as Docker is needed first"""
     r = computer.run(PATH=path_without_docker(computer), NO_INTERNET="1", typed=(CONTINUE,))
     assert_not_installed(computer, r, "Connect this computer to the internet")
+
+
+def test_packages_and_no_internet(computer):
+    """[Unhappy] refers to test_no_docker_and_no_internet, also Python is missing"""
+    path = path_without_docker(computer)
+    (computer.folder / "tools" / "python3").unlink()
+    r = computer.run(PATH=path, NO_INTERNET="1", typed=(CONTINUE,))
+    assert r.rc == 1 and "Connect this computer to the internet" in r.err
+    assert r.calls[-1].endswith("apt-get install -y -q python3")
+    assert not computer.public.exists()
 
 
 def test_docker_is_installed(computer):
