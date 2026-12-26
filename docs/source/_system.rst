@@ -188,7 +188,7 @@ Each script will display a help if run with no arguments,
           update                    Get the version of Prism that Lente offers, no internet is needed.
                                     Prism is started again if it was running.
 
-          stop                      Stop Prism
+          stop                      Stop Prism, and cancel an update that is in progress
 
         flags (start, enroll, update):
             --server=, -s    (REQUIRED the first time) Lente IP address. Use 'none' if no Lente.

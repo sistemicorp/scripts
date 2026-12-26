@@ -28,7 +28,7 @@ usage () {
   echo "  update                    Get the version of Prism that Lente offers, no internet is needed."
   echo "                            Prism is started again if it was running."
   echo ""
-  echo "  stop                      Stop Prism"
+  echo "  stop                      Stop Prism, and cancel an update that is in progress"
   echo ""
   echo "flags (start, enroll, update):"
   echo "    --server=, -s    (REQUIRED the first time) Lente IP address. Use 'none' if no Lente."
@@ -66,6 +66,8 @@ if [[ $OS == "$OS_MACOS" ]]; then
 fi
 
 # --- common: the same text in prism.sh and lente.sh, each works without the other file ---
+
+DOCKER_SOCKET=/var/run/docker.sock
 
 fail () {
     echo "$1" >&2
@@ -170,8 +172,23 @@ remove_container () {
     docker rm $CONTAINER 2> /dev/null
 }
 
+# While Prism or Lente replaces itself with another version, only stop is allowed
+check_no_update () {
+    if [[ -n $(docker ps -aq --filter "name=^${CONTAINER}_update$") ]]; then
+        echo "An update of $TITLE is in progress, nothing was changed.  It takes a few minutes." >&2
+        fail "To cancel it: ./$CONTAINER.sh stop"
+    fi
+}
+
+# Cancels an update too.  Until it is finished, start starts the version from before
+stop () {
+    docker rm -f "${CONTAINER}_update" > /dev/null 2>&1
+    remove_container
+}
+
 start () {
     load_options
+    check_no_update
     check_start_options
     show_options
     # before the stop, so that a wrong image leaves the running container alone
@@ -186,6 +203,7 @@ start () {
 update () {
     local running
     load_options
+    check_no_update
     running=$(docker inspect --type=container -f '{{.State.Running}}' $CONTAINER 2> /dev/null)
     if [[ $running == "true" ]]; then
         check_start_options
@@ -527,6 +545,10 @@ set_platform_args () {
         --device /dev/snd
         --group-add audio
     )
+    # Prism updates itself with it, when an admin asks for it on Lente
+    if [[ -S $DOCKER_SOCKET ]]; then
+        platform_args+=(-v "$DOCKER_SOCKET:$DOCKER_SOCKET")
+    fi
     # with --restart=always the address can be another one after a boot
     if [[ $opt_restart == "no" ]]; then
         platform_args+=(-e "HOSTIP=$(ip route get 1 | sed -n 's/^.*src \([0-9.]*\) .*$/\1/p')")
@@ -559,6 +581,7 @@ run_container () {
 
 enroll () {
     load_options
+    check_no_update
     check_start_options
     if [[ $opt_server == "none" ]]; then
         fail "enroll needs the IP address of Lente (--server)"
@@ -610,7 +633,7 @@ case "$command" in
   start) start;;
   enroll) enroll;;
   update) update;;
-  stop) remove_container;;
+  stop) stop;;
   *)
     echo Unknown Command
     usage

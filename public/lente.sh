@@ -21,7 +21,7 @@ usage () {
   echo "  update                    Update the docker image, requires internet connection."
   echo "                            Lente is started again if it was running."
   echo ""
-  echo "  stop                      Stop Lente"
+  echo "  stop                      Stop Lente, and cancel an update that is in progress"
   echo ""
   echo "flags (start, update):"
   echo "    --restart=, -r   <always|no> (default no) 'always' will start Sistemi Lente EVERY time the"
@@ -49,6 +49,8 @@ if [[ $OS == "$OS_MACOS" ]]; then
 fi
 
 # --- common: the same text in prism.sh and lente.sh, each works without the other file ---
+
+DOCKER_SOCKET=/var/run/docker.sock
 
 fail () {
     echo "$1" >&2
@@ -153,8 +155,23 @@ remove_container () {
     docker rm $CONTAINER 2> /dev/null
 }
 
+# While Prism or Lente replaces itself with another version, only stop is allowed
+check_no_update () {
+    if [[ -n $(docker ps -aq --filter "name=^${CONTAINER}_update$") ]]; then
+        echo "An update of $TITLE is in progress, nothing was changed.  It takes a few minutes." >&2
+        fail "To cancel it: ./$CONTAINER.sh stop"
+    fi
+}
+
+# Cancels an update too.  Until it is finished, start starts the version from before
+stop () {
+    docker rm -f "${CONTAINER}_update" > /dev/null 2>&1
+    remove_container
+}
+
 start () {
     load_options
+    check_no_update
     check_start_options
     show_options
     # before the stop, so that a wrong image leaves the running container alone
@@ -169,6 +186,7 @@ start () {
 update () {
     local running
     load_options
+    check_no_update
     running=$(docker inspect --type=container -f '{{.State.Running}}' $CONTAINER 2> /dev/null)
     if [[ $running == "true" ]]; then
         check_start_options
@@ -206,16 +224,29 @@ check_start_options () {
     :
 }
 
+# Sets socket_args.  A downstream Lente updates itself with the Docker socket, when an admin asks
+# for it on the root Lente.  The root Lente does not, so it doesn't get it.
+set_socket_args () {
+    socket_args=()
+    if [[ $OS != "$OS_MACOS" && -S $DOCKER_SOCKET ]] \
+            && grep -sv '^[[:space:]]*//' settings.json \
+            | grep -Eq '"root_authority"[[:space:]]*:[[:space:]]*false'; then
+        socket_args=(-v "$DOCKER_SOCKET:$DOCKER_SOCKET")
+    fi
+}
+
 run_container () {
     # docker run --rm and --restart are exclusive of each other
     local restart_args=(--rm)
     if [[ $opt_restart == "always" ]]; then
         restart_args=(--restart=always)
     fi
+    set_socket_args
     docker run -d \
         --network=host \
         --hostname="${HOSTNAME}" \
         "${restart_args[@]}" \
+        "${socket_args[@]}" \
         -v "$(pwd)":/app/public \
         --name $CONTAINER \
         "${opt_image}" \
@@ -246,7 +277,7 @@ done
 case "$command" in
   start) start;;
   update) update;;
-  stop) remove_container;;
+  stop) stop;;
   *)
     echo Unknown Command
     usage
