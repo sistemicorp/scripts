@@ -104,6 +104,8 @@ screenshots.
 * New Prism stations no longer need a `git clone` of the scripts repo.  Lente serves `prism.sh`,
   and on first start Prism downloads its scripts from Lente.
   See :doc:`Deployment <_deployment>`.
+* `install.sh` installs a Prism or Lente on a new computer.  The Station Manager shows the command for it with
+  a new code.  See :doc:`Installation Guide <install_guide>`
 * `prism.sh` and `lente.sh` remember their options, and `update` starts Prism/Lente again if it was
   running.  See :ref:`Saved Options <saved-options>` and Migration Guide
 * A Prism gets its Docker image from its Lente, only the root Lente needs internet access.  See

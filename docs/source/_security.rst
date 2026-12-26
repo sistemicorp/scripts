@@ -69,7 +69,8 @@ Script Sync Exclusions
 ======================
 
 When Lente synchronizes scripts to stations, it packages everything under `./public/prism`, plus
-`public/VERSION`, `public/prism.sh`, `public/lente.sh` and the license file.  Each station replaces its
+`public/VERSION`, `public/openssl_req.cnf`, the scripts `prism.sh`, `lente.sh` and `install.sh`, and the
+license file.  Each station replaces its
 whole `./public/prism` folder with the package.  Python cache files (`*.pyc`, `__pycache__`) are never included.
 
 To keep other files or folders out of the package, create `./public/prism/scripts_zip.exclude` and
@@ -159,9 +160,9 @@ These keys will still be using the same TLS protocol over the connection and are
 However, since the (Chrome) browser is not able to authenticate the self signed keys/certificate it
 will indicate that the connection is "untrusted" and will prompt the user to validate the connection.
 
-With HTTPS the connection between Prism/Lente is now encrypted.  All the Prism and Lente computers
-of a site use the same certificate, and a station only connects to a computer that presents that
-certificate, so a computer without the site's `cert.pem`/`key.pem` can't stand in for Lente or
+With HTTPS the connection between Prism/Lente is now encrypted.  A Lente and the Prism stations
+directly below it use the same certificate, and a station only connects to a computer that presents
+that certificate, so a computer without this `cert.pem`/`key.pem` can't stand in for Lente or
 a Prism station.
 
 Lente only accepts requests from stations that an admin has enrolled, see
@@ -173,8 +174,9 @@ accounts do not need access to the Prism/Lente files. See :ref:`Ubuntu File Syst
 
 The same certificate and key files can be used to secure the OPC-UA server.
 
-To generate the certificate and key, use the following commands.  Update `public/openssl_req.cnf` with
-organization information, if desired.  Prism/Lente use `public/cert.pem` and `public/key.pem`.
+`install.sh` makes the certificate and key when it installs a Lente with HTTPS.  To generate them by hand,
+use the following commands.  Update `public/openssl_req.cnf` with organization information, if desired.
+Prism/Lente use `public/cert.pem` and `public/key.pem`.
 
 ::
 
@@ -197,10 +199,14 @@ organization information, if desired.  Prism/Lente use `public/cert.pem` and `pu
     -rw-rw-r-- 1 martin martin   121 Jun 10 09:06 VERSION
 
 
-* Generate the cert/key files once for the site, and copy both to `public/` on every Prism/Lente
-  computer, along with `settings.json`.  Keep `key.pem` private, like `site_key`.
+* Generate the cert/key files once for each Lente.  Keep `key.pem` private, like `site_key`.
+* A new Prism gets both from its Lente, `key.pem` only after it is enrolled.  Don't copy `key.pem` to a
+  station yourself.  A Lente below another Lente has its own certificate.
+* If you make new files on Lente, copy the new `cert.pem` to each Prism, delete its `key.pem`, and start
+  Prism again.
 * See the :doc:`settings.json <settings_json>` to enable HTTPS.
-  With `use_https` on, Prism/Lente do not start if `cert.pem` or `key.pem` is missing.
+  With `use_https` on, Lente does not start if `cert.pem` or `key.pem` is missing.  Prism needs
+  `cert.pem`.
 * An upstream Lente (`result_server_url`) is not checked against the site certificate.  Over HTTPS
   it needs a certificate signed by a public certificate authority, for example from Let's Encrypt.
 * In the browser, connect over HTTPs,

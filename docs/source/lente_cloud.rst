@@ -215,62 +215,22 @@ If there is none, check the keys, the firewall rule, and that the client's netwo
 Install Lente
 -------------
 
-Open an SSH to the VM and install Docker Engine following
-https://docs.docker.com/engine/install/ubuntu/ ("Install using the apt repository").
-Then allow your user to run Docker, and reboot,
+Open an SSH to the VM, and install Lente as in the Installation Guide,
+:ref:`Install Lente <install_guide:3. Install Lente>`.  The same script installs Docker, the database and your
+scripts repo.
 
-::
+* Answer yes for HTTPS, so passwords and results are encrypted on the VPN too.
+* The database can only be reached from the VM itself.  Don't use the commands of the demo pages in the cloud,
+  their password is public, and they can open the database port on every network of the VM.
 
-    sudo usermod -aG docker your-user # and then REBOOT!
-
-After you have rebooted, open a new SSH terminal.
-Check that WireGuard started again, with ``sudo wg show``.
-Run these commands to install `scripts`, from your own copy of the repo if you have one,
-
-::
-
-    mkdir ~/git
-    cd ~/git
-    git clone https://github.com/sistemicorp/scripts.git
-
-
-Start Postgres, with your own database password in place of `<db password>`,
-
-::
-
-    mkdir -p ~/lente_postgres_data
-    docker run --name lente_postgres --restart=always -p 127.0.0.1:5432:5432 \
-        -v ~/lente_postgres_data/datadir:/var/lib/postgresql/data \
-        -e POSTGRES_PASSWORD='<db password>' -d postgres:16
-
-**Keep the** ``127.0.0.1:`` **in this command.**
-Without it Docker opens the database port on every network of the VM, and a firewall on the VM (ufw)
-does not stop that.
-Don't use the commands of the demo pages in the cloud, their password is public.
-
-Set the same password as `pw` in `public/settings.json`, and do the rest of the **Settings** and **License**
-in :ref:`Install Lente <install_guide:3. Install Lente>`.
-
-Turn on `use_https`, see :ref:`https`, so passwords and results are encrypted on the VPN too.
-
-Run the Lente start script
-
-::
-
-    cd ~/git/scripts/public
-    ./lente.sh --restart=always start
+Restart the VM, and check that WireGuard started again, with ``sudo wg show``.
 
 From a VPN client open `https://10.99.0.1:6595`, and
 :ref:`make your accounts <install_guide:4. Make Your Accounts>`.
-Do this right away: until ``"demo"`` is ``false``, anyone on the VPN can log in with the demo password.
 
 Then install each Prism with the Installation Guide,
-:ref:`Install a Prism <install_guide:5. Install a Prism>`, with these differences,
-
-* connect it to the VPN first
-* use Lente's VPN address, for example ``--server=10.99.0.1``
-* with `use_https`, get `prism.sh` with ``curl -k -O https://10.99.0.1:6595/prism.sh``, copy the site's
-  `cert.pem` and `key.pem` to its `public` folder, and set ``"use_https": true`` in its `settings.json`
+:ref:`Install a Prism <install_guide:5. Install a Prism>`.  Connect it to the VPN first, and open Lente with
+its VPN address, for example `https://10.99.0.1:6595`.  The command that you copy then has this address.
 
 From a computer that is not on the VPN, check that Lente does not answer on the VM's public address.
 This must fail,
@@ -370,11 +330,14 @@ You need,
   Use the cloud Firewall, as a firewall on the VM (ufw) does not limit ports that Docker
   opens.
 
-Install Docker and clone `scripts` as above, but do not start Lente with ``lente.sh``.
-Then,
+This is without `install.sh`, as Lente runs with Docker Compose.  Install Docker following
+https://docs.docker.com/engine/install/ubuntu/, let your user run Docker with
+``sudo usermod -aG docker ${USER}``, and restart the VM.  Do not start Lente with ``lente.sh``.  Then, with
+your own copy of the repo if you have one,
 
 ::
 
+    git clone https://github.com/sistemicorp/scripts.git ~/git/scripts
     cd ~/git/scripts/public/proxy
     ./proxy.sh setup
     ./proxy.sh admin you@example.com
@@ -408,7 +371,8 @@ Add the other users in Account Management.
 * A Lente at a factory can send its results to this Lente, with ``result_server_url`` set
   to ``https://lente.example.com``.
   Users and scripts are synced to it the same way, and it gets the Docker images for its stations,
-  so it needs no VPN and no access to Docker Hub.
+  so it needs no VPN.  To install one, see
+  :ref:`install_guide:Install a Lente Below Another Lente`.
 * Each station is enrolled once, see :ref:`Station Enrolment <station-enrolment>`.
 * A CDN in front of the proxy is not needed.  If your company requires one, enter its address ranges
   in ``setup``, allow ports 80 and 443 only from these, and add ``--cdn-only`` to the check below.
