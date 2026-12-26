@@ -441,6 +441,14 @@ class ImageHandler(BaseHTTPRequestHandler):
     """
     PATH = re.compile(rf"/v2/{IMAGE_LENTE}/(manifests|blobs)/(sha256:[0-9a-f]{{64}})")
     PASS_ON = ("Content-Length", "Content-Range", "Retry-After")
+    TLS_HANDSHAKE = b"\x16"  # first byte of a connection with HTTPS
+
+    def handle(self):
+        """ Docker tries HTTPS first, and goes on with HTTP if the answer is HTTP """
+        if self.rfile.peek(1)[:1] == self.TLS_HANDSHAKE:
+            self.wfile.write(b"HTTP/1.0 400 Bad Request\r\n\r\n")
+        else:
+            super().handle()
 
     def do_GET(self):
         m = self.PATH.fullmatch(self.path)

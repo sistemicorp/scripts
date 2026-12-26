@@ -33,9 +33,14 @@ def digest_of(data):
 
 
 PULL = f"""
-import sys, urllib.request
+import socket, sys, urllib.request
 address, image = sys.argv[1].split("/", 1)
 name, digest = image.split("@")
+with socket.create_connection(address.split(":"), timeout=5) as s:
+    s.sendall(bytes([22, 3, 1, 0, 100, 1]))  # Docker tries HTTPS first
+    assert s.recv(5) == b"HTTP/"
+head = urllib.request.Request(f"http://{{address}}/v2/{{name}}/manifests/{{digest}}", method="HEAD")
+assert urllib.request.urlopen(head).headers["Docker-Content-Digest"] == digest
 url = f"http://{{address}}/v2/"
 urllib.request.urlopen(url)
 manifest = urllib.request.urlopen(f"{{url}}{{name}}/manifests/{{digest}}")
