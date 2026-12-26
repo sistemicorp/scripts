@@ -6,6 +6,8 @@ PRISM_PORT=6590
 PRISM_DIR="$HOME/prism/public"
 SCRIPTS_REPO_DIR="$HOME/git/scripts"
 ROOT_LENTE_DIR="$SCRIPTS_REPO_DIR/public"
+LENTE_DIR="$HOME/lente/public"  # of a Lente with another one above it
+SECRETS_FILE=.env
 # the key for the scripts repo, until there is a clone to put it in
 REPO_KEY_DIR="$SCRIPTS_REPO_DIR.ssh"
 REPO_KEY=id_ed25519
@@ -29,13 +31,17 @@ IN_DOCKER_GROUP=${INSTALL_IN_DOCKER_GROUP:-}
 
 usage () {
   echo "Usage: bash install.sh [--name=<computer name>] <address of Lente>"
-  echo "       bash install.sh [--name=<computer name>] --lente"
+  echo "       bash install.sh [--name=<computer name>] --lente [<address of the Lente above>]"
   echo ""
-  echo "The first one installs Prism in $PRISM_DIR, the second one the root Lente with your"
-  echo "scripts repo in $SCRIPTS_REPO_DIR.  Run it from the account that will have the files, not"
-  echo "as root.  It can be run again, it keeps what is already there."
+  echo "The first one installs Prism in $PRISM_DIR."
+  echo "The second one installs Lente, in $LENTE_DIR if it has another Lente above it."
+  echo "Without an address it is the root Lente, with your scripts repo in $SCRIPTS_REPO_DIR."
+  echo "Run it from the account that will have the files, not as root.  It can be run again, it"
+  echo "keeps what is already there."
   echo ""
   echo "  <address of Lente>  for example 192.168.0.10, or https://192.168.0.10 if Lente uses HTTPS"
+  echo "  <address of the Lente above>  for example 192.168.0.10, or https://lente.example.com if"
+  echo "                      it is behind the proxy"
   echo "  --name=             new name of this computer, it is asked for if not given"
   echo ""
 }
@@ -54,7 +60,7 @@ say () {
 # ask <variable> <question> <default>
 ask () {
     local typed  # not the name of a variable of a caller, that would not be set
-    read -r -p "$2 [$3]: " typed || fail "no answer, nothing more was done"
+    read -r -p "$2${3:+ [$3]}: " typed || fail "no answer, nothing more was done"
     printf -v "$1" %s "${typed:-$3}"
 }
 
@@ -153,7 +159,8 @@ set_computer_name () {
     current=$(hostname)
     if [[ -n $(docker ps -aq --filter "name=^(prism|lente)$") \
             || -e "$PRISM_DIR/$PRISM_OPTIONS_FILE" \
-            || -e "$ROOT_LENTE_DIR/$LENTE_OPTIONS_FILE" ]]; then
+            || -e "$ROOT_LENTE_DIR/$LENTE_OPTIONS_FILE" \
+            || -e "$LENTE_DIR/$LENTE_OPTIONS_FILE" ]]; then
         if [[ -n $name && $name != "$current" ]]; then
             fail "this computer is already installed as $current.  To rename it,
 see Station Enrolment in the docs"
@@ -184,6 +191,7 @@ python_action () {
 }
 
 ACTIONS=$(cat << 'PYTHON'
+import base64
 import hashlib
 import hmac
 import http.client
@@ -192,16 +200,23 @@ import os
 import re
 import secrets
 import ssl
+import subprocess
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlencode, urlsplit
 
-SETTINGS_FILE = "settings.json"
-PRODUCT = "Prism"
+SETTINGS_FILE, SECRETS_FILE = "settings.json", ".env"
+PRODUCT, PRODUCT_LENTE = "Prism", "Lente"
+IMAGE_LENTE = "sistemicorp/lente"
+SECRET_UPSTREAM = "UPSTREAM_LENTE_SECRET"
 PRISM_SH, CERT_FILE = "prism.sh", "cert.pem"
 HTTPS = "https"
 TIMEOUT_S = 15
 MAX_WAIT_S = 60
-MAX_FILE_BYTES = 1024 * 1024
+MAX_FILE_BYTES = 4 * 1024 * 1024
+BLOCK_SIZE = 64 * 1024
 SECRET_MODE, FILE_MODE, SCRIPT_MODE = 0o600, 0o644, 0o755
 
 # the same as in site_key.py of Lente and Prism
@@ -291,15 +306,17 @@ def get(lente, path):
         c.close()
 
 
-def get_offer(lente, key):
+def get_reply(request, part, key):
     """ Waits while Lente gets the image itself
 
-    :return: the offer, after its MAC is checked
+    :param request: function that gets a nonce, returns as get()
+    :param part: of the reply, its text has a MAC
+    :return: dict of the part, after its MAC and nonce are checked
     """
     waiting = False
     while True:
         nonce = secrets.token_hex(16)
-        status, retry_after, data = get(lente, f"/imageOffer?product={PRODUCT}&nonce={nonce}")
+        status, retry_after, data = request(nonce)
         try:
             reply = json.loads(data)
         except ValueError:
@@ -316,12 +333,21 @@ def get_offer(lente, key):
             waiting = True
         time.sleep(min(int(retry_after), MAX_WAIT_S))
 
-    text, mac = reply.get("offer"), reply.get("mac")
+    text, mac = reply.get(part), reply.get("mac")
     if not isinstance(text, str) or not isinstance(mac, str) or not hmac.compare_digest(
             hmac.new(key, text.encode(), hashlib.sha256).hexdigest().encode(), mac.encode()):
-        raise Problem("the offer of Lente is refused, check that the site_key is the one of Lente")
-    offer = json.loads(text)
-    if (offer["nonce"], offer["product"]) != (nonce, PRODUCT):
+        raise Problem(f"the {part} of Lente is refused, check that the site_key is the one of "
+                      "Lente")
+    data = json.loads(text)
+    if data["nonce"] != nonce:
+        raise Problem(f"the {part} of Lente is refused, it is not for this request")
+    return data
+
+
+def get_offer(lente, key):
+    offer = get_reply(lambda nonce: get(lente, f"/imageOffer?product={PRODUCT}&nonce={nonce}"),
+                      "offer", key)
+    if offer["product"] != PRODUCT:
         raise Problem("the offer of Lente is refused, it is not for this request")
     return offer
 
@@ -350,6 +376,137 @@ def read_secret():
 
 def write_settings(settings):
     write(SETTINGS_FILE, json.dumps(settings, indent=2).encode() + b"\n", SECRET_MODE)
+
+
+# --- the Lente above ---
+
+class UpstreamLente:
+    """ The connection can be through the proxy, so its certificate is checked """
+
+    def __init__(self, url, computer="", secret=""):
+        self._url = urlsplit(url)
+        credential = base64.b64encode(f"{computer}:{secret}".encode()).decode()
+        self._headers = {"Authorization": f"Basic {credential}"} if secret else {}
+
+    def open(self, method, path, body=None, headers=None):
+        """ :return: (connection, response), who asks closes the connection """
+        https = self._url.scheme == HTTPS
+        connection = http.client.HTTPSConnection if https else http.client.HTTPConnection
+        c = connection(self._url.hostname, self._url.port, timeout=TIMEOUT_S)
+        try:
+            c.request(method, path, body, {**self._headers, **(headers or {})})
+            return c, c.getresponse()
+        except ssl.SSLCertVerificationError as e:
+            c.close()
+            raise Problem(f"the certificate of the Lente above is not accepted: "
+                          f"{e.verify_message}.  With HTTPS it must be behind the proxy")
+        except (OSError, http.client.HTTPException) as e:
+            c.close()
+            raise Problem(f"the Lente above can't be reached: {e or type(e).__name__}")
+
+    def get(self, path, method="GET", body=None):
+        """ :return: (status code, Retry-After or None, bytes) """
+        c, r = self.open(method, path, body)
+        try:
+            data = r.read(MAX_FILE_BYTES)
+        except (OSError, http.client.HTTPException) as e:
+            raise Problem(f"the Lente above can't be reached: {e or type(e).__name__}")
+        finally:
+            c.close()
+        if r.status == 403 and method == "GET":
+            raise Problem("the Lente above refuses this computer, enrol it again")
+        return r.status, r.getheader("Retry-After"), data
+
+
+class ImageHandler(BaseHTTPRequestHandler):
+    """ "docker pull" gets the files of the image from the Lente above, with the credential of
+    this computer.  Docker checks each file, as it asks for the image by its digest
+    """
+    PATH = re.compile(rf"/v2/{IMAGE_LENTE}/(manifests|blobs)/(sha256:[0-9a-f]{{64}})")
+    PASS_ON = ("Content-Length", "Content-Range", "Retry-After")
+
+    def do_GET(self):
+        m = self.PATH.fullmatch(self.path)
+        try:
+            if m:
+                self._send_file(*m.groups())
+            else:
+                self._send(200 if self.path == "/v2/" else 404, {"Content-Length": "0"})
+        except Problem as e:
+            print(f"ERROR: {e}", file=sys.stderr, flush=True)
+            self._send(502, {})
+        except (OSError, http.client.HTTPException):
+            self.close_connection = True  # Docker sees that the file is not complete
+
+    do_HEAD = do_GET
+
+    def _send(self, status, headers):
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+
+    def _send_file(self, kind, digest):
+        query = urlencode({"product": PRODUCT_LENTE, "digest": digest})
+        wanted = {"Range": self.headers["Range"]} if self.headers["Range"] else {}
+        c, r = self.server.upstream.open("GET", f"/serverImages?{query}", headers=wanted)
+        try:
+            headers = {name: r.headers[name] for name in self.PASS_ON if r.headers[name]}
+            headers["Docker-Content-Digest"] = digest
+            data = None
+            if kind == "manifests" and r.status == 200:
+                data = r.read(MAX_FILE_BYTES)
+                headers["Content-Type"] = json.loads(data)["mediaType"]
+            self._send(r.status, headers)
+            if self.command == "HEAD":
+                return
+            while data := data or r.read(BLOCK_SIZE):
+                self.wfile.write(data)
+                data = None
+        except (ValueError, KeyError, TypeError):
+            raise Problem("the manifest of the image is not valid")
+        finally:
+            c.close()
+
+    def log_message(self, *_args):
+        pass
+
+
+def pull_image(upstream, digest):
+    """ The image gets the name that lente.sh uses """
+    server = ThreadingHTTPServer((LOCALHOST, 0), ImageHandler)
+    server.upstream = upstream
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    name = f"{LOCALHOST}:{server.server_address[1]}/{IMAGE_LENTE}@{digest}"
+    try:
+        for command in (["pull", name], ["tag", name, IMAGE_LENTE]):
+            if subprocess.run(["docker", *command], stdin=subprocess.DEVNULL).returncode:
+                raise Problem("the image could not be downloaded from the Lente above")
+        subprocess.run(["docker", "rmi", name], capture_output=True)  # only this name
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def read_secrets():
+    """ :return: lines of the secrets file """
+    try:
+        with open(SECRETS_FILE) as f:
+            return f.read().splitlines()
+    except FileNotFoundError:
+        return []
+    except PermissionError:
+        path = os.path.abspath(SECRETS_FILE)
+        raise Problem(f"{path} belongs to root.  Take it back with: "
+                      f"sudo chown {os.getuid()} {path}")
+
+
+def upstream_secret():
+    for line in read_secrets():
+        name, _, value = line.partition("=")
+        if name == SECRET_UPSTREAM:
+            return value.strip("'")
+    raise Problem("this computer is not enrolled with the Lente above")
 
 
 # --- the actions ---
@@ -384,19 +541,66 @@ def configured():
         sys.exit(1)
 
 
-def root_settings(use_https):
-    """ The settings of a new root Lente, with those of the example that are not changed here.
-    The password of a database that is already there is on stdin, empty for a new one
+def lente_settings(site_key, use_https, password, upstream_url):
+    """ The settings of a new Lente, with those of the example that are not changed here
+
+    :param password: of a database that is already there, empty for a new one
+    :param upstream_url: None for the root Lente
     """
     write_settings({
         **NEW_SETTINGS, **(load_settings() or {}),
         "demo": False,
-        "site_key": secrets.token_urlsafe(SECRET_BYTES),
+        "site_key": site_key,
         "use_https": use_https == "y",
-        "root_authority": True,
-        "result_server_url": None,
+        "root_authority": upstream_url is None,
+        "result_server_url": upstream_url,
         "postgres": {DATABASE: {"user": DATABASE_USER, "ip": LOCALHOST,
-                                "pw": read_secret() or secrets.token_urlsafe(SECRET_BYTES)}}})
+                                "pw": password or secrets.token_urlsafe(SECRET_BYTES)}}})
+
+
+def root_settings(use_https):
+    """ The password of a database that is already there is on stdin, or an empty line """
+    lente_settings(secrets.token_urlsafe(SECRET_BYTES), use_https, read_secret(), None)
+
+
+def enroll_lente(url, computer):
+    """ Exchange the code on stdin for the secret of this computer """
+    body = json.dumps({"computer": computer, "code": read_secret().strip()})
+    lines = [line for line in read_secrets() if not line.startswith(f"{SECRET_UPSTREAM}=")]
+    status, _retry, data = UpstreamLente(url).get("/station/enroll", "POST", body)
+    if status == 403:
+        raise Problem("the Lente above refused the code.  It may be wrong, used, expired or for "
+                      f"another name than '{computer}'")
+    if status == 429:
+        raise Problem("too many wrong codes, wait 10 minutes and try again")
+    try:
+        secret = json.loads(data)["secret"]
+    except (ValueError, KeyError, TypeError):
+        raise Problem(f"unexpected reply from the Lente above, status code {status}")
+    write(SECRETS_FILE, "\n".join([*lines, f"{SECRET_UPSTREAM}='{secret}'", ""]).encode(),
+          SECRET_MODE)
+
+
+def downstream_lente(url, computer, use_https):
+    """ The settings and the image of a Lente with another one above it.  The site_key and the
+    password of a database that is already there are on stdin, or empty lines
+    """
+    settings, site_key, password = load_settings(), read_secret(), read_secret()
+    if settings:
+        site_key = settings.get("site_key")
+        if settings.get("result_server_url") != url:
+            raise Problem(f"result_server_url in {SETTINGS_FILE} is not {url}")
+    upstream = UpstreamLente(url, computer, upstream_secret())
+    library = get_reply(lambda nonce: upstream.get(f"/serverDeployment?nonce={nonce}"),
+                        "deployment", deployment_key(site_key))
+    version = library["released"].get(PRODUCT_LENTE)
+    if version is None:
+        raise Problem("the Lente above has no image of Lente yet, try again later")
+    image = next(i for i in library["images"][PRODUCT_LENTE] if i["version"] == version)
+    if settings is None:
+        lente_settings(site_key, use_https, password, url)
+    print(f"The Lente above has Lente {version}, {image['size'] // 10 ** 6} MB", flush=True)
+    pull_image(upstream, image["digest"])
 
 
 def database_password():
@@ -408,7 +612,8 @@ def scheme():
 
 
 ACTIONS = {action.__name__: action
-           for action in (prism_files, configured, root_settings, database_password, scheme)}
+           for action in (prism_files, configured, root_settings, enroll_lente, downstream_lente,
+                          database_password, scheme)}
 try:
     ACTIONS[sys.argv[1]](*sys.argv[2:])
 except (Problem, OSError) as e:
@@ -484,6 +689,81 @@ install_prism () {
     echo "'$(hostname) Prism' and press 'Sync Users'."
 }
 
+# --- the root Lente and any other one ---
+
+# Sets use_https, and db_password, which is empty if there is no database yet
+ask_lente_settings () {
+    use_https=n db_password=""
+    ask_yes "Use HTTPS, so that passwords and results are encrypted on the network?" y \
+        && use_https=y
+    if [[ -e "$POSTGRES_DIR/datadir" ]]; then
+        echo "There is a database in $POSTGRES_DIR already."
+        ask_secret db_password "Its password, it is not shown"
+        [[ -n $db_password ]] || fail "the password of the database is needed"
+    fi
+}
+
+make_certificate () {
+    if [[ -e cert.pem && -e key.pem ]]; then
+        return
+    fi
+    (umask 077 && openssl req -x509 -newkey rsa:4096 -nodes -out cert.pem -keyout key.pem \
+        -days "$CERT_DAYS" -config openssl_req.cnf 2> /dev/null) && chmod 644 cert.pem \
+        || fail "the certificate could not be made"
+    echo "Made cert.pem and key.pem, the browser asks you to accept the certificate"
+}
+
+start_postgres () {
+    if [[ -n $(docker ps -aq --filter "name=^$POSTGRES_CONTAINER$") ]]; then
+        docker start "$POSTGRES_CONTAINER" > /dev/null || fail "the database did not start"
+        return
+    fi
+    local password
+    password=$(python_action database_password) || fail "no database password in $SETTINGS_FILE"
+    mkdir -p "$POSTGRES_DIR"
+    if ! docker image inspect "$POSTGRES_IMAGE" > /dev/null 2>&1; then
+        docker pull "$POSTGRES_IMAGE" \
+            || fail "$POSTGRES_IMAGE could not be downloaded, it needs internet access"
+    fi
+    # without a value docker takes it from the environment, so it is not in the process list
+    POSTGRES_PASSWORD=$password docker run --name "$POSTGRES_CONTAINER" --restart=always \
+        -p 127.0.0.1:5432:5432 -v "$POSTGRES_DIR/datadir:/var/lib/postgresql/data" \
+        -e POSTGRES_PASSWORD -d "$POSTGRES_IMAGE" > /dev/null \
+        || fail "the database did not start.  Is another Postgres on port 5432?"
+}
+
+# The first admin account, so that the demo accounts are never needed
+add_admin () {
+    local default=n email password again
+    [[ -e $LENTE_OPTIONS_FILE ]] || default=y
+    ask_yes "Add an admin account?" "$default" || return 0
+    while true; do
+        ask email "Email of the admin" ""
+        ask_secret password "Password, at least 12 characters"
+        ask_secret again "Same password again"
+        if [[ $password != "$again" ]]; then
+            echo "The passwords are not the same"
+        elif printf '%s\n' "$password" | docker run --rm -i --entrypoint python \
+                -v "$PWD:/app/public" "$LENTE_IMAGE" -m web_app.common.add_admin "$email"; then
+            return
+        fi
+    done
+}
+
+# In the public folder, after the settings, the scripts and the image are there
+start_lente () {
+    local scheme restart_args
+    scheme=$(python_action scheme) || fail "$SETTINGS_FILE can't be used"
+    [[ $scheme == "http" ]] || make_certificate
+    start_postgres
+    add_admin
+    ask_restart Lente "$LENTE_OPTIONS_FILE"
+    say "Starting Lente"
+    ./lente.sh "${restart_args[@]}" start || fail "Lente did not start"
+    wait_for_page Lente "$scheme://127.0.0.1:$LENTE_PORT/ready" lente
+    installed_at="$scheme://127.0.0.1:$LENTE_PORT"
+}
+
 # --- the root Lente ---
 
 # set_repo_host <url>: sets repo_host and repo_port, fails if it is not an SSH address
@@ -554,70 +834,17 @@ check_clone () {
     fi
 }
 
-make_certificate () {
-    if [[ -e cert.pem && -e key.pem ]]; then
-        return
-    fi
-    (umask 077 && openssl req -x509 -newkey rsa:4096 -nodes -out cert.pem -keyout key.pem \
-        -days "$CERT_DAYS" -config openssl_req.cnf 2> /dev/null) && chmod 644 cert.pem \
-        || fail "the certificate could not be made"
-    echo "Made cert.pem and key.pem, the browser asks you to accept the certificate"
-}
-
 # The settings of a new root Lente.  Those of an installed one are not changed
 make_root_settings () {
-    local use_https=n db_password=""
+    local use_https db_password
     if python_action configured; then
         echo "$SETTINGS_FILE is already made, it is not changed"
         chmod 600 "$SETTINGS_FILE"
         return
     fi
-    ask_yes "Use HTTPS, so that passwords and results are encrypted on the network?" y \
-        && use_https=y
-    if [[ -e "$POSTGRES_DIR/datadir" ]]; then
-        echo "There is a database in $POSTGRES_DIR already."
-        ask_secret db_password "Its password, it is not shown"
-        [[ -n $db_password ]] || fail "the password of the database is needed"
-    fi
+    ask_lente_settings
     printf '%s\n' "$db_password" | python_action root_settings "$use_https" \
         || fail "$SETTINGS_FILE could not be written"
-}
-
-start_postgres () {
-    if [[ -n $(docker ps -aq --filter "name=^$POSTGRES_CONTAINER$") ]]; then
-        docker start "$POSTGRES_CONTAINER" > /dev/null || fail "the database did not start"
-        return
-    fi
-    local password
-    password=$(python_action database_password) || fail "no database password in $SETTINGS_FILE"
-    mkdir -p "$POSTGRES_DIR"
-    if ! docker image inspect "$POSTGRES_IMAGE" > /dev/null 2>&1; then
-        docker pull "$POSTGRES_IMAGE" \
-            || fail "$POSTGRES_IMAGE could not be downloaded, it needs internet access"
-    fi
-    # without a value docker takes it from the environment, so it is not in the process list
-    POSTGRES_PASSWORD=$password docker run --name "$POSTGRES_CONTAINER" --restart=always \
-        -p 127.0.0.1:5432:5432 -v "$POSTGRES_DIR/datadir:/var/lib/postgresql/data" \
-        -e POSTGRES_PASSWORD -d "$POSTGRES_IMAGE" > /dev/null \
-        || fail "the database did not start.  Is another Postgres on port 5432?"
-}
-
-# The first admin account, so that the demo accounts are never needed
-add_admin () {
-    local default=n email password again
-    [[ -e $LENTE_OPTIONS_FILE ]] || default=y
-    ask_yes "Add an admin account?" "$default" || return 0
-    while true; do
-        ask email "Email of the admin" ""
-        ask_secret password "Password, at least 12 characters"
-        ask_secret again "Same password again"
-        if [[ $password != "$again" ]]; then
-            echo "The passwords are not the same"
-        elif printf '%s\n' "$password" | docker run --rm -i --entrypoint python \
-                -v "$PWD:/app/public" "$LENTE_IMAGE" -m web_app.common.add_admin "$email"; then
-            return
-        fi
-    done
 }
 
 # git_pull_watcher.sh as a service, for the "git pull" button of the Station Manager
@@ -649,43 +876,109 @@ UNIT
 }
 
 install_root_lente () {
-    local scheme restart_args
+    local installed_at
     set_computer_name "$1"
     say "Your scripts repo, in $SCRIPTS_REPO_DIR"
     clone_scripts_repo
     check_clone
     cd "$ROOT_LENTE_DIR" || fail "$ROOT_LENTE_DIR can't be used"
 
-    say "Settings and database"
-    make_root_settings
-    scheme=$(python_action scheme) || fail "$SETTINGS_FILE can't be used"
-    [[ $scheme == "http" ]] || make_certificate
-    start_postgres
-
     say "Lente"
+    make_root_settings
     if ! docker image inspect "$LENTE_IMAGE" > /dev/null 2>&1; then
         docker pull "$LENTE_IMAGE" || fail "$LENTE_IMAGE could not be downloaded"
     fi
-    add_admin
-    ask_restart Lente "$LENTE_OPTIONS_FILE"
-    ./lente.sh "${restart_args[@]}" start || fail "Lente did not start"
-    wait_for_page Lente "$scheme://127.0.0.1:$LENTE_PORT/ready" lente
+    start_lente
     install_watcher
 
     say "Lente is installed"
-    echo "It runs at $scheme://127.0.0.1:$LENTE_PORT"
+    echo "It runs at $installed_at"
     echo "To do:"
     echo "- Give this computer a fixed IP address"
     echo "- Save your license file as $ROOT_LENTE_DIR/sistemi.lic"
     echo "- Keep the site_key in your password manager, every computer needs it.  To see it:"
     echo "    grep site_key $ROOT_LENTE_DIR/$SETTINGS_FILE"
-    echo "- For each Prism make a code in the Station Manager, with 'New Code'.  It also shows the"
-    echo "  command to install it."
+    echo "- For each computer make a code in the Station Manager, with 'New Code'.  It also shows"
+    echo "  the command to install it."
+}
+
+# --- a Lente with another one above it ---
+
+# enroll_with_upstream <url> <computer>
+enroll_with_upstream () {
+    local code
+    # after the first start only root can read the file
+    if [[ -e $SECRETS_FILE ]] && { [[ ! -r $SECRETS_FILE ]] || ! ask_yes \
+            "This computer was enrolled before.  Enrol it again, with a new code?" n; }; then
+        return
+    fi
+    echo "On the Lente above, make a code for '$2' in the Station Manager, with 'New Code'."
+    ask code "Code" ""
+    printf '%s\n' "$code" | python_action enroll_lente "$1" "$2" \
+        || fail "not enrolled.  Run this script again, it continues from here"
+}
+
+# get_downstream_lente <url> <computer>: settings.json and the image
+get_downstream_lente () {
+    local site_key="" use_https=n db_password=""
+    if [[ -e $SETTINGS_FILE ]]; then
+        echo "$SETTINGS_FILE is already made, it is not changed"
+        docker image inspect "$LENTE_IMAGE" > /dev/null 2>&1 && return
+    else
+        ask_secret site_key "site_key of the Lente above, it is not shown"
+        ask_lente_settings
+    fi
+    printf '%s\n' "$site_key" "$db_password" \
+        | python_action downstream_lente "$1" "$2" "$use_https" \
+        || fail "Lente is not installed.  Run this script again, it continues from here"
+}
+
+install_downstream_lente () {
+    local url=$1 installed_at computer
+    set_computer_name "$2"
+    computer="$(hostname) Lente"
+    mkdir -p "$LENTE_DIR" && cd "$LENTE_DIR" || fail "$LENTE_DIR can't be used"
+
+    say "Enrolment with the Lente above, $url"
+    enroll_with_upstream "$url" "$computer"
+    say "Lente, in $LENTE_DIR"
+    get_downstream_lente "$url" "$computer"
+    if [[ ! -e prism/api.py ]]; then
+        docker run --rm --network=host --hostname="$(hostname)" --entrypoint python \
+            -v "$PWD:/app/public" "$LENTE_IMAGE" -m core.scripts_fetch \
+            || fail "the scripts could not be downloaded from the Lente above"
+    fi
+    start_lente
+
+    say "Lente is installed"
+    echo "It runs at $installed_at"
+    echo "To do:"
+    echo "- Give this computer a fixed IP address, the computers below it need it"
+    echo "- For each computer below it make a code in its Station Manager, with 'New Code'.  It"
+    echo "  also shows the command to install it."
+}
+
+is_ip_address () {
+    local octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+    [[ $1 =~ ^${octet}(\.${octet}){3}$ ]]
+}
+
+# set_upstream_url <address>: sets upstream_url, as it is in settings.json
+set_upstream_url () {
+    local address=${1%/}
+    if [[ $address =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+        upstream_url=$address
+        return
+    fi
+    address=${address#http://}
+    address=${address%":$LENTE_PORT"}
+    is_ip_address "$address" || fail "'$1' is not an IP address, or https:// and a name"
+    upstream_url="http://$address:$LENTE_PORT"
 }
 
 main () {
-    local args=("$@") name="" address="" scheme=http is_lente=""
-    local octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+    local args=("$@") name="" address="" scheme=http is_lente="" upstream_url
+    local packages=(curl python3 openssl update-ca-certificates=ca-certificates)
     while [[ $# -gt 0 ]]; do
         case "$1" in
           --help|-h) usage; exit 0;;
@@ -700,18 +993,28 @@ main () {
     done
     check_computer
     if [[ -n $is_lente ]]; then
-        [[ -z $address ]] || fail "--lente is for the root Lente, there is none above it"
+        [[ -z $address ]] || set_upstream_url "$address"
         if [[ -z $IN_DOCKER_GROUP ]]; then
-            echo "This installs the root Lente, its database, and a copy of your scripts repo."
-            echo "If they are missing it also installs Docker, git, curl, OpenSSH, OpenSSL and"
-            echo "Python 3, and lets this account use Docker.  It adds a service for the 'git pull'"
-            echo "button, and can change the name of this computer.  It uses sudo for these, and"
-            echo "shows each command."
+            if [[ -n $address ]]; then
+                echo "This installs a Lente below the Lente at $upstream_url, and its database."
+            else
+                echo "This installs the root Lente, its database, and a copy of your scripts repo."
+                echo "It adds a service for the 'git pull' button.  For a Lente with another one"
+                echo "above it, stop and give the address of that one, see --help."
+            fi
+            echo "It also installs what is missing of Docker, ${packages[*]#*=},"
+            echo "and lets this account use Docker.  It can change the name of this computer.  It"
+            echo "uses sudo for these, and shows each command."
             ask_yes "Continue?" y || exit 1
         fi
-        install_packages curl python3 git openssl ssh-keyscan=openssh-client
+        [[ -n $address ]] || packages+=(git ssh-keyscan=openssh-client)
+        install_packages "${packages[@]}"
         install_docker "${args[@]}"
-        install_root_lente "$name"
+        if [[ -n $address ]]; then
+            install_downstream_lente "$upstream_url" "$name"
+        else
+            install_root_lente "$name"
+        fi
         return
     fi
     if [[ -z $address ]]; then
@@ -723,14 +1026,12 @@ main () {
     fi
     address=${address%/}
     address=${address%":$LENTE_PORT"}
-    if [[ ! $address =~ ^${octet}(\.${octet}){3}$ ]]; then
-        fail "'$address' is not an IP address"
-    fi
+    is_ip_address "$address" || fail "'$address' is not an IP address"
 
     if [[ -z $IN_DOCKER_GROUP ]]; then
         echo "This installs Prism for Lente at $address.  If they are missing it also installs"
-        echo "Docker, curl and Python 3, and lets this account use Docker.  It can change the name of"
-        echo "this computer.  It uses sudo for these, and shows each command."
+        echo "Docker, curl and Python 3, and lets this account use Docker.  It can change the name"
+        echo "of this computer.  It uses sudo for these, and shows each command."
         ask_yes "Continue?" y || exit 1
     fi
     install_packages curl python3
