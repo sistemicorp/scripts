@@ -79,10 +79,14 @@ ask_secret () {
     printf -v "$1" %s "$typed"
 }
 
-# as_root <why> <command...>: says what it does with sudo
-as_root () {
+# try_as_root <why> <command...>: says what it does with sudo
+try_as_root () {
     echo "sudo, to $1: ${*:2}"
-    sudo "${@:2}" || fail "could not $1"
+    sudo "${@:2}"
+}
+
+as_root () {
+    try_as_root "$@" || fail "could not $1"
 }
 
 check_computer () {
@@ -112,8 +116,13 @@ install_packages () {
         return
     fi
     say "Installing ${missing[*]}"
-    as_root "read the package lists" apt-get update -q
-    as_root "install ${missing[*]}" apt-get install -y -q "${missing[@]}"
+    # without internet the first one only warns
+    try_as_root "read the package lists" apt-get update -q
+    # else the installation of a package can wait for an answer
+    try_as_root "install ${missing[*]}" \
+        env DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${missing[@]}" \
+        || fail "could not install ${missing[*]}.
+Connect this computer to the internet and run this script again."
 }
 
 # Runs this script again as a member of the docker group, a new member has to log in otherwise
