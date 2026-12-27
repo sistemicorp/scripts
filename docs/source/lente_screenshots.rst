@@ -94,6 +94,8 @@ unit tested twice counts twice.  Note that the `Result` filter set to `PASS` lea
   commonly seen as good.  It is only valid for values with a normal distribution.  It is not shown with
   fewer than 30 values, or when the limits are not all the same.
 
+.. image:: static/Screenshot_lente_measurement.png
+
 
 Station Manager
 ***************

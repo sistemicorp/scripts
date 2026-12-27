@@ -86,7 +86,9 @@ The major change in `0.9` is a new user interface for both Prism and Lente, buil
 replacing the Flask/Bokeh interface.  See :doc:`Prism <prism_screenshots>` and :doc:`Lente <lente_screenshots>`
 screenshots.
 
-* Lente Results Analytics page, with yield, pareto and test runtime charts
+* Lente Results Analytics page, with yield, pareto, test runtime and measurement charts
+* Lente Measurement chart shows a histogram of a numeric measurement with its limits, and statistics
+  including `Ppk`
 * Lente Throughput & Yield chart can group results by lot
 * Lente Throughput & Yield chart can count unique units (`product` + `key0`), using each unit's
   last result (final yield) or first result (first pass yield)
