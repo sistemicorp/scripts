@@ -515,6 +515,13 @@ the `Station Manager`.  Only the root Lente (`"root_authority": true`) has it, f
 You decide which computer runs which version, and when.  A new version on Docker Hub, or in the library,
 changes no computer.
 
+The library has the images for Prisms and downstream Lentes.  The root Lente does not use them itself, it is
+updated from Docker Hub.  That does not change the library, so the released Lente can be older than the root
+Lente.
+
+The page has a hint when it is.  A downstream Lente that you install then gets the older version, until you
+press `Add latest Lente`, select that version and press `Release`.
+
 **To update**
 
 #. Press `Add latest Prism`.  The new version is downloaded to the library.
