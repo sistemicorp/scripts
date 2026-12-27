@@ -160,9 +160,10 @@ Lente is enrolled once, and then keeps its own credential.
 * Make a code
 
   * In the Lente `Station Manager`, under `Station Credentials`, click `New Code`.
-  * Pick the station, or type a new name.  It must be exactly the name the station reports,
-    including capitals, for example `station1 Prism` for a computer named `station1`.
   * Pick the type: Prism, Browser or Lente.
+  * Pick the station, or type a new name.  For a Prism or Lente it is the name of the computer, for
+    example `station1`, including capitals.  Lente adds the type, and shows the full name `station1 Prism`.
+  * A browser station needs exactly the name that it reports, including capitals.
   * Copy the code.  It is shown once, works once and lasts 1 hour.
   * For a Prism or Lente that is not installed yet, it also shows the command that installs it.
 

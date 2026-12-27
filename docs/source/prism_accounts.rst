@@ -46,7 +46,7 @@ The following roles are defined,
     OPERATOR    Operator
     CONFIGMAN   Configuration Management
     DEVELOPER   Developer
-    SERVERSYNC  ServerSync, causes user to be pushed to all stations
+    Sync Users  Lente sends the User to its stations.  Stored as SERVERSYNC
 
 
 The `ACCOUNT` role is shown in Account Management but is not used, accounts are managed by Admin users.
@@ -84,7 +84,7 @@ Developer
 
 Same as Administrator, except without access to the account management and Lente pages.
 
-ServerSync
+Sync Users
 ==========
 
 A User with this setting means their profile is controlled from Lente.  You
@@ -93,6 +93,6 @@ will be overridden by the profile on Lente the next time there is a sync with Le
 
 All changes to this User should be made on Lente.
 
-Lente sends these Users to the stations with `Sync Users`, see
+Lente sends these Users to the stations with the button `Sync Users`, see
 :ref:`Station Manager <lente_screenshots:Station Manager>`.
 

@@ -1,7 +1,7 @@
 """install.sh --lente installs the root Lente (sistemicorp/a09-lente#132).
 
 As in test_install_sh.py, all commands that change the computer only write what they are asked to do
-to calls.log.  "git clone" makes a small scripts repo, with the settings.json of this one.
+to calls.log.  "git clone" makes a small scripts repo, with a settings.json like the example.
 """
 import json
 import os
@@ -17,6 +17,13 @@ from test_install_sh import FAKES, INSTALL_SH, NAME
 PUBLIC = INSTALL_SH.parent
 URL = "git@git.example.com:me/scripts.git"
 EMAIL, PASSWORD = "me@example.com", "a-long-password"
+# as public/settings.json, which a fork can have removed
+EXAMPLE_SETTINGS = """{
+  // the example of the scripts repo
+  "demo": true,
+  "site_key": "demo-site-key-change-me",
+  "max_runners": 1,
+}"""
 LENTE_SH = """#!/bin/bash
 echo "lente.sh $*" >> "$CALLS"
 echo "$HOSTNAME" > "$SECRETS/hostname"
@@ -29,8 +36,9 @@ LENTE_FAKES = {
 [[ $1 == version ]] && exit 0
 [[ $1 == ps && $* == *lente_postgres* ]] && { echo "$DATABASE"; exit 0; }
 [[ $1 == ps || $1 == logs ]] && exit 0
-[[ "$1 $2" == "image inspect" ]] && exit 1
+[[ "$1 $2" == "image inspect" ]] && { [[ -n $HAS_IMAGES ]]; exit; }
 echo "docker $*" >> "$CALLS"
+[[ "$1 $2" == "pull sistemicorp/lente" && -n $NO_DOCKER_HUB ]] && exit 1
 [[ $* == *POSTGRES_PASSWORD* ]] && echo "$POSTGRES_PASSWORD" > "$SECRETS/database"
 [[ $* == *add_admin* ]] && cat > "$SECRETS/admin"
 exit 0""",
@@ -43,6 +51,7 @@ mkdir -p "$3/.git" && cp -r "$REPO" "$3/public" """,
     "ssh-keygen": """if [[ $1 == -l ]]; then echo "256 SHA256:abc host (ED25519)"; exit; fi
 echo private > "${!#}"; echo "ssh-ed25519 PUBLIC" > "${!#}.pub" """,
 }
+PULL_LENTE = "docker pull sistemicorp/lente"
 ACCOUNT = ("y", EMAIL, PASSWORD, PASSWORD)
 CLONE = (URL, "y", "y")  # the address, the fingerprints are right, the key is added
 RESTART, HTTPS, NO_HTTPS = "y", "y", "n"
@@ -62,9 +71,7 @@ def computer(tmp_path):
     for name, text in LENTE_FAKES.items():
         (bin_dir / name).write_text(f"#!/bin/bash\n{text}\n")
         (bin_dir / name).chmod(0o755)
-    committed = subprocess.run(["git", "show", "HEAD:public/settings.json"], cwd=PUBLIC,
-                               capture_output=True, check=True).stdout
-    (repo / "settings.json").write_bytes(committed)
+    (repo / "settings.json").write_text(EXAMPLE_SETTINGS)
     (repo / "prism" / "api.py").touch()
     (repo / "lente.sh").write_text(LENTE_SH)
     (repo / "lente.sh").chmod(0o755)
@@ -162,6 +169,38 @@ def test_without_https(computer):
     assert computer.settings()["use_https"] is False
     assert not (computer.public / "cert.pem").exists()
     assert "curl http://127.0.0.1:6595/ready" in r.calls
+
+
+def test_no_settings_in_the_repo(computer):
+    """[Edge] a fork can keep settings.json out of Git"""
+    (computer.repo / "settings.json").unlink()
+    r = computer.run()
+    assert r.rc == 0, r.err
+    settings = computer.settings()
+    assert (settings["demo"], settings["root_authority"]) == (False, True)
+    assert len(settings["site_key"]) >= 32
+
+
+def test_old_image_is_here(computer):
+    """[Edge] the first installation gets the released image, a later one keeps what it has"""
+    assert PULL_LENTE in computer.run(HAS_IMAGES="1").calls
+    r = computer.run(typed=("y", "n"), DATABASE="0123", HAS_IMAGES="1")
+    assert r.rc == 0, r.err
+    assert PULL_LENTE not in r.calls
+
+
+def test_old_image_and_no_docker_hub(computer):
+    """[Unhappy] refers to test_old_image_is_here, the old image is not started"""
+    r = computer.run(HAS_IMAGES="1", NO_DOCKER_HUB="1")
+    assert r.rc == 1 and "sistemicorp/lente could not be downloaded" in r.err
+    assert not any(call.startswith("lente.sh") for call in r.calls)
+
+
+@pytest.mark.parametrize("url, shown", [("git@github.com:me/scripts.git", True), (URL, False)])
+def test_fingerprints_of_github(computer, url, shown):
+    """The page to compare them with is only known for GitHub"""
+    r = computer.run(typed=typed(clone=(url, "y", "y")))
+    assert ("https://docs.github.com/" in r.out) == shown
 
 
 def test_run_again(computer):

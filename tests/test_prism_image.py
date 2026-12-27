@@ -160,6 +160,19 @@ def test_image_is_here(station, lente, command):
     assert lente.requests == []
 
 
+def test_enroll_pull(station):
+    """[Edge] install.sh asks for the image of Lente, the one that is here can be an old one"""
+    r = station.run(station.server, "--pull", "enroll", HAS_IMAGE="1")
+    assert r.rc == 0, r.err
+    assert len(r.pulls) == 1 and r.tags[0].endswith(IMAGE)
+    assert "pull" not in station.saved.read_text()
+
+
+def test_pull_is_only_for_enroll(station):
+    """[Unhappy]"""
+    assert_refused(station.run(station.server, "--pull", "start"), "--pull is only for enroll")
+
+
 @pytest.mark.parametrize("command", ["start", "update", "enroll"])
 @pytest.mark.parametrize("tag", ["v0.9.111", "0.9.111"])
 def test_version_from_lente(station, lente, command, tag):

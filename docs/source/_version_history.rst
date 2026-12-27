@@ -117,6 +117,8 @@ screenshots.
   `public/VERSION`
 * Station Manager user sync matches users by email.  Synced users that are left out of a later
   sync are deactivated on the station.
+* The role that lets Lente send an account to its stations is shown as `Sync Users`, like the button.
+  It was `SERVERSYNC` in older versions
 * Each station is enrolled with Lente by an admin, and can be revoked on its own, see
   :ref:`Station Enrolment <station-enrolment>`
 * Vendor programming tools are no longer bundled, see Migration Guide below
@@ -620,7 +622,7 @@ same time, versions before and after this change don't work together.
 
    * you have your own account with `ADMIN` and `Active`, if not make it now, see
      :ref:`Demo Users and the First Admin <first-admin>`
-   * your account and the operators' accounts have `SERVERSYNC`.  Lente only sends those to the
+   * your account and the operators' accounts have the role `Sync Users`.  Lente only sends those to the
      stations, and an account made before may not have it
 
 #. Decide if any Prism computer gets a new name, and rename it before it is enrolled, see
