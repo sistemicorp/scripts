@@ -110,6 +110,9 @@ screenshots.
   running.  See :ref:`Saved Options <saved-options>` and Migration Guide
 * A Prism gets its Docker image from its Lente, only the root Lente needs internet access.  See
   :ref:`Prism/Lente Docker Images <prism-image-from-lente>`
+* An administrator updates Prisms and downstream Lentes from the Station Manager of the root Lente, one, some or
+  all of them, and can hold a computer at a version or go back.  See
+  :ref:`Update From the Station Manager <image-update>` and Migration Guide
 * Lente builds the scripts package for stations on demand, when it is missing or older than
   `public/VERSION`
 * Station Manager user sync matches users by email.  Synced users that are left out of a later
@@ -500,8 +503,13 @@ Migration Guide
   computer is held at a version.  Leaving out ``--image=`` no longer goes back to `latest`, use
   ``--image=latest``.
 * Do this `start` once on every Prism, and on every Lente that is not the root.  It gives them access to
-  Docker, without it they can't replace their own container with another version, see
-  :ref:`Prism/Lente Docker Images <prism-image-from-lente>`.
+  Docker, without it they can't be updated from the Station Manager, see
+  :ref:`Update From the Station Manager <image-update>`.
+* This update is the last one by hand on every computer.  Update the root Lente first, then the downstream
+  Lentes, then the Prisms, see :ref:`Moving to Station Enrolment <migrate-enrolment>`.  After it only the root
+  Lente is updated by hand.
+* A station with another `site_key` than its Lente gets no actions from the Station Manager any more, also not
+  `Restart` or `Get Log`.  The Station Manager shows it as `Mismatch`.  Correct its `settings.json`.
 * `prism_dev.py` and `prism_result_scan.py` now exit with 1 on a failed result or duplicate
   keys, a CI job that ran them now fails on a failing test.
 * `ctx.record.blob(name, blob)`: a blob with its own `name` key is now stored with the name

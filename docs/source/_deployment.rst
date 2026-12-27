@@ -436,7 +436,8 @@ A downstream Lente gets it from its upstream Lente, once it is enrolled there, a
 own stations.  An interrupted download continues where it stopped.
 
 The root Lente has a library of versions.  One of them is released, a Prism gets it unless you ask for
-another one.  A new version on Docker Hub changes nothing.
+another one.  A new version on Docker Hub changes nothing, an administrator adds and releases it, see
+:ref:`Update From the Station Manager <image-update>`.
 
 `update` gets the image, and starts Prism/Lente again with the same options if it was running.  If the
 image can't be downloaded nothing is changed.
@@ -478,7 +479,8 @@ To go back to the version that Lente offers::
 For the root Lente this is the latest version on Docker Hub.
 
 Prism, and a Lente that is not the root (`"root_authority": false`), can also replace their own container
-with another version, when an administrator asks for it.  They need access to Docker for it, which `start`
+with another version, when an administrator asks for it on the
+:ref:`Image Update page <image-update>`.  They need access to Docker for it, which `start`
 gives them.  If the new version does not work, the old one is started again.
 
 * While this is in progress `start`, `update` and `enroll` stop with a message.  It takes a few minutes,
@@ -499,6 +501,81 @@ One Prism per computer is supported.  Nothing prevents you from running more tha
 scripts don't do it, and Sistemi does not support it.
 
 Run `./lente.sh --help` or `./prism.sh --help` for the full list.
+
+
+.. _image-update:
+
+Update From the Station Manager
+===============================
+
+An administrator updates Prisms and downstream Lentes from the root Lente, with the `Image Update` button of
+the `Station Manager`.  Only the root Lente (`"root_authority": true`) has it, for ADMIN users.
+
+You decide which computer runs which version, and when.  A new version on Docker Hub, or in the library,
+changes no computer.
+
+**To update**
+
+#. Press `Add latest Prism`.  The new version is downloaded to the library.
+#. Select one Prism, choose the new version, and press `Hold at this version`.  Run its scripts.  All the
+   others stay as they are.
+#. If they work, do the same with more Prisms.
+#. Select the version in the library and press `Release`.  Lente then offers to let the Prisms of your trial
+   follow the released version again.  Accept it, else they are left out the next time.
+#. Press `Update all Prism`, or select some of them and press `Follow the released version`.
+
+A downstream Lente is updated in the same way.  If both have an update, do the Lentes first, the page reminds
+you.  The root Lente is updated by hand, with ``./lente.sh update``, or behind the proxy as in
+:doc:`Lente in the Cloud <lente_cloud>`.
+
+**To go back**
+
+* Some computers: select them, choose the older version and press `Hold at this version`.  They stay there
+  until you change it, `Update all` leaves them out.
+* All: `Release` the older version again, and press `Update all`.
+
+Both work without internet access, the older version is still in the library.
+
+**What happens on the computers**
+
+* A computer that is offline gets its update when it is back.  A computer that just went offline is still shown
+  as online for up to 2 minutes, see `Last Ping`.
+* The image is downloaded while Prism is used.  Prism is then replaced when its user has logged out and no
+  script is loaded.  Until then it is `Busy`.
+* Nobody can log in to Prism while it is replaced, the login says so.  It takes a few minutes.
+* A Lente does not wait for its users.  The page names those that are logged in before you confirm.
+  The stations below it keep their results until it is back.
+* If the new version does not start, the old one is started again and the update is `Failed`, with the reason.
+  It is not tried again until you do.
+* `Cancel Update` works while an update waits, not when it is downloading or installing.
+* A version that you set with ``--image=`` of `prism.sh` or `lente.sh` is shown as `Held at` too.
+
+**Computers that need a manual update**
+
+The last column shows why a computer can't be updated from here.  Update it with ``./prism.sh update`` or
+``./lente.sh update``.  For example,
+
+* it was started with an older `prism.sh` or `lente.sh` and has no access to Docker.  Run `start` once with
+  the new one
+* a Lente that was started with `proxy.sh`
+
+**The library**
+
+* A version can be removed when it is not released, was not the released one before it, and no computer uses it.
+  Otherwise `Remove` shows what to do first.
+* A computer that is gone still counts.  Remove it from the `Offline Stations` of the `Station Manager`.
+* A version of another series, for example 0.10 on a Lente 0.9, has a warning.  Prism and Lente of different
+  series may not work together, see :ref:`Upgrading <upgrading>`.
+
+**A root Lente without internet access**
+
+#. On a root Lente with internet access select one version of Prism, of Lente or of both, and press
+   `Export`.  Then press `Download`.  The file has up to 650 MB, and is kept on Lente for one hour.
+#. Take the file to the other root Lente, and load it there with `Load a file with images`.  Lente deletes its
+   copy after it.
+
+Scripts are not part of this.  They are synced as before, see `auto_sync_scripts` in
+:doc:`settings.json <settings_json>`, whatever version a Prism has.
 
 
 .. _saved-options:
