@@ -42,6 +42,8 @@ usage () {
   echo "                     '-i latest update' goes back to the version that Lente offers."
   echo "    --hub            Download from Docker Hub instead of Lente.  Without a tag it is still the"
   echo "                     version that Lente offers.  This is not saved."
+  echo "    --pull           Only for enroll: get the image also if there is one on this computer."
+  echo "                     This is not saved."
   echo ""
 }
 
@@ -590,8 +592,8 @@ enroll () {
         fail "enroll needs the IP address of Lente (--server)"
     fi
     show_options
-    if ! docker image inspect "$opt_image" > /dev/null 2>&1 && ! get_image; then
-        fail "The image was not downloaded, nothing was changed"
+    if [[ -n $pull_image ]] || ! docker image inspect "$opt_image" > /dev/null 2>&1; then
+        get_image || fail "The image was not downloaded, nothing was changed"
     fi
     local tty_args=()
     if [[ -t 0 ]]; then
@@ -609,6 +611,7 @@ enroll () {
 
 # the command runs after all the flags are read
 command=""
+pull_image=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -r) need_value "$@"; give_option restart "$2"; shift 2;;
@@ -617,6 +620,7 @@ while [ "$#" -gt 0 ]; do
     -i) need_value "$@"; give_option image "$2"; shift 2;;
 
     --hub) image_source=hub; shift 1;;
+    --pull) pull_image=yes; shift 1;;
     --restart=*) give_option restart "${1#*=}"; shift 1;;
     --hostname=*) give_option hostname "${1#*=}"; shift 1;;
     --server=*) give_option server "${1#*=}"; shift 1;;
@@ -631,6 +635,10 @@ while [ "$#" -gt 0 ]; do
       command="$1"; shift 1;;
   esac
 done
+
+if [[ -n $pull_image && $command != "enroll" ]]; then
+    fail "--pull is only for enroll"
+fi
 
 case "$command" in
   start) start;;

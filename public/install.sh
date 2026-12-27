@@ -22,6 +22,8 @@ SETTINGS_FILE=settings.json
 PRISM_OPTIONS_FILE=.prism_options
 LENTE_OPTIONS_FILE=.lente_options
 DOCKER_INSTALL_URL=https://get.docker.com
+GITHUB_HOST=github.com
+GITHUB_FINGERPRINTS_URL=https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
 OS_RELEASE_FILE=/etc/os-release
 HOSTS_FILE=/etc/hosts
 PAGE_TIMEOUT_S=180
@@ -690,18 +692,20 @@ wait_for_page () {
 # --- Prism ---
 
 install_prism () {
-    local scheme=$1 server=$2 name=$3 restart_args
+    local scheme=$1 server=$2 name=$3 restart_args pull_args=()
     say "Prism, in $PRISM_DIR"
     mkdir -p "$PRISM_DIR" && cd "$PRISM_DIR" || fail "$PRISM_DIR can't be used"
     files_from_lente "$scheme" "$server"
     set_computer_name "$name"
 
     ask_restart Prism "$PRISM_OPTIONS_FILE"
+    # the first time an image that is already here can be of any age
+    [[ -e $PRISM_OPTIONS_FILE ]] || pull_args=(--pull)
 
     say "Enrolment with Lente"
     if ! grep -qsFx "server=$server" "$PRISM_OPTIONS_FILE" \
             || ask_yes "This station was enrolled before.  Enrol it again, with a new code?" n; then
-        ./prism.sh --server="$server" enroll \
+        ./prism.sh --server="$server" "${pull_args[@]}" enroll \
             || fail "not enrolled.  Run this script again, it continues from here"
     fi
 
@@ -715,6 +719,11 @@ install_prism () {
 }
 
 # --- the root Lente and any other one ---
+
+# In the public folder.  Until the first start an image that is already here can be of any age
+has_lente_image () {
+    [[ -e $LENTE_OPTIONS_FILE ]] && docker image inspect "$LENTE_IMAGE" > /dev/null 2>&1
+}
 
 # Sets use_https, and db_password, which is empty if there is no database yet
 ask_lente_settings () {
@@ -829,6 +838,7 @@ clone_scripts_repo () {
     fi
     chmod 600 "$known_hosts"
     echo "The fingerprints of $repo_host, compare them with those on its web site:"
+    [[ $repo_host != "$GITHUB_HOST" ]] || echo "$GITHUB_FINGERPRINTS_URL"
     ssh-keygen -l -f "$known_hosts"
     ask_yes "Are they the same?" n || fail "stopped, nothing was sent to $repo_host"
 
@@ -849,7 +859,7 @@ clone_scripts_repo () {
 # The files of a clone that Lente needs, and the key in the place where git_pull_watcher.sh has it
 check_clone () {
     local file
-    for file in lente.sh git_pull_watcher.sh "$SETTINGS_FILE" prism/api.py; do
+    for file in lente.sh git_pull_watcher.sh prism/api.py; do
         if [[ ! -e "$ROOT_LENTE_DIR/$file" ]]; then
             fail "$ROOT_LENTE_DIR has no $file, the repo must be a copy of Sistemi's scripts repo"
         fi
@@ -910,8 +920,10 @@ install_root_lente () {
 
     say "Lente"
     make_root_settings
-    if ! docker image inspect "$LENTE_IMAGE" > /dev/null 2>&1; then
-        docker pull "$LENTE_IMAGE" || fail "$LENTE_IMAGE could not be downloaded"
+    if ! has_lente_image; then
+        docker pull "$LENTE_IMAGE" \
+            || fail "$LENTE_IMAGE could not be downloaded, it needs internet access.
+Run this script again, it continues from here"
     fi
     start_lente
     install_watcher
@@ -948,7 +960,7 @@ get_downstream_lente () {
     local site_key="" use_https=n db_password=""
     if [[ -e $SETTINGS_FILE ]]; then
         echo "$SETTINGS_FILE is already made, it is not changed"
-        docker image inspect "$LENTE_IMAGE" > /dev/null 2>&1 && return
+        has_lente_image && return
     else
         ask_secret site_key "site_key of the Lente above, it is not shown"
         ask_lente_settings
