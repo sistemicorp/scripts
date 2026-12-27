@@ -236,12 +236,23 @@ def test_wrong_site_key(computer, upstream):
 
 
 def test_scripts_not_downloaded(computer):
-    """[Unhappy] Lente is not started, and running it again continues"""
+    """[Unhappy] Lente is not started, and running it again continues.  It asks for the image
+    again, the one on the computer can be an old one"""
     r = computer.run(NO_SCRIPTS="1")
     assert r.rc == 1 and "scripts could not be downloaded" in r.err
     assert not any(call.startswith("lente.sh") for call in r.calls)
     r = computer.run(("y", NAME, "n", *INPUT[5:]))
     assert r.rc == 0, r.err
+    assert any(call.startswith("docker pull 127") for call in r.calls)
+
+
+def test_run_again(computer):
+    """[Edge] keeps the image and the settings"""
+    computer.run()
+    before = computer.settings()
+    r = computer.run(("y", "n", "n"))
+    assert r.rc == 0, r.err
+    assert computer.settings() == before
     assert not any(call.startswith("docker pull 127") for call in r.calls)
 
 

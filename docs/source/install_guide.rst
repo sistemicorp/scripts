@@ -93,6 +93,7 @@ It makes the `site_key` and the database password, and installs the service for 
   computer needs it.
 
 If it stops, correct what it says and run the same command again.  It keeps what is already there.
+Until Lente has started once it downloads the released image, also if the computer has an older one.
 
 `settings.json` now has secrets.  Don't commit it, and don't change the one in your repo any more, else
 `git pull` stops with an error.  See :doc:`settings.json <settings_json>` for all the settings.
@@ -103,9 +104,9 @@ If it stops, correct what it says and run the same command again.  It keeps what
 
 Open Lente, log in with your own account, and go to `Admin`, `Account Management`,
 
-#. add `SERVERSYNC` to your account.  It lets Lente send the account to the stations
+#. add the role `Sync Users` to your account.  It lets Lente send the account to the stations
 #. press `New Account` and make an account for each operator, with `Active`, `OPERATOR` and
-   `SERVERSYNC`.  A password needs at least 12 characters
+   `Sync Users`.  A password needs at least 12 characters
 
 See :doc:`Lente Accounts <lente_accounts>` for the other roles.
 
@@ -116,9 +117,9 @@ See :doc:`Lente Accounts <lente_accounts>` for the other roles.
 Do one Prism completely, steps 5 and 6, before you start on the next one.
 
 #. On the Prism computer, open Lente in the browser and log in.
-#. In the `Station Manager`, under `Station Credentials`, press `New Code`.  Enter the name that the
-   computer will have and `Prism`, for example `line1-eol-01 Prism`, select the type `Prism`, and press
-   `Create`.
+#. In the `Station Manager`, under `Station Credentials`, press `New Code`.  Select the type
+   `Prism`, enter the name that the computer will have, for example `line1-eol-01`, and press `Create`.
+   Lente adds the type to the name, so this station is `line1-eol-01 Prism`.
 #. It shows a command and a code.  Copy the command, and paste it in a terminal of the admin account.
 #. Enter the `site_key` and the code when it asks for them.
 
@@ -199,8 +200,8 @@ Install a Lente Below Another Lente
 A Lente at a factory can get its scripts and images from the root Lente, and send its results to it.
 It needs internet access to install Docker and the database, but no scripts repo.
 
-#. In the `Station Manager` of the Lente above, press `New Code`.  Enter the name that the computer will
-   have and `Lente`, for example `factory-2 Lente`, and select the type `Lente`.
+#. In the `Station Manager` of the Lente above, press `New Code`.  Select the type `Lente`, and
+   enter the name that the computer will have, for example `factory-2`.
 #. Paste the command that it shows in a terminal of the new computer.
 #. Enter the code and the `site_key` when it asks for them, and answer the questions as in step 3.
 
@@ -343,7 +344,8 @@ If Something Is Wrong
    * - The code is refused
      - It works once, for one hour, and only for the exact name that Prism shows.  Make a new code.
    * - Nobody can log in to a new Prism
-     - Press `Sync Users` for it in the Station Manager.  The accounts need `SERVERSYNC` and `Active`.
+     - Press `Sync Users` for it in the Station Manager.  The accounts need the role `Sync Users` and
+       `Active`.
    * - `Site Key` shows `Mismatch`
      - Copy the `site_key` from Lente to the station's `settings.json`, and start Prism again.
    * - Results don't arrive in Lente

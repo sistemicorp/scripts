@@ -148,7 +148,7 @@ def test_new_prism(computer):
     r = computer.run()
     assert r.rc == 0, r.err
     assert r.calls == [f"sudo hostnamectl set-hostname {NAME}",
-                       f"prism.sh --server={SERVER} enroll",
+                       f"prism.sh --server={SERVER} --pull enroll",
                        "prism.sh --restart=always start",
                        f"curl {PAGE}"]
     settings = computer.settings()
@@ -212,6 +212,14 @@ def test_run_again_after_a_wrong_code(computer):
     assert r.rc == 1 and "Run this script again" in r.err
     assert not any("start" in call for call in r.calls)
     r = computer.run(typed=(CONTINUE, NAME, RESTART))
+    assert r.rc == 0, r.err
+    assert f"prism.sh --server={SERVER} --pull enroll" in r.calls
+
+
+def test_enrol_again(computer):
+    """[Edge] with a new code, Prism keeps the image that it has"""
+    computer.run()
+    r = computer.run(typed=(CONTINUE, "y", RESTART))
     assert r.rc == 0, r.err
     assert f"prism.sh --server={SERVER} enroll" in r.calls
 
