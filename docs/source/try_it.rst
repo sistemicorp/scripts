@@ -59,7 +59,8 @@ It shows the name of this station, for example `station1 Prism`, and waits for a
 In Lente,
 
 #. open `Station Manager`, and press `New Code` under `Station Credentials`
-#. enter the name exactly as Prism shows it, select the type `Prism`, and press `Create`
+#. select the type `Prism`, enter the name of this computer, for example `station1`, and check that the
+   window shows the same name as Prism.  Press `Create`
 #. copy the code
 
 .. image:: static/Screenshot_try_code.png

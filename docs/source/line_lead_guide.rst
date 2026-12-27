@@ -16,7 +16,7 @@ display on the jig, not at the Prism screen, so tell them what your jig shows.
 Make the accounts in Lente, and send them to the stations,
 
 #. In `Admin`, `Account Management`, press `New Account`
-#. Set `Active`, `OPERATOR` and `SERVERSYNC`.  The password needs at least 12 characters
+#. Set `Active`, `OPERATOR` and `Sync Users`.  The password needs at least 12 characters
 #. In `Station Manager`, select the stations and press `Sync Users`.  Nobody can be logged in on the
    station, and no script can be loaded
 

@@ -258,11 +258,11 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    failure must be explained.  If you can't run the commands of steps 6 and 7, give them to me
    and ask for the output.
 8. Give me an ordered checklist for my deployment: repo merge and tests, my own admin account
-   with SERVERSYNC, settings changes per computer, vendor tools, licence, image tags, staged
-   results sent, backup of the results database and the Lente files copied to another computer
-   (before the new Lente starts, it changes the database), the order to upgrade Lente and the
-   Prisms, enrolment of every station when the Migration Guide asks for it, then Sync Users,
-   and how to go back with the backup.
+   with the role Sync Users (SERVERSYNC in older versions), settings changes per computer,
+   vendor tools, licence, image tags, staged results sent, backup of the results database
+   and the Lente files copied to another computer (before the new Lente starts, it changes
+   the database), the order to upgrade Lente and the Prisms, enrolment of every station when
+   the Migration Guide asks for it, then Sync Users, and how to go back with the backup.
 """
 
 PROMPT_TEST_SCRIPT = """\

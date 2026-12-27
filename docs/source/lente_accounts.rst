@@ -28,7 +28,7 @@ The following roles are defined,
     OPERATOR    Operator
     CONFIGMAN   Configuration Management
     DEVELOPER   Developer
-    SERVERSYNC  ServerSync, causes user to be pushed to all stations
+    Sync Users  Lente sends the User to its stations.  Stored as SERVERSYNC
     DASHBOARD   Dashboard, read-only results viewer
     EMAIL       Email notifications, gets the summary of results and station health
 
@@ -79,7 +79,7 @@ Developer
 Allows the User to create a Traveller and to use the `Shutdown` page.
 The User **cannot** use the `Station Manager` or `Account Management` pages.
 
-ServerSync
+Sync Users
 ==========
 
 A User with this setting means their profile is controlled from Lente.  You
@@ -88,7 +88,7 @@ will be overridden by the profile on Lente.
 
 All changes to this User should be made on Lente.
 
-Lente sends these Users to the stations with `Sync Users`, see
+Lente sends these Users to the stations with the button `Sync Users`, see
 :ref:`Station Manager <lente_screenshots:Station Manager>`.
 
 Dashboard
@@ -106,7 +106,7 @@ They cannot export CSV files, send logs, or open any other page.
 A Dashboard User is not logged out when idle.
 They still need to log in again when the browser login expires, after one week by default.
 
-These limits only apply when Dashboard is the User's only role (`ServerSync` and `Email` aside).
+These limits only apply when Dashboard is the User's only role (`Sync Users` and `Email` aside).
 If the User also has another role, for example Operator, that role's rights and idle logout apply.
 
 Email
@@ -120,4 +120,4 @@ account.  Admin Users get it without this role.  Email has to be set up first, s
 
 The role gives no rights, a User with only this role can't open any restricted page.
 
-`Sync Users` does not send this role, each Lente has its own recipients.
+The button `Sync Users` does not send this role, each Lente has its own recipients.
