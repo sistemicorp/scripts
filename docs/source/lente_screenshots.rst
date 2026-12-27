@@ -33,11 +33,12 @@ the table are filtered by the current state of the "Select/Date" filters.
 If a date filter is not valid, or the results database cannot be read, the table shows
 `Results Data not valid` and the charts are emptied.
 
-The dashboard has three views, selected by the tabs across the top,
+The dashboard has four views, selected by the tabs across the top,
 
 * `Throughput & Yield` - history of Pass/Fail/Yield numbers
 * `Failure Pareto` - which tests are failing, ranked by how often
 * `Test Runtime` - where the test time is being spent
+* `Measurement` - how the values of a measurement are spread between its limits
 
 The `Results Summary` panel on the right totals the Pass/Fail/Yield for the current filter selection.
 
@@ -76,6 +77,22 @@ to report on.  The table gives the average time of each test item and its percen
 chart shows the same proportions.  Use this to find which test items to optimize to reduce cycle time.
 
 .. image:: static/Screenshot_lente_runtime.png
+
+The `Measurement` tab shows a histogram of one measurement, with its limits as dashed lines, and its statistics.
+Set the `Script` filter first, then select the `Measurement`.  Only numeric measurements with a min or a max
+limit are listed.  Use this to see if a process is centered, or drifts to a limit, before units fail.
+
+The other filters limit which results are used, for example `Lot` or the dates.  Every measurement counts, so a
+unit tested twice counts twice.  Note that the `Result` filter set to `PASS` leaves out the failed units.
+
+* The bars are the measurements that passed and failed, by the limits at the time of the test.
+* If the limits changed, all of them are drawn, and a warning is shown.  Use the date filters to select the
+  results of one set of limits.
+* Values far from the others, for example of an open circuit, are not on the chart.  The number of them is
+  shown under it, as `below` or `above`.  They are included in the statistics.
+* `Ppk` is the distance from the mean to the nearest limit, divided by three standard deviations.  Above 1.33 is
+  commonly seen as good.  It is only valid for values with a normal distribution.  It is not shown with
+  fewer than 30 values, or when the limits are not all the same.
 
 
 Station Manager

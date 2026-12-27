@@ -124,6 +124,7 @@ the time of the last ping.
 * `Failure Pareto` - which test items fail most
 * `Test Runtime` - which test items take the most time.  Set `Script Result` to `Passed`, since a test
   that fails can end early
+* `Measurement` - how close the values of a measurement are to its limits.  Set the `Script` filter first
 
 The selector on `Throughput & Yield` sets what is counted,
 
