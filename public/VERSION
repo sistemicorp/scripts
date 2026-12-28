@@ -1,4 +1,4 @@
-prev_commit=de3aeca7a4d72d1fc1b6b82055f2d3145ceaa102
-date=2026-12-28 12:41:54 -0500
-branch=dependency-upgrades
-version=0.10-10
+prev_commit=bc3e7200e7e45a1b55e84a2b830b951803d01e7a
+date=2026-12-28 13:12:32 -0500
+branch=simple-rpc-fork
+version=0.10-12
