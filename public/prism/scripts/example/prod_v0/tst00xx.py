@@ -356,7 +356,7 @@ class tst00xx(TestItem):
 
         self.log_bullet("Please Enter Text!")
 
-        user_text = self.input_textbox("Enter Some Text:", "change")
+        user_text = self.input_textbox("Enter Some Text:", "type here, press Enter")
         if user_text["success"]:
             self.log_bullet("Text: {}".format(user_text["textbox"]))
             # Note: ResultAPI.UNIT_STRING is used to format the measurement correctly in JSON
@@ -379,6 +379,7 @@ class tst00xx(TestItem):
         """
         ctx = self.item_start()  # always first line of test
 
+        self.log_bullet("Starting")  # the progress replaces this line
         percent = 0
         while percent <= 100:
             self.check_abort()  # ends the item here if it timed out or was aborted

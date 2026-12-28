@@ -208,6 +208,7 @@ For example,
     def TST100_log_progress(self):
         ctx = self.item_start()  # always first line of test
 
+        self.log_bullet("Starting")  # the progress replaces this line
         percent = 0
         while percent <= 100:
             self.check_abort()  # ends the item here if it timed out or was aborted
@@ -245,6 +246,72 @@ If an item never returns, press Exit Script Runner again to exit right away; the
 skipped and no result is written.
 Stopping Prism (``./prism.sh stop``) also aborts a running test and gives the teardown up to
 5 seconds to finish.
+
+
+Operator Prompts
+----------------
+
+A test item can ask the operator to press a button, or to enter text.  The prompt is shown in the
+channel's card in the Test Portal, and the item waits for the answer,
+
+::
+
+    def TST040_buttons(self):
+        ctx = self.item_start()  # always first line of test
+
+        buttons = ["Red", "Green", "Off"]
+        self.log_bullet("What color is the LED ?")
+        answer = self.input_button(buttons, timeout=30)
+        if not answer["success"]:
+            self.log_bullet(answer["err"])
+            self.item_end(ResultAPI.RECORD_RESULT_FAIL)
+            return
+
+        _, result, bullet = ctx.record.measurement("led_green", buttons[answer["button"]] == "Green",
+                                                   ResultAPI.UNIT_BOOLEAN)
+        self.log_bullet(bullet)
+        self.item_end(result)  # always last line of test
+
+``self.input_button(buttons, timeout=10)`` shows a button for each label in the list ``buttons``.
+
+* there can be up to 6 buttons, shown three to a row.  With more, the item ends as ``INTERNAL_ERROR``
+* long labels wrap in the button, keep them short
+* ``button`` in the returned dict is the index of the button pressed, the first is 0
+
+``self.input_textbox(title, placeholder="", timeout=10)`` shows a text box.  The operator, or a barcode
+scanner, enters the text and ends it with Enter.
+
+* ``placeholder`` is a hint shown while the text box is empty, it is not a default value
+* ``textbox`` in the returned dict is the text.  Enter without any text is an answer too, with
+  ``textbox`` ``""``, so check the text before you use it
+* only one text prompt is open at a time, in all the channels and scripts.  The others wait for their
+  turn, and show that in the channel status.  The prompt ``timeout`` starts when the prompt is shown
+
+Both return a dict.  ``success`` is ``True`` when the operator answered.  If not, ``button`` or ``textbox``
+is ``None``, and ``err`` is,
+
+* ``User Input Timeout``: nobody answered in the prompt ``timeout``, in seconds
+* ``Aborted``: the item timed out or was aborted
+
+The prompt is removed in each case.
+
+The item has its own ``timeout``, 10 seconds if the script does not set it, and waiting for the operator,
+or for another text prompt, counts against it.  Set the item ``timeout`` in the script longer than the
+prompt ``timeout``, or the item ends as ``TIMEOUT`` before the operator has had the full time.
+
+Prompts can not be used when Prism runs without a GUI, see :ref:`prism_headless:Operator Prompts`.
+
+
+Channel Log
+-----------
+
+``self.log_bullet(text)`` adds a line to the channel's log in the Test Portal.  The log is also stored with
+the result, see :ref:`_database:log`.
+
+* ``text`` must be a string.  Text longer than 60 characters is cut
+* a new line in ``text`` becomes a space, call ``self.log_bullet()`` once for each line
+* ``self.log_bullet(text, ovrwrite_last_line=True)`` replaces the last line of the log, whatever it is.
+  Use it to show progress, after a first ``self.log_bullet()`` for it to replace
 
 
 Test Equipment Errors
