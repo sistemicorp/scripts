@@ -25,7 +25,7 @@
 * A program on the same computer or LAN starts the script, sends it a reading, and gets a result back
 * Uses the "rest" HWDRV, see ./public/prism/drivers/rest/README.md
   * set `rest_api_token` in settings.json first
-* prod_v0/githubci_0 uses the same HWDRV to test firmware from a GitHub workflow
+* prod_v0/githubci_0 uses the same HWDRV to test firmware from a GitHub workflow, which loads the script
 
 ## dso_v0
 * example connecting to an Agilent DSO7104B using the VISA modules, on USB or Ethernet

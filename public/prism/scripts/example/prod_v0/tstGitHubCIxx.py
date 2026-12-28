@@ -26,6 +26,12 @@ class tstGitHubCIxx(TestItem):
         self.rest = None
         self.start_data = {}
 
+    def _report_error(self, reason):
+        """ The workflow job shows the reason """
+        self.logger.error(reason)
+        self.log_bullet(f"ERROR: {reason}")
+        self.rest.set_result({"error": reason})
+
     def TST000_SETUP(self):
         """  Get the REST driver, and the data the GitHub workflow sent with the start,
         {"artifact": <path in public>, "commit": <hash>}
@@ -40,7 +46,7 @@ class tstGitHubCIxx(TestItem):
 
         data = self.rest.get_play_data()
         if not isinstance(data, dict):
-            self.log_bullet("ERROR: not started by the GitHub workflow")
+            self._report_error("not started by the GitHub workflow")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
         self.start_data = data
@@ -72,8 +78,7 @@ class tstGitHubCIxx(TestItem):
 
         commit = self.start_data.get("commit")
         if not commit:
-            self.logger.error("no commit in the start data")
-            self.log_bullet("ERROR: GitHub integration")
+            self._report_error("no commit in the start data")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
 
@@ -89,15 +94,13 @@ class tstGitHubCIxx(TestItem):
 
         """
         ctx = self.item_start()  # always first line of test
-        _result = ResultAPI.RECORD_RESULT_INCOMPLETE
 
         artifact_dir = os.path.realpath(ctx.item.artifact_dir)
         artifact_path = os.path.realpath(
             os.path.join("public", str(self.start_data.get("artifact", ""))))
         self.log_bullet(f"Artifact: {os.path.basename(artifact_path)}")
         if not artifact_path.startswith(artifact_dir + os.sep):
-            self.logger.error(f"artifact {artifact_path} is not in {artifact_dir}")
-            self.log_bullet("ERROR: GitHub integration")
+            self._report_error(f"artifact {artifact_path} is not in {artifact_dir}")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
 
@@ -105,12 +108,13 @@ class tstGitHubCIxx(TestItem):
         try:
             with open(artifact_path, "r") as f:
                 artifact_content = f.read()
-                self.log_bullet(f"Artifact content: {artifact_content}")
-            _result = ResultAPI.RECORD_RESULT_PASS
-        except Exception as e:
-            self.logger.error(f"Error reading artifact {artifact_path}: {e}")
-            self.log_bullet("ERROR: GitHub integration")
+        except (OSError, UnicodeDecodeError) as e:
+            self._report_error(f"can't read the artifact: {e}")
             self.item_end(ResultAPI.RECORD_RESULT_INTERNAL_ERROR)
             return
+        self.log_bullet(f"Artifact content: {artifact_content}")
+        # the workflow job shows this
+        self.rest.set_result({"artifact": os.path.basename(artifact_path),
+                              "characters": len(artifact_content)})
 
-        self.item_end(_result)  # always last line of test
+        self.item_end(ResultAPI.RECORD_RESULT_PASS)  # always last line of test

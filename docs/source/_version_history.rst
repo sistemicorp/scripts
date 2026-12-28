@@ -101,3 +101,7 @@ Prism and Lente on one computer is supported for production, each in its own fol
 :ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.  `prism.sh` and `lente.sh` refuse a folder that
 the other one uses.  If they share one now, move Prism first, see
 :ref:`If both use one folder now <split-shared-folder>`.
+
+A client of the REST API can load a script, run it once and unload it, for example a GitHub workflow.  Prism and
+its scripts must both be updated for this.  An API client that you wrote for `play` needs no change, see
+:ref:`prism_drivers:rest`.

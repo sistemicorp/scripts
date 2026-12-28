@@ -23,6 +23,8 @@ class NOTICE_TYPE():
 
 class REST_STATE():
     """ State of a run in the REST API, see public/prism/drivers/rest """
+    LOADING = "LOADING"
     STARTING = "STARTING"
     RUNNING = "RUNNING"
     DONE = "DONE"
+    NOT_RUN = "NOT_RUN"

@@ -1,4 +1,5 @@
 # Example integration of Prism into a GitHub workflow for Continuous Integration (CI)
+# See README_github_prism_ci.md, in public/prism/drivers/rest of the Prism scripts
 name: GitHub-Prism CI
 
 # Controls when the workflow will run
@@ -11,6 +12,9 @@ on:
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
 
@@ -28,7 +32,13 @@ jobs:
 
   prism_ci_test:
     needs: build
-    runs-on: self-hosted
+    # "prism" is a label of the runner, use one for each kind of hardware
+    runs-on: [self-hosted, prism]
+    # longer than --wait and --timeout together, which are in seconds
+    timeout-minutes: 20
+    # One job of this repo at a time on the hardware, the others wait
+    concurrency:
+      group: prism-hardware
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
@@ -37,13 +47,19 @@ jobs:
         with:
           name: my-artifact
 
-      # The runner is installed in <...>/public/actions-runner, and Prism sees the same public
-      # folder.  The job fails if the test does not PASS.
+      # The runner is installed in <...>/public/actions-runner, or a folder in it, and Prism sees
+      # the same public folder.  Prism loads the script, runs it once and unloads it.
+      # The job fails if the test does not PASS.
+      # "exec", so that the client gets the signal of a cancelled job, and stops the test.
+      # If Prism has use_https, add this before "run":
+      #   --url https://127.0.0.1:6590 --cert "$PUBLIC/cert.pem"
       - name: Run the Prism script with the artifact
         env:
           PRISM_REST_TOKEN: ${{ secrets.PRISM_REST_TOKEN }}
         run: |
           PUBLIC="${GITHUB_WORKSPACE%%/actions-runner/*}"
           ARTIFACT="${GITHUB_WORKSPACE#"$PUBLIC"/}/artifact.txt"
-          "$PUBLIC/prism/drivers/rest/prism_rest_cli.py" play -t FW_CI \
-            --data "{\"artifact\": \"$ARTIFACT\", \"commit\": \"$GITHUB_SHA\"}"
+          exec "$PUBLIC/prism/drivers/rest/prism_rest_cli.py" run \
+            --script public/prism/scripts/example/prod_v0/githubci_0.scr \
+            --data "{\"artifact\": \"$ARTIFACT\", \"commit\": \"$GITHUB_SHA\"}" \
+            --wait 600 --timeout 300 --summary "$GITHUB_STEP_SUMMARY"

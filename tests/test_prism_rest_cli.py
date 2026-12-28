@@ -4,10 +4,14 @@ Run from the scripts repo root: python -m pytest tests
 """
 import http.server
 import json
+import os
+import signal
 import socket
 import ssl
 import subprocess
+import sys
 import threading
+import time
 
 import pytest
 
@@ -20,6 +24,17 @@ RUNNING = {**ACCEPTED, "state": "RUNNING", "result": None}
 DONE_PASS = {**ACCEPTED, "state": "DONE", "result": "PASS"}
 DONE_FAIL = {**ACCEPTED, "state": "DONE", "result": "FAIL"}
 PLAY = ["play", "-t", "JIG1"]
+SCRIPT = "public/prism/scripts/P1/P1_CI.scr"
+LOAD = ["run", "--script", SCRIPT]
+LOADED = {"run": RUN, "script": SCRIPT, "channel": 0}
+STOP = ("POST", "/api/v1/runs/" + RUN + "/stop")
+BUSY = {**ACCEPTED, "state": "NOT_RUN", "result": None, "error": "hardware is in use",
+        "retry": True}
+FAILED = {**DONE_FAIL, "ruid": "ruid-1", "script_result": {"note": "a|b"}, "failed_items": [
+    {"item": "TST100_voltage", "result": "FAIL", "fail_msg": {"fid": "TST100-0", "msg": "a|<b>"},
+     "measurements": [{"name": "P1.P1_CI.TST100_voltage.V3V3", "result": "FAIL", "value": "2.9",
+                       "unit": "Volts", "min": "3.2", "max": "3.4"}]},
+    {"item": "TST200_radio", "result": "TIMEOUT", "fail_msg": {}, "measurements": []}]}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -99,6 +114,83 @@ def test_play_timeout(server, capsys):
     server.replies = [(202, ACCEPTED), (200, RUNNING)]
     assert run_cli(server, *PLAY, "--timeout", "0.1") == 2
     assert RUN in capsys.readouterr().err
+    assert server.requests[-1][:2] == STOP
+
+
+def test_run_loads_the_script(server, capsys):
+    server.replies = [(202, LOADED), (200, RUNNING), (200, DONE_PASS)]
+    assert run_cli(server, *LOAD, "--sub", "Loc=a=b", "--data", "[1]", "--operator", "ci") == 0
+    assert printed(capsys) == [LOADED, {**DONE_PASS, "script": SCRIPT}]
+    assert server.requests[0][:3] == ("POST", "/api/v1/load", {
+        "script": SCRIPT, "subs": {"Loc": "a=b"}, "data": [1], "operator": "ci",
+        "lost_after": cli.LOST_AFTER_SEC})
+
+
+def test_failed_items_and_summary(server, capsys, tmp_path):
+    """[Unhappy]"""
+    summary = tmp_path / "summary.md"
+    summary.write_text("before\n")
+    server.replies = [(202, LOADED), (200, FAILED)]
+    assert run_cli(server, *LOAD, "--summary", str(summary)) == 1
+    err = capsys.readouterr().err
+    assert "failed: TST100_voltage, FAIL, a|<b>, V3V3, 2.9 Volts, 3.2 to 3.4" in err
+    assert "failed: TST200_radio, TIMEOUT" in err
+    text = summary.read_text()
+    assert text.startswith("before\n## Prism: FAIL\n")
+    assert "| TST100_voltage | FAIL | a\\|&lt;b> | V3V3 | 2.9 Volts | 3.2 to 3.4 |" in text
+    assert '      "note": "a|b"' in text
+
+
+@pytest.mark.parametrize("low, high, text", [
+    (None, None, ""), ("1", None, ">= 1"), (None, "2", "<= 2"), ("1", "2", "1 to 2")])
+def test_limits(low, high, text):
+    """[Edge] a measurement can have one limit or none"""
+    assert cli.limits({"min": low, "max": high}) == text
+
+
+@pytest.mark.parametrize("busy", [
+    [(409, {"error": "the most scripts are loaded already"})], [(202, LOADED), (200, BUSY)]])
+def test_wait_tries_again(server, monkeypatch, busy):
+    monkeypatch.setattr(cli, "RETRY_SEC", 0.01)
+    server.replies = [*busy, (202, LOADED), (200, DONE_PASS)]
+    assert run_cli(server, *LOAD, "--wait", "5") == 0
+
+
+@pytest.mark.parametrize("replies, args, loads", [
+    ([(202, LOADED), (200, BUSY)], [], 1),
+    ([(409, {"error": "busy"})], [], 1),
+    ([(202, LOADED), (200, {**BUSY, "retry": False})], ["--wait", "5"], 1),
+    ([(422, {"error": "sub Loc is missing"})], ["--wait", "5"], 1),
+])
+def test_does_not_try_again(server, replies, args, loads):
+    """[Unhappy] without --wait, or when it can't help"""
+    server.replies = replies
+    assert run_cli(server, *LOAD, *args) == 2
+    assert [r[1] for r in server.requests].count("/api/v1/load") == loads
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_cancelled_client_stops_the_test(server, sig):
+    """[Unhappy] as GitHub does when a job is cancelled"""
+    server.replies = [(202, LOADED), (200, RUNNING)]
+    url = "http://127.0.0.1:{}".format(server.server_port)
+    client = subprocess.Popen([sys.executable, cli.__file__, "--url", url, *LOAD],
+                              env={**os.environ, cli.TOKEN_ENV: TOKEN},
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    deadline = time.monotonic() + 10
+    while len(server.requests) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    client.send_signal(sig)
+    err = client.communicate(timeout=10)[1]
+    assert client.returncode == cli.EXIT_STOPPED
+    assert server.requests[-1][:2] == STOP
+    assert "Traceback" not in err
+
+
+def test_stop(server):
+    server.replies = [(202, RUNNING)]
+    assert run_cli(server, "stop", "-r", RUN) == 0
+    assert server.requests[0][:2] == STOP
 
 
 @pytest.mark.parametrize("code, reply, error", [
@@ -137,6 +229,8 @@ def test_status(server, args, path):
     [*PLAY, "--data", "@/no/such/file"],
     ["--url", "prism:6590", *PLAY],
     ["--cert", "cert.pem", *PLAY],
+    [*LOAD, "--sub", "Loc"],
+    [*LOAD, "--sub", "Loc=A", "--sub", "Loc=B"],
 ])
 def test_bad_arguments(server, args):
     """[Unhappy] nothing is sent"""

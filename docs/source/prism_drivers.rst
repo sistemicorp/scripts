@@ -563,7 +563,7 @@ STLINK-V3MODS.
 rest
 ~~~~
 
-Lets a program on the same computer or LAN start a loaded script, send it JSON while it runs,
+Lets a program on the same computer or LAN start a script, send it JSON while it runs,
 and read its result.  For example another machine on the line, or a GitHub Actions runner that
 tests firmware in CI.  There is no hardware, Prism has the web server.
 
@@ -573,6 +573,8 @@ tests firmware in CI.  There is no hardware, Prism has the web server.
 * The API is off until `rest_api_token` is set in :doc:`settings.json <settings_json>`.
   With plain HTTP the token can be read on the network, so `use_https` is recommended.
 * Each target is claimed as `rest:<name>`, see `Hardware in Use`_.
+* An operator loads the script, or the client does.  Then Prism runs it once and unloads it, and nobody
+  has to log in.  A client can load any script on the station that lists this driver.
 * Clients use HTTP, or the command line client `prism_rest_cli.py`.  See
   `public/prism/drivers/rest/README.md` for both, and `README_github_prism_ci.md` for GitHub.
 * To run a test in CI without a running Prism, see :doc:`Headless Mode <prism_headless>`.
