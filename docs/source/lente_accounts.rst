@@ -121,3 +121,42 @@ account.  Admin Users get it without this role.  Email has to be set up first, s
 The role gives no rights, a User with only this role can't open any restricted page.
 
 The button `Sync Users` does not send this role, each Lente has its own recipients.
+
+
+.. _forgotten-admin-password:
+
+Forgotten Admin Password
+************************
+
+There is no "forgot password" link on the login page.
+
+**Another Admin can log in.**  They open `Account Management`, select the account, and set a new password.
+This also works for any other User who forgot their password.
+
+**No Admin can log in.**  Set a new password from a terminal on the Lente computer, in the Ubuntu account
+that has the Lente files::
+
+    cd ~/git/scripts/public
+    docker run --rm -it --entrypoint python -v $(pwd):/app/public sistemicorp/lente \
+        -m web_app.common.add_admin --reset me@example.com
+
+A Lente :ref:`behind the proxy <lente-proxy>` has a shorter command::
+
+    cd ~/git/scripts/public/proxy
+    ./proxy.sh admin --reset me@example.com
+
+It asks for the new password, at least 12 characters.  Lente can keep running, and no results or accounts
+are lost.
+
+* Only approved people may have access to the Lente computer's Ubuntu account, as whoever has it can do this.
+* The account must be an Admin.  It keeps its roles, and is made `Active`.
+* If you don't know the email of the Admin account, leave out `--reset` and use another email.  This adds a
+  new Admin, who can see all accounts in `Account Management`.
+* If Lente is held at a version, use that image, for example `sistemicorp/lente:v<version>`.
+* If the account comes from an upstream Lente with `Sync Users`, set the password on that Lente and sync
+  again.  A password set here is replaced at the next sync.
+* If Lente runs with `"demo": true`, the `@here.com` accounts are deactivated until Lente restarts.
+* After many failed logins Lente refuses more of them for up to 10 minutes, also with the new password.
+* Don't delete `public/users.sqlite`, it has all the accounts.
+
+Have two Users with the Admin role, then one can help the other.

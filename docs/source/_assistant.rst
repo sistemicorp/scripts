@@ -18,6 +18,7 @@ It can help you,
 * plan :doc:`Traceability <_traceability>`: serial numbers, lots, firmware versions and test
   versions
 * plan and install the Prism and Lente computers of your deployment
+* get back into Lente after a :ref:`forgotten admin password <forgotten-admin-password>`
 
 Install
 *******
