@@ -53,9 +53,6 @@ the test item and at most 128 characters long, including the module and item nam
 It is NULL when the unit is `STR` or `Boolean`, and when the value is not a finite number, such as `nan`.
 A number sent with unit `None` is stored in `value_num`.
 
-Results stored before `value_num` was added are filled in the background after Lente upgrades the
-database.  On a large database this can take a few minutes, until then their `value_num` is NULL.
-
 blob
 ====
 For each `test_item` there may be multiple JSON `blob`.  blob has two foreign keys, `record`

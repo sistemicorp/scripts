@@ -412,7 +412,6 @@ A script names its jigs in its `config` section, see :ref:`prism_scripts:config`
 * A traveller for another jig is refused, and Prism shows which jig it needs.  Headless mode refuses
   the script too, so give it the same ``--hostname`` as the Prism GUI.
 * Prism reads the file when it lists or loads a script, no restart is needed.
-* An older Prism ignores `jigs`, update the stations first.
 
 This helps the user pick the right script, it is not a security feature.
 
@@ -460,12 +459,12 @@ the version that the Lente above it has released, and needs no internet access.
 * ``--hub`` gets it from Docker Hub instead, for example ``./lente.sh --hub update``.  This is not saved.
 
 All Prisms and Lentes with the same first two numbers in their version work together, for example all
-0.9.x.  So you can try a new version on one Prism first, and keep a Prism on an older one.
+0.10.x.  So you can try a new version on one Prism first, and keep a Prism on an older one.
 
 To hold a computer at a version, pass the image with its tag using `--image=` (or `-i`) once.  It is
 saved, and every later `update` and `start` uses it::
 
-    ./lente.sh --image=sistemicorp/lente:v0.8.21 update
+    ./lente.sh --image=sistemicorp/lente:v0.10.12 update
 
     ./prism.sh --image=sistemicorp/prismng:<tag> update
 
@@ -563,8 +562,7 @@ Both work without internet access, the older version is still in the library.
 The last column shows why a computer can't be updated from here.  Update it with ``./prism.sh update`` or
 ``./lente.sh update``.  For example,
 
-* it was started with an older `prism.sh` or `lente.sh` and has no access to Docker.  Run `start` once with
-  the new one
+* it has no access to Docker.  Run `start` once with `prism.sh` or `lente.sh`, it gives the access
 * a Lente that was started with `proxy.sh`
 
 **The library**
@@ -572,7 +570,7 @@ The last column shows why a computer can't be updated from here.  Update it with
 * A version can be removed when it is not released, was not the released one before it, and no computer uses it.
   Otherwise `Remove` shows what to do first.
 * A computer that is gone still counts.  Remove it from the `Offline Stations` of the `Station Manager`.
-* A version of another series, for example 0.10 on a Lente 0.9, has a warning.  Prism and Lente of different
+* A version of another series, for example 0.11 on a Lente 0.10, has a warning.  Prism and Lente of different
   series may not work together, see :ref:`Upgrading <upgrading>`.
 
 **A root Lente without internet access**

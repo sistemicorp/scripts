@@ -267,37 +267,11 @@ It has the VPN's secret key, keep it private.
 Upgrade a Cloud Lente
 ---------------------
 
-For a Lente that is already in the cloud, do these before the steps in :ref:`Upgrading <upgrading>`.
+Do these before the steps in :ref:`Upgrading <upgrading>`,
 
-#. **Check the firewall.**  Look in `VPC Network`, `Firewall Rules` for a rule that opens port 6595 or 5432 to
-   `0.0.0.0/0`.  Limit it now to the addresses of your own sites, don't wait for the upgrade.
-#. **Check the database port.**  ``docker ps`` must not show `0.0.0.0:5432`.  If it does, make the Postgres
-   container again.  The results are in the data folder and stay.  Check first that `Mounts` in
-   ``docker inspect lente_postgres`` shows that folder, and back up the results.  Then,
-
-   ::
-
-       docker stop lente_postgres
-       docker rm lente_postgres
-
-   and run the ``docker run`` command in `Install Lente`_, with the data folder and Postgres version you had.
-#. **Change the database password** if it is still the one from the demo.  A new password in the
-   ``docker run`` command has no effect on a database that exists.  This asks for the new one,
-
-   ::
-
-       docker exec -it lente_postgres psql -U postgres -c '\password postgres'
-
-   Set it as `pw` in `public/settings.json` too, and start Lente again.
-#. **Turn off the demo users.**  Make your own admin account, then set ``"demo": false``, see
-   :ref:`Demo Users and the First Admin <first-admin>`.
-#. **Check the versions** of the VM with ``lsb_release -a`` and ``docker version``.  An old Docker can't run
-   Lente, see :ref:`System Requirements <_deployment:System Requirements>`.
 #. **Back up**, see `Back Up the VM`_.  Make an extra disk snapshot just before the upgrade.
-#. **Set up the VPN**, see :ref:`lente-wireguard`, and connect every station and user to it.
-
-Then upgrade.  Start each Prism with Lente's VPN address in ``--server=``.  When every station is back in the
-`Station Manager`, delete the firewall rule for port 6595.
+#. **Check the versions** of the VM with ``lsb_release -a`` and ``docker version``, see
+   :ref:`System Requirements <_deployment:System Requirements>`.
 
 
 .. _lente-proxy:
