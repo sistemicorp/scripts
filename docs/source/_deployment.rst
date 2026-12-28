@@ -699,8 +699,9 @@ troubleshooting, are in the comments at the top of `public/git_pull_watcher.sh`.
 Health Checks
 *************
 
-When enabled/specified in :doc:`settings.json <settings_json>` Prism and Lente perform health checks.
-Each check result is shown in the notification log, at the severity of the first rule that fails.
+Prism and Lente check the computer they run on.  The `disk_space` check needs rules in
+:doc:`settings.json <settings_json>`, the other checks are on without any settings.
+A check that fails is shown in the notification log.
 
 The `disk_space` check compares the free disk space against each rule, in order.  Prism checks
 the disk of its result backup folder, Lente checks the disk of its result stage folder, where
@@ -712,4 +713,41 @@ results from the stations arrive.
   refuses result uploads.  The stations keep the results staged and send them again once the
   disk space is fixed, so no results are lost.
 * Prism and Lente report their health in the ping to their Lente, and the `Station Manager`
-  `Health` column shows it.  `Warn` is shown in yellow, `Error` and `Critical` in red.
+  `Health` column shows it.  `Warn` is shown in yellow, `Error` and `Critical` in red.  Point at `Health` to
+  see each check of that computer, with the value that was measured.  The button next to it copies them, to
+  paste in an email or a chat.
+
+Only `disk_space` can be `Critical`.  The other checks never stop testing or uploads,
+
+.. list-table::
+   :header-rows: 1
+   :widths: 18 40 42
+
+   * - Check
+     - Fails when
+     - Do this
+   * - `license`
+     - There is no valid license, `Error`, or `Warn` in demo mode.  Prism then stops sending results after a
+       while, and Lente can't read encrypted results
+     - Add the license file to `public`, and start Prism or Lente again
+   * - `quarantine`
+     - There are results in the `quarintine` folder in `public/result`, `Warn`.  They could not be stored
+     - On Lente, the reason is in the `.reason.txt` file next to each result.  Move the files out of the
+       folder when they are dealt with
+   * - `result_backlog`
+     - A Prism has a result that was not sent for more than 1 hour, `Warn`, or 24 hours, `Error`
+     - Check the connection to Lente, the enrollment and the license.  While Lente can't be reached this is only
+       shown on the Prism
+   * - `clock`
+     - The clock of a Prism differs from that of its Lente by more than 1 minute, `Warn`, or 10 minutes,
+       `Error`.  Its results get the wrong time
+     - Set the clock, and turn on the time synchronization (NTP) of both computers
+   * - `memory`
+     - 90% or more of the memory of a Prism is used for 5 minutes, `Warn`
+     - Close other programs, or add memory
+   * - `cpu_temperature`
+     - The CPU of a Prism is at 90 °C or more for 5 minutes, `Warn`.  A computer without a sensor is not checked
+     - Clean the fan and the air vents
+   * - `database`
+     - A Lente can't use its results database for more than 5 minutes, `Error`.  The results stay staged
+     - Check that the database runs, and its settings
