@@ -135,6 +135,10 @@
   //  "disk_change_percent": 5
   //},
 
+  // Send an Admin a code by email at login, after the password.  Set up email first and send
+  // each Admin a test email from Account Management, without email an Admin can't log in
+  //"admin_login_code": true,
+
   "postgres": {
     "resultbasekeysv1": {
       // !! Change "pw" to a real password for a real deployment,

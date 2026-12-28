@@ -175,6 +175,9 @@ Lente Only
    * - ``email``
      - off
      - Email a summary of the results and the health of the stations, see `Email Notifications`_
+   * - ``admin_login_code``
+     - ``false``
+     - Lente emails an Admin a code at login, see :ref:`Login Code <login-code>`
 
 
 Disk Space Rules
@@ -214,7 +217,7 @@ Lente can email a summary of the test results and the health of the stations.  E
 An email is sent,
 
 * each time Lente starts, after 2 minutes
-* once a day, when there are new results or a computer is not healthy
+* once a day, when there are new results, someone logged in, or a computer is not healthy
 * when the health of a computer becomes `Warn`, `Error` or `Critical`, gets worse, or recovers
 * when the disk usage of a computer changed by more than 5 points since the last email
 * when the CPU or memory usage of Lente is 80% or more for 5 minutes
@@ -229,6 +232,27 @@ Every email has,
 * the health, disk usage and versions of each computer
 * the CPU and memory usage and the free memory of the Lente that sends the email.  Both should be low,
   a value of 80% or more is shown as `High`
+
+The email of an Admin also lists the logins of the last 24 hours: the failed ones per account, and the
+addresses they came from.  An address that was not used for the account in the last 90 days is marked `new`.
+
+
+Alerts
+======
+
+Lente emails the Admins right away,
+
+* when an Admin logs in from a browser that was not used for the account before
+* when there are too many failed logins
+* when someone has the password of an Admin, but not the :ref:`login code <login-code>`
+* when an Admin account is added, removed or changed
+
+If you don't know of what the alert says, change the password of that account, and check the accounts in
+`Account Management`.  At most one of these emails is sent every 10 minutes.
+
+
+Email Settings
+==============
 
 Add this to the `settings.json` of Lente,
 

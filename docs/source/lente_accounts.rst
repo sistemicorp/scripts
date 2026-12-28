@@ -123,6 +123,38 @@ The role gives no rights, a User with only this role can't open any restricted p
 The button `Sync Users` does not send this role, each Lente has its own recipients.
 
 
+.. _login-code:
+
+Login Code for Admins
+*********************
+
+Lente can ask an Admin for a code after the password, and sends the code by email.  Then a stolen password
+is not enough to log in.  Use it when Lente can be reached from outside your network.
+
+#. Set up email, see :ref:`Email Notifications <email-notifications>`
+#. Each Admin logs in and presses `Send me a test email` in `Account Management`.  An Admin who doesn't get it
+   can't log in after the next step
+#. Add this to the `settings.json` of Lente, and start Lente again::
+
+    "admin_login_code": true,
+
+* A code is valid for 10 minutes and 5 tries.
+* On your own computer, tick `Don't ask for a code in this browser for 30 days`.  A new password, or an update
+  of Lente, makes it ask again.
+* A code you did not ask for means that someone else knows your password.  Change it.
+* If an Admin account also has `Sync Users`, its password is on the stations too, and Prism does not ask for a
+  code.  Better use another account on the stations.
+
+**The code doesn't arrive.**  Check the spam folder.  If the mail server is down, set `admin_login_code` to
+`false` on the Lente computer and start Lente again.
+
+
+Changed Passwords
+*****************
+
+A new password logs the User out in all other browsers.
+
+
 .. _forgotten-admin-password:
 
 Forgotten Admin Password
