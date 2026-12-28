@@ -9,6 +9,8 @@ usage () {
   echo "  setup [--test]   Ask for the settings, write .env, make the certificates."
   echo "                   --test uses a self-signed certificate, to try it on a LAN."
   echo "  admin <email>    Add an admin account, asks for its password. A new Lente has no users."
+  echo "  admin --reset <email>"
+  echo "                   Set a new password on an admin account, if it is forgotten."
   echo "  start            Start the proxy, Lente and Postgres. Run again after editing .env."
   echo "  stop             Stop them."
   echo "  update           Pull newer images, then use start."
@@ -51,15 +53,20 @@ helper () {
 
 # runs as root like Lente does, which owns users.sqlite
 admin () {
+  local reset=()
+  if [[ ${1:-} == "--reset" ]]; then
+    reset=(--reset)
+    shift
+  fi
   if [[ $# != 1 ]]; then
-    echo "Usage: proxy.sh admin <email>"
+    echo "Usage: proxy.sh admin [--reset] <email>"
     exit 1
   fi
   load_env
   local tty=()
   [[ -t 0 ]] && tty=(-t)
   docker run --rm -i "${tty[@]}" --entrypoint python -v "$PUBLIC_DIR":/app/public \
-      "$LENTE_IMAGE" -m web_app.common.add_admin "$1"
+      "$LENTE_IMAGE" -m web_app.common.add_admin "${reset[@]}" "$1"
 }
 
 # ask VAR "question" default: keeps the current value on Enter

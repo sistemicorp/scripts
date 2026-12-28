@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.5"
+SERVER_VERSION = "0.6.6"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -136,6 +136,12 @@ Rules to follow when helping:
   docs/source/_traceability.rst Key Slot Plan.
 - Never ask the customer to paste passwords, site_key, license files or user databases.  Never
   suggest committing real passwords to their repo, settings.json is per computer.
+- Forgotten Lente password: another Admin sets a new one in Account Management.  When no Admin
+  can log in, the customer runs add_admin with --reset in the Lente image, or
+  `./proxy.sh admin --reset <email>` behind the proxy.  Read docs/source/lente_accounts.rst
+  Forgotten Admin Password and give the commands from there.  The customer runs them and types
+  the password in their own terminal, never in this conversation.  Never suggest deleting or
+  editing users.sqlite, or turning on demo.
 - The customer's fork may be private: keep their code and data in this conversation.
 - Drivers: every driver that sets the number of channels must report the same number, in the
   same jig order, and a driver that returns 0 channels is shared by all the jigs of one Prism
