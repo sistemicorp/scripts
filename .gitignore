@@ -58,3 +58,7 @@ public/proxy/certbot_www/
 
 # local docs build, see docs/readme.txt
 docs/_build/
+
+# added Python packages are committed whole, the patterns above would leave out some files
+!public/prism/packages/**
+public/prism/packages/**/__pycache__/

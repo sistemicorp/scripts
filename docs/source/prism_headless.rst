@@ -201,6 +201,8 @@ when programming a Teensy4.  If a driver does not find its hardware this way, us
 Add Your Own Tools
 ******************
 
+To add a Python package, see :ref:`Python Packages <python-packages>`.
+
 If your test runs a command that is not in the Prism image, build an image on top of it,
 
 ::
