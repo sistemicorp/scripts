@@ -34,6 +34,12 @@ running tests and exits the Script Runner.
 If a User is logged in from another browser, the login page names them and offers
 `Log them out and continue`.  This also aborts any running tests and exits the Script Runner.
 
+After many failed logins Prism refuses more of them for up to 10 minutes.  A browser that logged in to the
+account before has its own limit, so other people can't lock a User out.
+
+When the password of a User changes, also by `Sync Users`, the User must log in again with the new password.
+The browser where Users change their own password stays logged in.
+
 
 Roles
 *****
