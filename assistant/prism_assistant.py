@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.6"
+SERVER_VERSION = "0.6.7"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -48,6 +48,12 @@ Don't guess at Prism/Lente internals.
 Rules to follow when helping:
 - Prism and Lente must run the same major.minor version (for example 0.10.x).  Before a version
   migration read docs/source/_version_history.rst, its Migration Guide and Upgrading sections.
+- Prism and Lente on one computer is supported, also for production.  Each needs its own public
+  folder: Lente in the scripts repo (~/git/scripts/public), Prism in ~/prism/public.  Never
+  start both from one folder, or copy Lente's .env or databases to Prism's: a Script Sync
+  replaces public/prism, which would be Lente's scripts repo.  Install Lente first, and keep
+  the computer name for Prism.  "One Prism per computer" is about two Prisms.  See
+  docs/source/_deployment.rst Prism and Lente on One Computer.
 - A script is a list of tests with their limits, readable by a technician who is not a
   programmer: when only a limit must change, they edit the script, without a programmer.  Each
   item has only id, enable, timeout, min/max, fail and a few values a technician may change
@@ -245,7 +251,8 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    read_doc and ref="<Sistemi remote>/master", the ones in my fork are old.
 2. Read docs/source/_version_history.rst: the Upgrading section, and the Migration Guide of
    every version after {from_version} up to {to_version}.
-3. Ask me (numbered) how many Lente and Prism computers I have, whether Lente chains to an
+3. Ask me (numbered) how many Lente and Prism computers I have, whether one computer runs both
+   and from which folders (each needs its own), whether Lente chains to an
    upstream Lente, whether Lente is in the cloud and how the stations reach it (VPN, proxy or
    open to the internet), whether I use HTTPS, the Docker version of each computer, which
    accounts are not demo users, and which drivers my scripts use.  For a Lente in the cloud
@@ -508,6 +515,8 @@ Help me plan and install my Prism/Lente deployment.
    Addressing section of _prodplan.rst.
 2. Ask me (numbered) how many production lines, test stations and factories I have, whether
    results must reach a cloud or head office Lente, and whether the LAN has internet access.
+   For a site with one test station, ask if Prism and Lente should run on the same computer,
+   and if so follow _deployment.rst Prism and Lente on One Computer.
    If a Lente is in the cloud, read docs/source/lente_cloud.rst and ask how the stations will
    reach it: a VPN for Prism stations and users, the proxy for browser stations.  Never
    propose opening port 6595 or 5432 to the internet, or the Postgres command of the demo
@@ -527,7 +536,9 @@ Help me set up a Prism computer for the production floor.
 1. Read the Prism Computer Checklist and Installing Prism/Lente Stations in
    docs/source/_deployment.rst, and the requirements in docs/source/prism_demo.rst.
 2. Ask me (numbered) which scripts this station runs, so you can find the drivers it needs
-   (list_scripts, list_drivers) and any vendor tools that must be installed.
+   (list_scripts, list_drivers) and any vendor tools that must be installed, and whether
+   Lente runs, or will run, on this computer too.  If so follow _deployment.rst Prism and
+   Lente on One Computer: Prism gets its own folder, never the public folder of Lente.
 3. Give me the steps in order, with the commands, and check its settings.json with
    check_settings (role prism).
 4. Finish with the checks that prove the station works.

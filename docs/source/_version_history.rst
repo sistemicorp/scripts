@@ -96,3 +96,8 @@ It comes with BOND firmware 0.5.0.  Update a BOND that has another version with 
 
 BOND firmware 0.5.0 and Teensy4 firmware 0.3.0 use simpleRPC protocol 4.  Update the Prism image before the
 firmware, a Prism image that only knows protocol 3 can't use or update these boards.
+
+Prism and Lente on one computer is supported for production, each in its own folder, see
+:ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.  `prism.sh` and `lente.sh` refuse a folder that
+the other one uses.  If they share one now, move Prism first, see
+:ref:`If both use one folder now <split-shared-folder>`.

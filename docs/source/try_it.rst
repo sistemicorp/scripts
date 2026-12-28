@@ -44,7 +44,8 @@ Open http://127.0.0.1:6595 in Chrome.  Press `Login`, and use `admin@here.com` w
 2. Connect Prism to Lente
 *************************
 
-Prism gets its own folder, as it would on another computer.  It only needs two files::
+Prism gets its own folder, as it would on another computer.  It can't use the folder of Lente, see
+:ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.  It only needs two files::
 
     mkdir -p ~/prism/public
     cd ~/prism/public

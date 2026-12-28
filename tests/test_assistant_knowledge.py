@@ -324,6 +324,23 @@ def test_check_settings_demo_allows_examples(repo):
     assert 'WARN "demo": true' in out
 
 
+def test_check_settings_folder_of_prism_and_lente(repo):
+    """[Unhappy] each needs its own folder"""
+    write(repo, "public/.prism_options", "")
+    assert "both use this folder" not in pk.check_settings(root=repo)
+    write(repo, "public/.lente_options", "")
+    assert "ERROR Prism and Lente both use this folder" in pk.check_settings(root=repo)
+
+
+def test_check_settings_keeps_the_keys_of_lente(repo):
+    """[Edge] checked as prism, but Lente uses the file and does not start without postgres"""
+    write(repo, "public/settings.json", '{"postgres": {}}')
+    assert "can be removed on a Prism: postgres" in pk.check_settings(role="prism", root=repo)
+    write(repo, "public/.lente_options", "")
+    out = pk.check_settings(role="prism", root=repo)
+    assert "can be removed" not in out and "keep its Lente only keys" in out
+
+
 def test_check_settings_bad_json(repo):
     """[Unhappy]"""
     write(repo, "public/settings.json", "{ nope")

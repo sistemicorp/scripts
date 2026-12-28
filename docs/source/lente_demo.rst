@@ -52,8 +52,15 @@ Postgres is run as a Docker container, with its data stored in a folder on the h
 Clone Sistemi Scripts
 =====================
 
-* If you are using the same computer for Lente as you did for Prism and have already cloned ``scripts`` from
-  the Prism instructions, you do not need to do this again here.
+* If you did the :doc:`Prism Demo <prism_demo>` on this computer you already have the clone, don't clone it
+  again.  Lente now takes over its `public` folder, and Prism needs its own.  Stop Prism, and remove its saved
+  options::
+
+      cd ~/git/scripts/public
+      ./prism.sh stop
+      rm -f .prism_options
+
+  Start Lente as below, then connect a Prism in its own folder as in :ref:`Try It <try_it:2. Connect Prism to Lente>`.
 * There is a prescriptive directory structure to use, and that is stored on `github` in a project called ``scripts``
 * This `github` repo is where you would ultimately store and version control your own scripts
 

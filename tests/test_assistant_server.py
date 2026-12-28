@@ -98,6 +98,7 @@ def test_deploy_prompt_reads_install_and_cloud_docs():
 @pytest.mark.parametrize("page, section", [
     ("lente_cloud.rst", "Upgrade a Cloud Lente"),
     ("lente_accounts.rst", "Forgotten Admin Password"),
+    ("_deployment.rst", "Prism and Lente on One Computer"),
     ("_development.rst", "Run the Tests"),
     ("_development.rst", "Getting Updates From Sistemi"),
 ])
@@ -111,6 +112,23 @@ def test_forgotten_password_in_instructions():
     assert "Forgotten Admin Password" in prism_assistant.INSTRUCTIONS
     assert "--reset" in prism_assistant.INSTRUCTIONS
     assert "Never suggest deleting or\n  editing users.sqlite" in prism_assistant.INSTRUCTIONS
+
+
+def test_one_computer_in_instructions_and_prompts():
+    assert "Prism and Lente on One Computer" in prism_assistant.INSTRUCTIONS
+    assert "Never\n  start both from one folder" in prism_assistant.INSTRUCTIONS
+    for name in ("plan_deployment", "setup_prism_computer"):
+        async def go(c, name=name):
+            return await c.get_prompt(name, {})
+        text = " ".join(run(go).messages[0].content.text.split())
+        assert "Prism and Lente on One Computer" in text
+
+
+def test_search_finds_the_one_computer_section():
+    async def go(c):
+        return await c.call_tool("search_docs",
+                                 {"query": "run Prism and Lente on the same computer"})
+    assert "[Prism and Lente on One Computer]" in run(go).content[0].text
 
 
 def test_add_equipment_prompt_reads_drivers_doc():

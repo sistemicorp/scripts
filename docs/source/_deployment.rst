@@ -215,6 +215,80 @@ Lente is enrolled once, and then keeps its own credential.
   every station must enrol again.  Treat both files as private.
 
 
+.. _prism-lente-one-computer:
+
+Prism and Lente on One Computer
+*******************************
+
+One computer can run both Prism and Lente, also for production.  It fits a site with one test station.
+When more stations report to this Lente, give Lente its own computer, so that work on one station does not
+stop Lente for the others.
+
+**Each needs its own** `public` **folder.**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 40 40
+
+   * -
+     - Lente
+     - Prism
+   * - Folder
+     - `~/git/scripts/public`, your scripts repo
+     - `~/prism/public`
+   * - Web page
+     - port 6595
+     - port 6590
+   * - Name on Lente
+     - `<computer name> Lente`
+     - `<computer name> Prism`
+
+In one folder they would share `settings.json`, the user accounts and the scripts.  A `Sync Script` replaces
+all of Prism's `public/prism`, which would then be your scripts repo.  `prism.sh` and `lente.sh` don't start in a
+folder that the other one uses.
+
+**To install both**
+
+#. Install Lente, and make your accounts, steps 3 and 4 of the :doc:`Installation Guide <install_guide>`.
+#. In the Lente `Station Manager` press `New Code`, select the type `Prism`, and enter the name that the computer
+   has now.  Don't choose another name, `install.sh` does not rename a computer that has Lente.
+#. Install Prism from the same admin account, with the `install.sh` of step 3.  Use `https://127.0.0.1` if Lente
+   uses HTTPS::
+
+       bash install.sh 127.0.0.1
+
+#. Enter the `site_key` and the code when it asks for them, then press `Sync Users` in the `Station Manager`.
+
+Continue with :ref:`Check the Station <install_guide:6. Check the Station>`.
+
+**What to know**
+
+* There are two `settings.json` files.  `site_key` and `use_https` must be the same in both.  Only the one of
+  Lente has the database settings.
+* Write and change your scripts in the scripts repo, not in `~/prism/public/prism`.  Prism gets them from Lente
+  with a `Sync Script`.
+* Update Lente first, then Prism, each with its own helper script in its own folder.
+* They share one disk.  When it is full Lente refuses results and Prism does not test, see
+  :ref:`Health Checks <health-checks>`.  Plan more memory and disk than the minimum.
+* If this computer fails you lose the station and the results together, so keep the
+  :ref:`backup of Lente <install_guide:7. Back Up Lente>` on another computer.
+
+.. _split-shared-folder:
+
+**If both use one folder now**, Lente keeps the folder and Prism moves,
+
+#. Check that Prism has sent its results, its `public/result/prism/stage` folder is empty.
+#. In the shared folder, stop Prism and remove its saved options::
+
+       cd ~/git/scripts/public
+       ./prism.sh stop
+       rm -f .prism_options
+
+#. Check your scripts repo with `git status`, a `Sync Script` can have changed or removed files.
+#. Start Lente with ``./lente.sh start``.
+#. Install Prism as above, with a new code.  It gets the folder `~/prism/public`.
+
+
 .. _prism-computer-setup:
 
 Prism Computer Checklist
@@ -504,7 +578,8 @@ All tags are listed on Docker Hub.  To start Lente with verbose logging, add `-v
 its `start`.
 
 One Prism per computer is supported.  Nothing prevents you from running more than one, but the helper
-scripts don't do it, and Sistemi does not support it.
+scripts don't do it, and Sistemi does not support it.  A Prism and a Lente on one computer is supported, see
+:ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.
 
 Run `./lente.sh --help` or `./prism.sh --help` for the full list.
 

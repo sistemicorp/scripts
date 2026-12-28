@@ -13,6 +13,7 @@ import pytest
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 SERVER = "192.168.0.10"
 IMAGE = {"prism": "sistemicorp/prismng", "lente": "sistemicorp/lente"}
+OTHER = {"prism": "Lente", "lente": "Prism"}
 NO_CONTAINER = ""
 SOCKET = "/var/run/docker.sock"
 
@@ -271,6 +272,34 @@ def test_macos_has_no_linux_options(prism):
     for linux_only in ("/dev", "dbus", "--privileged", "audio", "HOSTIP", "docker.sock"):
         assert linux_only not in prism.container()
     assert not (prism.saved.parent / "ip_used").exists()
+
+
+# --- Prism and Lente on one computer ---
+
+@pytest.mark.parametrize("command", ["start", "update", "enroll"])
+def test_folder_of_the_other_one(helper, command):
+    """[Unhappy] nothing is changed, and the message says how to go on"""
+    if command == "enroll" and helper.name == "lente":
+        pytest.skip("lente.sh has no enroll")
+    other = OTHER[helper.name]
+    other_saved = helper.saved.with_name(f".{other.lower()}_options")
+    other_saved.write_text("restart=always\n")
+    r = helper.run(*helper.required, command)
+    assert r.rc == 1
+    assert f"{other} uses this folder" in r.err and f"delete {other_saved.name}" in r.err
+    assert r.docker == []
+    assert not helper.saved.exists()
+
+    other_saved.unlink()
+    assert helper.run(*helper.required, command).rc == 0
+
+
+def test_stop_in_the_folder_of_the_other_one(helper):
+    """[Edge] a Prism that has to move can be stopped"""
+    helper.run(*helper.required, "start")
+    helper.saved.with_name(f".{OTHER[helper.name].lower()}_options").write_text("")
+    assert helper.run("stop").rc == 0
+    assert helper.container() == NO_CONTAINER
 
 
 def test_common_part_is_the_same():

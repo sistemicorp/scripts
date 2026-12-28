@@ -86,6 +86,9 @@ OBSOLETE_KEYS = {
     "use_rpc_over_status_updates": "removed in 0.9, Lente sends actions in the ping reply",
 }
 HTTPS_FILES = ("cert.pem", "key.pem")
+# saved by prism.sh and lente.sh in the public folder that each uses
+PRISM_OPTIONS_FILE = ".prism_options"
+LENTE_OPTIONS_FILE = ".lente_options"
 LENTE_ONLY_KEYS = ("postgres", "root_authority", "result_server_url")
 LEVEL_ERROR = "ERROR"
 LEVEL_WARN = "WARN"
@@ -495,10 +498,17 @@ def check_settings(path=None, role=None, root=None):
     if role not in ("prism", "lente"):
         role = "lente" if "postgres" in s or "root_authority" in s else "prism"
     demo = s.get("demo", False) is True
+    folder = os.path.dirname(full)
+    used_by_prism, used_by_lente = (os.path.isfile(os.path.join(folder, name))
+                                    for name in (PRISM_OPTIONS_FILE, LENTE_OPTIONS_FILE))
     out = []
 
     def add(level, msg):
         out.append(f"{level} {msg}")
+
+    if used_by_prism and used_by_lente:
+        add(LEVEL_ERROR, "Prism and Lente both use this folder, each needs its own, see "
+                         "docs/source/_deployment.rst 'Prism and Lente on One Computer'")
 
     site_key = s.get("site_key")
     if not isinstance(site_key, str) or not site_key:
@@ -522,7 +532,6 @@ def check_settings(path=None, role=None, root=None):
             add(LEVEL_INFO, f"{key}: {why}")
 
     if s.get("use_https"):
-        folder = os.path.dirname(full)
         for name in HTTPS_FILES:
             if not os.path.isfile(os.path.join(folder, name)):
                 add(LEVEL_ERROR, f"use_https is on but {name} is not next to settings.json")
@@ -539,7 +548,9 @@ def check_settings(path=None, role=None, root=None):
             add(LEVEL_INFO, "root_authority is not set, true for the top Lente of your scripts")
     else:
         extra = [k for k in LENTE_ONLY_KEYS if k in s]
-        if extra:
+        if extra and used_by_lente:
+            add(LEVEL_WARN, "this is the settings.json of Lente, keep its Lente only keys")
+        elif extra:
             add(LEVEL_INFO, f"Lente only keys can be removed on a Prism: {', '.join(extra)}")
 
     if "auto_sync_scripts" not in s:

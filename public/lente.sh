@@ -4,6 +4,9 @@ TITLE=Lente
 CONTAINER=lente
 # in the public folder, "name=value" lines
 OPTIONS_FILE=.lente_options
+# Prism can't use the same public folder
+OTHER_TITLE=Prism
+OTHER_OPTIONS_FILE=.prism_options
 OPTION_NAMES="restart image"
 default_restart=no
 default_image=sistemicorp/lente
@@ -11,7 +14,9 @@ default_image=sistemicorp/lente
 usage () {
   echo "Usage: lente.sh [flags] <command>"
   echo ""
-  echo "Run it from the public folder.  --restart and --image are saved in $OPTIONS_FILE when the"
+  echo "Run it from the public folder.  Prism on the same computer needs its own folder."
+  echo ""
+  echo "--restart and --image are saved in $OPTIONS_FILE when the"
   echo "command succeeds, and are used when they are not given.  A flag that is given replaces the"
   echo "saved one."
   echo ""
@@ -175,6 +180,17 @@ check_no_update () {
     fi
 }
 
+# Each has its own settings.json, users and scripts in its public folder.  Prism also replaces
+# all of public/prism, which can be the scripts repo of Lente.
+check_own_folder () {
+    if [[ ! -e $OTHER_OPTIONS_FILE ]]; then
+        return
+    fi
+    echo "$OTHER_TITLE uses this folder, $TITLE needs its own one.  Nothing was changed." >&2
+    echo "See 'Prism and Lente on One Computer' in the Deployment docs." >&2
+    fail "If $OTHER_TITLE is not used here any more, delete $OTHER_OPTIONS_FILE"
+}
+
 # Cancels an update too.  Until it is finished, start starts the version from before
 stop () {
     docker rm -f "${CONTAINER}_update" > /dev/null 2>&1
@@ -182,6 +198,7 @@ stop () {
 }
 
 start () {
+    check_own_folder
     load_options
     check_no_update
     check_start_options
@@ -197,6 +214,7 @@ start () {
 
 update () {
     local running
+    check_own_folder
     load_options
     check_no_update
     running=$(docker inspect --type=container -f '{{.State.Running}}' $CONTAINER 2> /dev/null)

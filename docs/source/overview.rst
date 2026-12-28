@@ -80,7 +80,8 @@ What You Need
 *************
 
 * A PC with Ubuntu 24.04 for each test station and for Lente, see
-  :ref:`System Requirements <_deployment:System Requirements>`.  To try it, one PC runs both.
+  :ref:`System Requirements <_deployment:System Requirements>`.  To try it, or with one test station,
+  :ref:`one PC runs both <prism-lente-one-computer>`.
 * Someone who can write Python, for the tests
 * Someone who can design a jig, or adapt one, for your product
 

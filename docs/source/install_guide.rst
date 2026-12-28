@@ -4,7 +4,8 @@ Installation Guide
 This guide installs one Lente and its Prism stations for production, from start to finish.  Follow
 it in order.  The details of each step are in :doc:`Deployment <_deployment>`.
 
-To only try Prism/Lente on one computer, see :doc:`Try It <try_it>`.
+To only try Prism/Lente on one computer, see :doc:`Try It <try_it>`.  For production on one computer, see
+:ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.
 
 An AI assistant can help you with the plan and these steps, see :doc:`Prism Assistant <_assistant>` for how to install and
 run it.  Use its `plan_deployment` prompt.

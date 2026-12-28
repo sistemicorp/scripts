@@ -98,7 +98,7 @@ example `/mcp__prism-assistant__migrate_version`,
 * `plan_test_stages` - lay out the test stages of a product
 * `plan_traceability` - plan what your results record
 * `plan_deployment` - plan and install Lente and the Prism computers, also with Lente in the cloud
-* `setup_prism_computer` - set up and check one Prism computer
+* `setup_prism_computer` - set up and check one Prism computer, also when it runs Lente too
 
 The tools the AI assistant can use,
 
