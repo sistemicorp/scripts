@@ -32,6 +32,12 @@ System Requirements
 
   * Ubuntu 24.04
 
+* Browser
+
+  * Google Chrome 121 or later, check with `chrome://version`.  This is also for other computers that open
+    the pages of Prism or Lente.
+  * Microsoft Edge 121 and Safari 17.2 or later should work, but are not tested.
+
 * Docker
 
   * Use a current Docker Engine, check with ``docker version``.  Lente does not start on Docker 19.03, its log
