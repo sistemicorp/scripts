@@ -76,7 +76,7 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
   `BATTEM:check config`.  Run `bond_config_0.scr`.
 * Without the battery emulator, BOND does not test it, and the VBAT functions return the error
   `battery emulator not fitted`.  Don't plan VBAT tests for such a BOND.
-* Jig check (BOND firmware 0.3.1): the power up self test connects VDUT and VBAT, which a Pogo
+* Jig check: the power up self test connects VDUT and VBAT, which a Pogo
   board may wire to the DUT.  With the jig check on, a jig that is closed at power up shows
   `SETUP:OPEN JIG`, and BOND waits up to 30 s for it to open before the self test.  Still
   closed, setup fails (`setup_fail_code` 4096): open the jig and restart BOND.  It is off by
@@ -94,7 +94,7 @@ Each BOND stores the parts fitted on it, its board config, and its power up self
 BOND Name
 =========
 
-Each BOND stores a name (BOND firmware 0.4.0) with its board config.  A script only uses the
+Each BOND stores a name with its board config.  A script only uses the
 BONDs with the name in its driver arguments, so BONDs of different stations, or of different
 kinds of jig, can be on the same computer, and a script never takes over a BOND of another jig.
 
@@ -104,7 +104,7 @@ kinds of jig, can be on the same computer, and a script never takes over a BOND 
   BONDs at once.
 * BOND shows its name on the bottom line of its display at boot, until the first call from
   Prism.  After a good setup the top line shows `SETUP:COMPLETE`, the first call from Prism
-  replaces it with the name, which then stays on the top line (BOND firmware 0.4.1).
+  replaces it with the name, which then stays on the top line.
 * A BOND with no name set (new, or updated from a firmware before 0.4.0) is `EXAMPLE`.  The
   example scripts use `EXAMPLE`.
 * `bond_config_0.scr` writes the name typed in its `BondName` field, with the board config.  Every
@@ -348,7 +348,7 @@ The main methods, see `A4401_BOND.py` for all of them and their arguments,
   ~1.5 A (rated 1 A).  A short, an over voltage, or an over current that lasts 50 ms disconnects
   VDUT and latches the fault: `vdut_get_fault` returns `latched: True`, and `vdut_con(True)`
   returns an error until `reset` (start and end of each test) or `vdut_reset`.  The DUT
-  capacitance charging at `vdut_con(True)` does not latch.  (BOND firmware 0.3.1)
+  capacitance charging at `vdut_con(True)` does not latch.
 * battery emulator (VBAT, 1.5-5V): `vbat_set` sets the voltage, `iox_vbat_con` connects it to
   the DUT (relay), `vbat_read`.  Turn VBAT on and off with `iox_vbat_con`.  `iox_vbat_en` is
   low level and not needed, the battery emulator is enabled at BOND power up and by `reset`.

@@ -112,7 +112,7 @@ private repo, and merge it into your branch,
 * Keep the deployment `settings.json` files outside of `public`, see
   :doc:`settings.json <settings_json>`.  The example `public/settings.json` may change
   in an update.
-* An update to a new Prism/Lente major or minor version (for example `0.8` to `0.9`) can need
+* An update to a new Prism/Lente major or minor version (for example `0.10` to `0.11`) can need
   changes to your deployment, read the :doc:`Migration Guide <_version_history>` first.
 * Your scripts version comes from your own tags, see `Create a Tag` below.  ``--no-tags``
   keeps Sistemi's tags out of your repo, so they don't change your version.  If you added the
@@ -194,15 +194,15 @@ Example commands to create (and push) a tag,
         git tag 1.0
         git push origin --tags
 
-The version uses the most recent tag (`git describe --tags`).  For example, version `0.9.12` is
-the 12th commit after tag `0.9`.  Without a tag the `pre-commit` hook stops the commit and says
+The version uses the most recent tag (`git describe --tags`).  For example, version `1.0.12` is
+the 12th commit after tag `1.0`.  Without a tag the `pre-commit` hook stops the commit and says
 so.  `scripts` already has tags (for example
-`0.8`), you can remove them from your fork,
+`0.9`), you can remove them from your fork,
 
 ::
 
-        git tag --delete 0.8
-        git push origin --delete 0.8
+        git tag --delete 0.9
+        git push origin --delete 0.9
 
 
 Change README.md

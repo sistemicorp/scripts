@@ -8,7 +8,7 @@ this documentation, your scripts, the drivers and the Prism APIs.
 
 It can help you,
 
-* migrate to a new Prism/Lente version, for example `0.8` to `0.9`
+* migrate to a new Prism/Lente version, for example `0.10` to `0.11`
 * write test scripts and Python test code, and lint them
 * run scripts without the GUI, in CI or from other software, see
   :doc:`Headless Mode <prism_headless>`
@@ -79,12 +79,12 @@ The assistant also has prompts for longer tasks.  In Claude Code they are slash 
 example `/mcp__prism-assistant__migrate_version`,
 
 * `migrate_version` - plan a version migration: your fork and its changed drivers, the tests, backups,
-  and the upgrade and enrolment of each computer
+  and the upgrade of each computer
 * `write_test_script` - write a script and its test code for one test stage
 * `review_test_script` - review a script and its test code, see
   :ref:`prism_scripts:Script Design`
-* `migrate_test_code` - move older test code to `self.expect()` for driver and DUT command
-  responses and to `fail=` for measurement fail messages, see
+* `migrate_test_code` - move test code that checks by hand to `self.expect()` for driver and DUT
+  command responses, and to `fail=` for measurement fail messages, see
   :ref:`prism_programs:Test Equipment Errors`, :ref:`prism_programs:DUT Command Errors` and
   :ref:`prism_programs:Binning Failures`
 * `run_headless` - run a script without the GUI, in CI or from other software, see

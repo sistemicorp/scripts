@@ -289,7 +289,7 @@ library that returns the same dict, see `DUT Command Errors`_.  Not for,
 * a value the DUT or the equipment returned: check it with ``ctx.record.measurement()``
 * driver methods that return ``True``/``False`` or a tuple, such as a driver's ``init()``
 
-Older programs check each response by hand.  This still works,
+A program can also check each response by hand,
 
 ::
 
@@ -386,11 +386,11 @@ The item that first opens the link to the DUT records whether the DUT answered a
 one that doesn't power up or boot, ends as ``FAIL`` with a hint.  A DUT that stops answering
 later in the test is unexpected, and ``INTERNAL_ERROR`` is the right result.
 
-Older programs check each DUT reply by hand and end the item as ``FAIL``.  This still works.  To
-move to ``self.expect()``, change the library to return the dict above, change each
-``r["value"]`` in the test code to ``r["result"]["value"]``, and replace each block whose command
-only the station or the setup can stop with ``self.expect(...)``.  Keep the blocks of the commands
-a fault on the board can stop.
+A program can also check each DUT reply by hand and end the item as ``FAIL``.  To move it to
+``self.expect()``, change the library to return the dict above, change each ``r["value"]`` in the
+test code to ``r["result"]["value"]``, and replace each block whose command only the station or the
+setup can stop with ``self.expect(...)``.  Keep the blocks of the commands a fault on the board can
+stop.
 
 
 Errors in a Test Item

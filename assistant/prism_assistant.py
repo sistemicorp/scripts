@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.4"
+SERVER_VERSION = "0.6.5"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -46,7 +46,7 @@ If the docs and code don't answer a question, say so, and suggest contacting {CO
 Don't guess at Prism/Lente internals.
 
 Rules to follow when helping:
-- Prism and Lente must run the same major.minor version (for example 0.9.x).  Before a version
+- Prism and Lente must run the same major.minor version (for example 0.10.x).  Before a version
   migration read docs/source/_version_history.rst, its Migration Guide and Upgrading sections.
 - A script is a list of tests with their limits, readable by a technician who is not a
   programmer: when only a limit must change, they edit the script, without a programmer.  Each
@@ -258,7 +258,7 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    failure must be explained.  If you can't run the commands of steps 6 and 7, give them to me
    and ask for the output.
 8. Give me an ordered checklist for my deployment: repo merge and tests, my own admin account
-   with the role Sync Users (SERVERSYNC in older versions), settings changes per computer,
+   with the role Sync Users (stored as SERVERSYNC), settings changes per computer,
    vendor tools, licence, image tags, staged results sent, backup of the results database
    and the Lente files copied to another computer (before the new Lente starts, it changes
    the database), the order to upgrade Lente and the Prisms, enrolment of every station when
@@ -645,7 +645,7 @@ def create_server():
         return _call(pk.repo_status)
 
     @mcp.prompt(title="Migrate to a new version")
-    def migrate_version(from_version: str = "0.8", to_version: str = "0.9") -> str:
+    def migrate_version(from_version: str = "0.10", to_version: str = "0.11") -> str:
         """Plan a Prism/Lente version migration for this deployment."""
         return PROMPT_MIGRATE.format(from_version=from_version, to_version=to_version)
 

@@ -32,7 +32,7 @@ usage () {
   echo "                     To disable restart, use '--restart=no start'"
   echo "    --image=, -i     Docker image to use (default $default_image)."
   echo "                     A tag holds this computer at that version, for example"
-  echo "                     '-i $default_image:v0.8.21 update'"
+  echo "                     '-i $default_image:v0.10.12 update'"
   echo "                     '-i latest update' goes back to the latest version, or the one that"
   echo "                     the Lente above it offers."
   echo "    --hub            Download from Docker Hub instead of the Lente above.  This is not saved."
