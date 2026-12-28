@@ -1,7 +1,10 @@
 Results Database
 ################
 
-Lente stores the test results in a Postgres database.  This page describes its tables, and how to query them.
+Lente stores the test results in a Postgres database, or in Microsoft SQL Server.  This page describes its
+tables, and how to query them.  The tables and columns have the same names in both.
+
+The examples are for Postgres.  See `Microsoft SQL Server`_ for what is different there.
 
 Database Schema
 ***************
@@ -298,6 +301,82 @@ The `lente_hook()` that calls the above function,
     ;
 
 
+Microsoft SQL Server
+********************
+
+Lente can store its results in SQL Server 2019 or later, instead of Postgres.  Your IT department installs,
+secures and backs up the server.  Results are not moved from one database to the other.
+
+
+Set Up the Database
+===================
+
+Lente logs in with a SQL Server user name and password.  Windows and Entra ID logins are not supported.
+
+Your database admin makes the database and a login for Lente.  Lente makes its tables when it first starts,
+and changes them when a new version needs it, so its login is the owner of this one database,
+
+::
+
+    CREATE LOGIN lente WITH PASSWORD = '<db password>';
+    CREATE DATABASE resultbasekeysv1;
+    ALTER DATABASE resultbasekeysv1 SET READ_COMMITTED_SNAPSHOT ON;
+    ALTER AUTHORIZATION ON DATABASE::resultbasekeysv1 TO lente;
+
+With `READ_COMMITTED_SNAPSHOT` on, a user who reads results does not delay a result that is being stored.
+Lente shows a system notice when it is off.
+
+In `settings.json`, replace the ``postgres`` setting with ``mssql``, see :ref:`settings_json:Lente Only`,
+
+::
+
+    "mssql": {
+      "resultbasekeysv1": {
+        "user": "lente",
+        "pw": "<db password>",
+        "ip": "10.0.0.5:1433",
+        "ca_file": "public/sql_server_ca.pem"
+      }
+    }
+
+The connection is always encrypted.  With ``ca_file`` Lente also checks that it is connected to the right
+server.  It is the certificate of the CA that signed the certificate of the server, in PEM format.  `ip` must
+then be the host name that is in the server's certificate.  Without ``ca_file`` the certificate is not checked.
+
+
+SQL Queries on SQL Server
+=========================
+
+* The standard deviation is `STDEV`, not `stddev`
+* `jsonb`, and `blob` in the table of that name, are text.  Use the JSON functions of SQL Server, for example
+  `JSON_VALUE(jsonb, '$.my_key')`
+* Text is compared with capitals, `'Lot1'` is not `'lot1'`
+* A measurement limit that is not a number (NaN), or is infinite, is stored as `NULL`
+* A query of Lente is ended after 60 seconds
+
+
+Hook on SQL Server
+==================
+
+The hook is the stored procedure `dbo.lente_hook`.  Lente makes a stub that does nothing, and calls it after each
+result.  Change it with `ALTER PROCEDURE`, Lente does not replace it,
+
+::
+
+    ALTER PROCEDURE dbo.lente_hook AS
+    BEGIN
+        SET NOCOUNT ON;
+        DECLARE @id int = (SELECT max(id) FROM dbo.record);
+
+        IF EXISTS (SELECT 1 FROM dbo.record WHERE id = @id AND info_product = 'widget_1')
+            EXEC dbo.my_procedure @id;
+
+        RETURN 0;
+    END
+
+If it returns a non-zero value, or fails, Lente logs an error.  The result stays stored.
+
+
 Purge Old Station Logs
 **********************
 
@@ -313,6 +392,8 @@ that deletes them every night.
 * It does not delete files.  The copies of the results in the `bkup` folders stay, see
   :doc:`System <_system>`
 * Each Lente has its own database.  Set up the job on each one that needs it
+* The job here is for Postgres.  On SQL Server your database admin can make a SQL Server Agent job with the
+  same rules
 
 The job is run by `pg_cron <https://github.com/citusdata/pg_cron>`_, a Postgres extension.  The template is
 `public/postgres/station_log_purge.sql`.

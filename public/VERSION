@@ -1,4 +1,4 @@
-prev_commit=b340602f5268b9ac1349b57d512128ec4938c39a
-date=2026-12-28 13:19:58 -0500
-branch=88-simplerpc-protocol-4
-version=0.10-14
+prev_commit=524946187a58e321480c3af49995f22aeb45c498
+date=2026-12-28 14:12:13 -0500
+branch=29-mssql-support
+version=0.10-15
