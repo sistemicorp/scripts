@@ -138,6 +138,8 @@ The following are further suggestions to improve security,
 * Prism only connects out to Lente (port 6595).  Port 6590 is the Prism browser UI, so it only needs
   to be reachable from where operators use Prism, usually just `localhost`.  If OPC UA is enabled
   it uses 4840.
+* If nobody uses Prism from another computer, set `local_access_only` in :doc:`settings.json <settings_json>`.
+  Port 6590 is then closed to the network, without a firewall.
 
 
 Postgres DB
