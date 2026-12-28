@@ -101,7 +101,7 @@ for more details)
 * Check the output of the workflow job, the last lines have the reason:
   * `HTTP 401` - the GitHub secret is not the same as `rest_api_token`
   * `HTTP 404: there is no script` - the station does not have the script, sync it from Lente
-  * `HTTP 404: Not Found` - this version of Prism is too old to load a script
+  * `HTTP 404, the reply is not JSON` - this version of Prism is too old to load a script
   * `HTTP 409: the most scripts are loaded already` - exit a script in Prism, or increase `max_runners`
   * `HTTP 422` - the script or one of its subs can't be used
   * `HTTP 503` - `rest_api_token` is not set in `settings.json`
