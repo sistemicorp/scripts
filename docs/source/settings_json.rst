@@ -72,6 +72,9 @@ Prism and Lente
    * - ``health_checks``
      - all but `disk_space`
      - The checks of the computer, see `Disk Space Rules`_ and `Other Health Checks`_
+   * - ``product_alerts``
+     - no alerts
+     - On a Lente: alerts for a low yield and for a test that keeps failing, see `Product Alerts`_
    * - ``result_bkup_dir``
      - a folder in `public/result`
      - Where a copy of each sent result is kept.  ``null`` keeps no copy
@@ -281,6 +284,7 @@ an email, it is listed as `not reported`.
 
 Every email has,
 
+* the :ref:`product alerts <product-alerts>` that are active, if there are any
 * the results of the last 24 hours, by location, lot and product, with the yield
 * the 5 tests that failed most in the last 24 hours
 * the health, disk usage and versions of each computer, and the reason if it is not healthy
@@ -381,6 +385,86 @@ Common mail servers,
 
 If an email can't be sent, Lente shows a notice and tries again, at least once an hour.  A Lente that is down
 can't send an email, use an outside monitor of its ``/health`` page for that.
+
+
+.. _product-alerts:
+
+Product Alerts
+**************
+
+Lente can watch the results and alert you,
+
+* when the yield of a product is low
+* when units fail the same test one after the other, on the same station and channel.  Often that is not the
+  product, but a worn probe or a loose cable of the fixture
+
+The alerts are off until you add this to the `settings.json` of Lente, and start Lente again,
+
+::
+
+    "product_alerts": {
+      "min_yield": 90,
+      "repeated_failures": 3,
+      "products": {
+        "widget_1": {"min_yield": 97},
+        "prototype": {"enable": false}
+      }
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 27 18 55
+
+   * - Setting
+     - Default
+     - What it does
+   * - ``min_yield``
+     - no alert
+     - The lowest yield that is OK, in %
+   * - ``repeated_failures``
+     - no alert
+     - How many units have to fail the same test one after the other, 2 or more
+   * - ``products``
+     - none
+     - Other limits for a product, by the product name in the results.  A limit that you leave out is the one
+       of all products
+   * - ``enable``
+     - ``true``
+     - ``false`` turns the alerts off, of all products or of one product
+
+If a setting is not valid the alerts are off, and the System Log shows which setting it is.
+
+An alert is in the System Log.  With `Email Notifications`_ set up it is also emailed to the users with the
+`ADMIN` or `EMAIL` role.  At most one of these emails is sent every 10 minutes, the alerts in between are
+sent as one email.  The summary email lists the alerts that are still active.
+
+An alert does not change the health of a station.
+
+In a chain of Lentes, add the setting to one of them.  Otherwise you get an email from each.
+
+
+Low Yield
+=========
+
+The yield is that of the last 50 units of a product in the last 24 hours.  There is no alert before 20 units
+are tested.
+
+A unit counts once, with its first result.  So a problem shows up even if every unit passes when it is tested
+again.  Units are told apart by `key0`, without it each result counts as a unit.
+
+You get one email when the yield falls below the limit, with the 3 tests that failed most.  You get another one
+when the yield is OK again: halfway between the limit and 100%, that is 95% for a limit of 90%.
+
+
+Test Keeps Failing
+==================
+
+You get one email with the test, the station and the channel.  Testing the same bad unit again does not count
+as another unit, and a test that was skipped does not count.
+
+The alert ends when the test passes on that channel, there is no email for that.
+
+The email has the name of the station when Prism is up to date.  An older Prism is shown with an ID.
 
 
 Check the Site Key

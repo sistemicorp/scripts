@@ -140,6 +140,17 @@
   //  "disk_change_percent": 5
   //},
 
+  // Alert when the yield (%) of a product is low, or when this many units in a row fail the
+  // same test on the same station and channel.  See "Product Alerts" in the docs
+  //"product_alerts": {
+  //  "min_yield": 90,
+  //  "repeated_failures": 3,
+  //  "products": {                      // other limits for a product
+  //    "widget_1": {"min_yield": 97},
+  //    "prototype": {"enable": false}
+  //  }
+  //},
+
   // Send an Admin a code by email at login, after the password.  Set up email first and send
   // each Admin a test email from Account Management, without email an Admin can't log in
   //"admin_login_code": true,
