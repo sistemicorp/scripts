@@ -228,6 +228,136 @@ Install dependencies from `requirements.txt` into a virtual environment,
         pip install -r requirements.txt
 
 
+.. _python-packages:
+
+Python Packages
+===============
+
+Scripts run inside the Prism Docker image, so they can only import the packages that are in the image, or
+that you add to `public/prism/packages`.  A package that you only install with `pip` on your computer works
+with `prism_dev.py`, and then fails in Prism with ``No module named``.
+
+
+Included Packages
+-----------------
+
+These are in the Prism image, besides the Python standard library.  `requirements.txt` of the `scripts` repo
+has the same versions.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Use
+     - Package (``import`` name, if it is different)
+   * - Serial and USB
+     - `pyserial` (``serial``), `pyusb` (``usb``), `pyftdi`, `hidapi` (``hid``), `pyudev`, `xmodem`
+   * - Test instruments
+     - `pyvisa`, `PyVISA-py`
+   * - Buses and PLCs
+     - `smbus2` (I2C), `spidev` (SPI), `python-can` (``can``), `pymodbus`, `pylogix`
+   * - Network and wireless
+     - `requests`, `paramiko` (SSH), `paho-mqtt` (``paho.mqtt.client``), `bleak` (Bluetooth LE)
+   * - Microcontroller boards
+     - `arduino-simple-rpc` (``simple_rpc``), `adafruit-ampy` (``ampy``), `rshell`, `esptool`
+   * - Firmware files and data
+     - `intelhex`, `pyelftools` (``elftools``), `crcmod`, `crc32c`, `cobs`, `cbor2`,
+       `pycryptodome` (``Crypto``), `filehash`
+   * - Files and text
+     - `PyYAML` (``yaml``), `jstyleson`, `python-rapidjson` (``rapidjson``)
+   * - Images, labels and sound
+     - `Pillow` (``PIL``), `qrcode`, `brother_ql`, `fpdf2` (``fpdf``), `simpleaudio`
+   * - Other
+     - `numpy`, `scipy`, `pexpect` (control a command line program), `psutil`
+
+The image has more packages, which Prism itself uses.  Don't use those in scripts, they can change or go away
+with any version of Prism.
+
+
+Add a Package
+-------------
+
+Install the package into `public/prism/packages`.  Prism and `prism_dev.py` import from this folder, and Lente
+syncs it to the stations with your scripts.
+
+Only the computer where you install the package needs internet access.  The stations get it from their Lente,
+also at other locations with a downstream Lente.  Nothing is installed on a station by hand.
+
+For example, to add `bitstring`, in the Python environment of `Installing Python`_,
+
+.. code-block:: bash
+
+   cd ~/git/scripts
+   pip install --no-compile --target public/prism/packages -c requirements.txt bitstring
+
+#. Use Python 3.12 on a 64 bit Intel/AMD Linux computer, as in the image.  Packages with compiled code only
+   work with the version and the type of computer they were installed for.
+#. Keep ``-c requirements.txt``.  It makes `pip` choose versions that work with the packages in the image.
+#. Check that Prism can import it, with the image that your stations use.  This needs no test hardware,
+
+   .. code-block:: bash
+
+      docker run --rm -v $(pwd)/public:/app/public -e PYTHONPATH=/app/public/prism/packages \
+          sistemicorp/prismng python -c "import bitstring"
+
+#. Commit the folder to your repo, and update the stations as for any change of your scripts, with `git pull`
+   and `Sync Script` on Lente.  The sync restarts Prism, which loads the new packages.  If you change the folder
+   without a sync, restart Prism yourself.
+
+Good to know,
+
+* To update or remove a package, delete `public/prism/packages` and install all your packages again, in one
+  command.  Keep that command in the `README.md` of your repo.
+* `pip` also copies packages that are already in the image.  Prism uses the one in the image, so a package here
+  can't replace a version in the image.
+* A program that your script starts does not have the folder in its path.  Give it the path, for example,
+
+  .. code-block:: python
+
+     env = dict(os.environ, PYTHONPATH=os.path.abspath("public/prism/packages"))
+     subprocess.run([sys.executable, "-m", "my_package"], env=env)
+
+* Lente does not sync more than `scripts_zip_max_mb`, 100 MB by default, see
+  :ref:`_security:Script Sync Exclusions`.  Large packages, such as `pandas`, `matplotlib` and
+  `opencv-python-headless`, can need a higher limit in :doc:`settings.json <settings_json>`.
+* The packages are sent to every station again with each change of your scripts.  Keep the folder small if a
+  location has a slow connection.
+* The files are part of the :ref:`Manifest <_security:Manifest Checking>`, like your scripts.
+
+
+Packages That Need More Than Python
+-----------------------------------
+
+Some packages also need a library or program of the operating system, for example `pyzbar` needs `libzbar0`.
+These can't be added in `public`.
+
+Email info@sistemi.ca first, to ask for it in the Prism image.  Lente then brings it to all stations, see
+:ref:`Update From the Station Manager <image-update>`.
+
+Your own image is for a few computers only.  Lente does not send it to the stations, so you must load it on each
+one by hand, and again for every update of Prism.  Build it on a computer with internet access,
+
+::
+
+    FROM sistemicorp/prismng
+    RUN apt-get update \
+        && apt-get install -y --no-install-recommends libzbar0 \
+        && rm -rf /var/lib/apt/lists/*
+
+and take it to a station without internet access as a file,
+
+.. code-block:: bash
+
+   docker build -t my-prism .
+   docker save my-prism | gzip > my-prism.tar.gz
+
+   # on the station, in the public folder
+   docker load -i my-prism.tar.gz
+   ./prism.sh --image=my-prism start
+
+The Python part still goes in `public/prism/packages`.
+
+
 Command Line Development
 ************************
 

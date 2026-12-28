@@ -46,8 +46,8 @@ MAIN_BRANCHES = ("main", "master")
 # never returned by read_file, matched on the repo relative path
 DENY_DIRS = (".git", ".venv", ".venv312", "venv", "log", "public/log", "public/result",
              "public/traveller", "public/postgdata", "public/tools", "public/.ssh",
-             "public/proxy/generated", "public/proxy/letsencrypt", "actions-runner",
-             "docs/build", "__pycache__", ".idea", ".vscode")
+             "public/prism/packages", "public/proxy/generated", "public/proxy/letsencrypt",
+             "actions-runner", "docs/build", "__pycache__", ".idea", ".vscode")
 DENY_NAMES = ("*settings*.json", "settings.bak", "settings.old", "*.env", "*.pem", "*.key",
               "key.bak", "key.old", "*.lic", "*.sqlite", "*.crypt", "id_*", "known_hosts",
               "postgres_password", "private_key.json", ".credentials", ".git_*", "*.pyc", "*.zip")

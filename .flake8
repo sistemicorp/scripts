@@ -10,6 +10,8 @@ exclude =
     .claude,
     # vendor tool installs, see public/tools
     public/tools,
+    # added Python packages
+    public/prism/packages,
     docs/build,
     # vendored upstream library
     public/prism/drivers/brother_ql/brother_ql

@@ -26,6 +26,10 @@ import logging
 import logging.handlers as handlers
 logger = logging.getLogger()
 
+# packages added for the scripts, last in the path as in Prism
+PACKAGES_DIR = os.path.join("public", "prism", "packages")
+sys.path.append(os.path.abspath(PACKAGES_DIR))
+
 
 class attrdict(dict):
     """
