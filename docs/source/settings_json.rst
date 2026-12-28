@@ -70,8 +70,8 @@ Prism and Lente
      - ``false``
      - Check that the files in `public/prism` were not changed.  Needs a license, see :doc:`Security <_security>`
    * - ``health_checks``
-     - no checks
-     - Check the free disk space, see `Disk Space Rules`_
+     - all but `disk_space`
+     - The checks of the computer, see `Disk Space Rules`_ and `Other Health Checks`_
    * - ``result_bkup_dir``
      - a folder in `public/result`
      - Where a copy of each sent result is kept.  ``null`` keeps no copy
@@ -215,6 +215,51 @@ give the others larger values.  These rules warn twice before testing stops,
 See :ref:`Health Checks <health-checks>` for when the checks run.
 
 
+Other Health Checks
+*******************
+
+These checks are on without any settings.  Add a check to ``health_checks``, next to ``disk_space``, to change
+its limits or to turn it off,
+
+::
+
+    "health_checks": {
+      "result_backlog": {"warn_hours": 4, "error_hours": 48},
+      "cpu_temperature": {"enable": false}
+    }
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 20 60
+
+   * - Check
+     - Runs on
+     - Settings, with their defaults
+   * - ``license``
+     - Prism, Lente
+     -
+   * - ``quarantine``
+     - Prism, Lente
+     -
+   * - ``result_backlog``
+     - Prism
+     - ``warn_hours`` 1, ``error_hours`` 24
+   * - ``clock``
+     - Prism
+     - ``warn_seconds`` 60, ``error_seconds`` 600
+   * - ``memory``
+     - Prism
+     - ``percent`` 90, ``minutes`` 5
+   * - ``cpu_temperature``
+     - Prism
+     - ``celsius`` 90 (80 on a Raspberry Pi and other Arm computers), ``minutes`` 5
+   * - ``database``
+     - Lente
+     - ``minutes`` 5
+
+All of them also have ``enable``.  See :ref:`Health Checks <health-checks>` for what they mean and what to do.
+
+
 .. _email-notifications:
 
 Email Notifications
@@ -238,7 +283,7 @@ Every email has,
 
 * the results of the last 24 hours, by location, lot and product, with the yield
 * the 5 tests that failed most in the last 24 hours
-* the health, disk usage and versions of each computer
+* the health, disk usage and versions of each computer, and the reason if it is not healthy
 * the CPU and memory usage and the free memory of the Lente that sends the email.  Both should be low,
   a value of 80% or more is shown as `High`
 

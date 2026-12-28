@@ -63,7 +63,8 @@
   // "Warn" and "Error" only appear in the notification log
   // "Critical" additionally prevents new test sessions from starting on Prism,
   // and Lente refuses result uploads
-  // First rule that matches for each health check is reported
+  // First rule that matches is reported
+  // The other checks are on without settings, see "Other Health Checks" in the docs
   "health_checks": {
     "disk_space": {
       "enable": true,
