@@ -21,6 +21,7 @@ from public.prism.drivers.teensy4 import hwdrv_teensy4 as teensy_hwdrv
 from public.prism.drivers.teensy4.Teensy4 import Teensy4
 
 LIST_METHODS = 0xff
+PROTOCOL = 4  # test_rpc_sync.py has the calls with protocol 3
 SERVER_METHODS = ["version", "unique_id", "bond_config_get"]
 SERVER_RESULT = {"version": "0.0.1", "unique_id": "uid", "name": "JIG1"}
 IN_USE = "in use by another script or program"
@@ -29,7 +30,7 @@ IN_USE = "in use by another script or program"
 def serve(master_fd):
     """simpleRPC server, every method in SERVER_METHODS answers SERVER_RESULT"""
     methods = b"".join(b"s:;%s: test.\0" % m.encode() for m in SERVER_METHODS)
-    header = b"simpleRPC\0" + bytes([3, 0, 0]) + b"<H\0"
+    header = b"simpleRPC\0" + bytes([PROTOCOL, 0, 0]) + b"<H\0"
     answer = json.dumps({"success": True, "result": SERVER_RESULT}).encode() + b"\0"
     while True:
         try:

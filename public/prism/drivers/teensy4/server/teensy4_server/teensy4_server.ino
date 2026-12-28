@@ -6,6 +6,7 @@
  *  Adding an RPC: write it here (see rpc_helpers.h for the shape), and add it to
  *  interface() in loop(). An RPC function must never call another RPC function.
  */
+#include <ArduinoJson.h>  // before simpleRPC.h, their swap_() names clash
 #include <simpleRPC.h>
 #include "version.h"  // holds the "version" of this code, !update when code is changed!
 #include "rpc_helpers.h"

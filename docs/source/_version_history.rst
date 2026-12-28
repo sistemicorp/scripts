@@ -91,5 +91,8 @@ Ver 0.10.x
 
 The first release of Prism and Lente.
 
-It comes with BOND firmware 0.4.1.  Update a BOND that has another version with `bond_update_0.scr`, see
+It comes with BOND firmware 0.5.0.  Update a BOND that has another version with `bond_update_0.scr`, see
 :doc:`BOND <prism_bond>`.
+
+BOND firmware 0.5.0 and Teensy4 firmware 0.3.0 use simpleRPC protocol 4.  Update the Prism image before the
+firmware, a Prism image that only knows protocol 3 can't use or update these boards.

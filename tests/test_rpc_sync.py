@@ -23,6 +23,7 @@ from public.prism.drivers.teensy4 import Teensy4 as teensy_module
 from public.prism.drivers.teensy4.Teensy4 import Teensy4
 
 LIST_METHODS = 0xff
+PROTOCOLS = [3, 4]  # major version, firmware before and after the move to protocol 4
 METHODS = [("version", b""), ("unique_id", b""), ("reset", b""), ("write_gpio", b" h ?")]
 ARGS_SIZE = {"write_gpio": struct.calcsize("<h?")}
 DRIVERS = pytest.mark.parametrize("module, driver", [(bond_module, A4401_BOND),
@@ -36,7 +37,8 @@ class Stopped(BaseException):
 class Server:
     """simpleRPC server on a pty, each answer holds the name of its method"""
 
-    def __init__(self):
+    def __init__(self, protocol):
+        self.protocol = protocol
         self.master, self.slave = pty.openpty()
         self.port = os.ttyname(self.slave)
         self.calls = []
@@ -60,7 +62,8 @@ class Server:
                 return
             if request[0] == LIST_METHODS:
                 lines = [b"s:%s;%s: test.\0" % (args, name.encode()) for name, args in METHODS]
-                os.write(self.master, b"simpleRPC\0\x03\0\0<H\0" + b"".join(lines) + b"\0")
+                os.write(self.master, b"simpleRPC\0" + bytes([self.protocol, 0, 0]) + b"<H\0"
+                         + b"".join(lines) + b"\0")
                 continue
             name = METHODS[request[0]][0]
             self.read(ARGS_SIZE.get(name, 0))
@@ -78,10 +81,10 @@ class Server:
         os.close(self.slave)
 
 
-@pytest.fixture
-def server(monkeypatch):
+@pytest.fixture(params=PROTOCOLS, ids=lambda protocol: f"protocol{protocol}")
+def server(monkeypatch, request):
     monkeypatch.setattr(simple_rpc, "sleep", lambda seconds: None)  # the wait after open
-    s = Server()
+    s = Server(request.param)
     yield s
     s.close()
 

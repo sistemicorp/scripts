@@ -25,6 +25,7 @@
  *  it in the module header, and add it to interface() in loop().
  */
 #include <Wire.h>
+#include <ArduinoJson.h>  // before simpleRPC.h, their swap_() names clash
 #include <simpleRPC.h>
 #include "version.h"  // holds the "version" of this code, !update when code is changed!
 #include "bond_pins.h"

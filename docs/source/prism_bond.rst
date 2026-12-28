@@ -61,6 +61,9 @@ is needed and the jig does not need to be closed.  The item `UPD020_verify` pass
 BOND runs the new firmware.  Run it only once per Prism start, as the BOND's USB port can change
 after the update.  The Arduino IDE must be closed while Prism uses BOND.
 
+Firmware 0.5.0 and later uses simpleRPC protocol 4.  Update the Prism image first, an image that only knows
+protocol 3 logs `version mismatch` and can't use or update the BOND.
+
 
 BOND Board Config
 =================

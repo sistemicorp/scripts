@@ -1,10 +1,10 @@
 Instructions for uploading server file to Teensy.
 
-Tested versions (2026-10-25), use these unless you are updating and re-testing,
+Tested versions (2026-12-28), use these unless you are updating and re-testing,
 
     Arduino IDE 2.3.6 (zip, see the BOND server README for the install steps)
     Teensy core (teensy:avr) 1.62.0
-    simpleRPC 3.2.0
+    simpleRPC 4.0.0-sistemi.1 (the Sistemi fork, protocol 4)
     ArduinoJson 7.4.3
 
 1) Install the Arduino IDE and the Teensy add in.
@@ -25,8 +25,13 @@ Tested versions (2026-10-25), use these unless you are updating and re-testing,
 2) Start the Arduino IDE
    - Select the board, Tools->Board->TeensyArduino->Teensy41
 
-3) Install the libraries with the Library Manager (Sketch->Include Library->Manage Libraries),
-   simpleRPC and ArduinoJson, at the versions above. The libraries are not stored in this repo.
+3) Install the libraries, at the versions above. The libraries are not stored in this repo.
+
+   - ArduinoJson: with the Library Manager (Sketch->Include Library->Manage Libraries)
+   - simpleRPC: do not use the one in the Library Manager. Remove an installed simpleRPC, download
+     the zip below, then Sketch->Include Library->Add .ZIP Library,
+
+         https://github.com/sistemicorp/simpleRPC/archive/refs/tags/v4.0.0-sistemi.1.zip
 
 4) Open teensy4_server/teensy4_server.ino with the Arduino IDE.
    - `version.h` (next to the sketch) holds the firmware version, the Python driver reads the
