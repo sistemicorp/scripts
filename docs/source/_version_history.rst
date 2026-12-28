@@ -105,3 +105,6 @@ the other one uses.  If they share one now, move Prism first, see
 A client of the REST API can load a script, run it once and unload it, for example a GitHub workflow.  Prism and
 its scripts must both be updated for this.  An API client that you wrote for `play` needs no change, see
 :ref:`prism_drivers:rest`.
+
+``max_runners`` is 8 if it is not in `settings.json`, it was 1.  Set it to 1 on a station that must only load one
+script at a time, see :doc:`settings.json <settings_json>`.

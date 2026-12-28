@@ -107,7 +107,7 @@ Prism Only
      - Default
      - What it does
    * - ``max_runners``
-     - ``1``
+     - ``8``
      - How many test scripts can be loaded at the same time, each in its own Test Portal.  Each script needs its
        own hardware, see :doc:`Drivers <prism_drivers>`
    * - ``load_traveller``, ``load_user``

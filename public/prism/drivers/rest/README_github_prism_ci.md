@@ -72,8 +72,8 @@ for more details)
 * `--wait` is how long the job tries again while the hardware is used by another script, or Prism
   restarts
   * Prism never takes hardware from an operator's script, even if it is idle.  An operator must exit it
-  * Set `max_runners` in `settings.json` to 2 or more, to run CI while an operator's script for other
-  hardware is loaded
+  * CI can run while an operator's script for other hardware is loaded, unless `max_runners` in
+  `settings.json` is 1
 * `--timeout` is how long the test can run.  `timeout-minutes` must be longer than both together
 * With `use_https`, see the comment in the workflow
 * For a pull request `GITHUB_SHA` is GitHub's test merge, not the last commit of the branch.  Use
