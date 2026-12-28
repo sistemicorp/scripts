@@ -76,6 +76,12 @@ def test_play_closes_the_jig_once(rest):
     assert [rest.jig_closed_detect() for _ in range(4)] == [True, False, False, False]
 
 
+def test_play_uses_the_run_id_of_prism(rest):
+    """Prism makes the run ID if a client loaded the script"""
+    assert rest.play(DATA, "0123456789abcdef") == "0123456789abcdef"
+    assert rest.status("0123456789abcdef")["state"] == REST_STATE.STARTING
+
+
 def test_play_before_the_first_poll(rest):
     """[Edge] Scenario: A play arrives right after the script loads"""
     rest.play(DATA)
@@ -291,7 +297,12 @@ def test_github_example(tmp_path, monkeypatch, artifact, result):
     (tmp_path / "public" / "settings.json").write_text("{}")
     monkeypatch.chdir(tmp_path)
     data = {"artifact": artifact, "commit": "abc123"}
-    assert run_example(monkeypatch, script, data)[0] == result
+    got, script_result = run_example(monkeypatch, script, data)
+    assert got == result
+    if result == PASS:
+        assert script_result == {"artifact": "a.txt", "characters": len("firmware")}
+    else:
+        assert "is not in" in script_result["error"]
 
 
 def test_prism_dev_does_not_wait_for_a_client(monkeypatch, caplog):

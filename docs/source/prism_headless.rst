@@ -8,6 +8,10 @@ page or login.  Use it when a GUI is not needed or wanted, for example,
 * when other software starts the tests, such as a line controller or an MES
 * for a long unattended test, such as a burn in
 
+If Prism runs on the computer, use its REST API instead, see :ref:`prism_drivers:rest`.  A client can load a
+script and run it, and nobody has to log in.  `public/prism/drivers/rest/README_github_prism_ci.md` has an
+example for GitHub Actions.
+
 Use the Prism GUI when an operator runs the tests, or answers prompts.
 Use `prism_dev.py` to develop a script, see :ref:`_development:Command Line Development`.
 

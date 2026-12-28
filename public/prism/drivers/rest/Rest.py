@@ -19,7 +19,7 @@ import time
 
 from core.const import REST_STATE
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DRIVER_TYPE = "REST"
 
 MESSAGES_MAX = 100
@@ -32,8 +32,8 @@ WAIT_POLL_SEC = 0.2  # how often get_message() looks for an abort
 class Run:
     """ One run of the channel, status() has what a client can read """
 
-    def __init__(self, state, data=None):
-        self.run = secrets.token_hex(RUN_ID_BYTES)
+    def __init__(self, state, data=None, run=None):
+        self.run = run or secrets.token_hex(RUN_ID_BYTES)
         self.data = data
         self.state = state
         self.module = None
@@ -125,12 +125,15 @@ class Rest(object):
     # ---------------------------------------------------------------------------------------------
     # RestChannel, called by Prism
 
-    def play(self, data):
-        """ :return: run ID, None if the last run has not ended """
+    def play(self, data, run=None):
+        """
+        :param run: run ID to use, Prism has made it if a client loaded the script
+        :return: run ID, None if the last run has not ended
+        """
         with self._cond:
             if self._current is not None:
                 return None
-            self._begin(REST_STATE.STARTING, data)
+            self._begin(REST_STATE.STARTING, data, run)
             return self._current.run
 
     def message(self, run, data, item=None):
@@ -184,6 +187,6 @@ class Rest(object):
             found = [r for r in runs if run in (None, r.run)]
             return found[-1].status() if found else None
 
-    def _begin(self, state, data=None):
-        self._current = Run(state, data)
+    def _begin(self, state, data=None, run=None):
+        self._current = Run(state, data, run)
         self._play_sent = False
