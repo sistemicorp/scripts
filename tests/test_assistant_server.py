@@ -97,6 +97,7 @@ def test_deploy_prompt_reads_install_and_cloud_docs():
 
 @pytest.mark.parametrize("page, section", [
     ("lente_cloud.rst", "Upgrade a Cloud Lente"),
+    ("lente_accounts.rst", "Forgotten Admin Password"),
     ("_development.rst", "Run the Tests"),
     ("_development.rst", "Getting Updates From Sistemi"),
 ])
@@ -104,6 +105,12 @@ def test_sections_named_in_prompts_exist(page, section):
     async def go(c):
         return await c.call_tool("read_doc", {"path": f"docs/source/{page}", "section": section})
     assert not run(go).is_error
+
+
+def test_forgotten_password_in_instructions():
+    assert "Forgotten Admin Password" in prism_assistant.INSTRUCTIONS
+    assert "--reset" in prism_assistant.INSTRUCTIONS
+    assert "Never suggest deleting or\n  editing users.sqlite" in prism_assistant.INSTRUCTIONS
 
 
 def test_add_equipment_prompt_reads_drivers_doc():
