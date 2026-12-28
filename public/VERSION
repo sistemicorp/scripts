@@ -1,4 +1,4 @@
-prev_commit=28f15ce75583f2ed5294fc212b3a5879324e22d4
-date=2026-12-28 10:15:54 -0500
-branch=145-reset-admin-password
-version=0.10-1
+prev_commit=a3050ec6765933a61a118156d07283c1c15db780
+date=2026-12-28 11:11:13 -0500
+branch=login-security
+version=0.10-3
