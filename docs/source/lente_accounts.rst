@@ -30,7 +30,7 @@ The following roles are defined,
     DEVELOPER   Developer
     Sync Users  Lente sends the User to its stations.  Stored as SERVERSYNC
     DASHBOARD   Dashboard, read-only results viewer
-    EMAIL       Email notifications, gets the summary of results and station health
+    EMAIL       Email notifications, gets the summary of results and station health, and the product alerts
 
 
 The `ACCOUNT` role is shown in Account Management but is not used, accounts are managed by Admin users.
