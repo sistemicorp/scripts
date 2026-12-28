@@ -144,10 +144,14 @@ Lente Only
      - Default
      - What it does
    * - ``postgres``
-     - none, required
-     - The database: `user`, `pw` and `ip`, as in the starter file.  `ip` can have a port, for example
+     - none, required unless ``mssql`` is set
+     - The Postgres database: `user`, `pw` and `ip`, as in the starter file.  `ip` can have a port, for example
        ``"10.0.0.5:5433"``.  In `user` and `pw`, write a ``%`` that is followed by two digits or letters
        a-f as ``%25``.  The name `resultbasekeysv1` can't be changed
+   * - ``mssql``
+     - none
+     - Microsoft SQL Server, instead of ``postgres``.  Lente does not connect when both are set.  It has the same
+       values, and an optional ``ca_file``, see :ref:`Microsoft SQL Server <_database:Microsoft SQL Server>`
    * - ``result_server_url``
      - ``null``
      - The Lente above this one, for example ``"http://10.0.0.20:6595"``, or ``null`` when there is none.
@@ -371,8 +375,8 @@ Problems
      - Cause
    * - `unable to parse public/settings.json`
      - Not valid JSON, often a missing comma or quote
-   * - The Lente web page never opens, and the log ends in an error that names `postgres`
-     - The setting is missing, see `Lente Only`_
+   * - Lente shows a system notice that `settings.json` has no database, or has two
+     - Set one of ``postgres`` and ``mssql``, see `Lente Only`_
    * - `site_key is the demo placeholder`
      - ``demo`` is off, but `site_key` is still the example value.  Make a real one
    * - A change has no effect
