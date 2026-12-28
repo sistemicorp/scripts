@@ -114,6 +114,11 @@ Prism Only
    * - ``result_encrypt``
      - ``false``
      - Encrypt the results with the `site_key`.  Needs a license
+   * - ``local_access_only``
+     - ``false``
+     - Only this computer can open the Prism pages and use the REST API, other computers can't connect to port
+       6590.  Leave it off if a browser or a program on another computer uses Prism.  Lente and OPC-UA are not
+       affected.  Prism must be restarted
    * - ``rest_api_token``
      - none, the API is off
      - Turns on the REST API, see :ref:`prism_drivers:rest`.  At least 16 characters.  Set it only on stations
