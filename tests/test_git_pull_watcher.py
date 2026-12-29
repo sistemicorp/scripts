@@ -131,6 +131,30 @@ def test_no_ssh_key(repos):
     assert (found["success"], found["message"]) == (False, "SSH configuration is invalid")
 
 
+@pytest.mark.parametrize("url, shown", [
+    ("https://github.com/acme/scripts.git", "https://github.com/acme/scripts.git"),
+    ("git@github.com:acme/scripts.git", "github.com:acme/scripts.git"),
+    ("ssh://git@git.acme.com:2222/scripts", "ssh://git.acme.com:2222/scripts"),
+    # [Edge] a secret in the address
+    ("https://me:ghp_s3cret@github.com/acme/scripts.git", "https://github.com/acme/scripts.git"),
+    ("https://me:s3@cret@git.acme.com/scripts", "https://git.acme.com/scripts"),
+    ("https://git.acme.com/scripts?token=s3cret", "https://git.acme.com/scripts"),
+    (None, ""),  # [Edge] no remote
+])
+def test_repo_and_branch(repos, url, shown):
+    """Lente shows them, also when the remote can't be reached (a09-lente#153)"""
+    __, clone = repos
+    _git(clone, "checkout", "-b", "release/line-1")
+    _git(clone, *(["remote", "set-url", "origin", url] if url else ["remote", "remove", "origin"]))
+    bin_dir = clone.parent / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "git").write_text(
+        f'#!/bin/sh\n[ "$3" = fetch ] && exit 128\nexec {shutil.which("git")} "$@"\n')
+    (bin_dir / "git").chmod(0o755)
+    found = _watch_once(clone, PATH=f"{bin_dir}:{os.environ['PATH']}")
+    assert (found["url"], found["branch"], found["success"]) == (shown, "release/line-1", False)
+
+
 @pytest.fixture
 def web_remote(repos):
     """The remote as a public repo with HTTP, and a clone without an SSH key"""

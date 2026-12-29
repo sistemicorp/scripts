@@ -44,6 +44,9 @@ certificate, so Chrome shows a warning the first time.  Press `Advanced`, and th
 Press `Login`, and use the email and password of your admin account.  The top of the page shows
 `dB Connected`.
 
+`Home` has a `Setup` panel with what is left to do.  Lente checks each step itself.  The next two parts of this
+page are its first two steps.
+
 
 2. Connect Prism to Lente
 *************************
@@ -106,7 +109,7 @@ Go back to Lente.  `Home` shows your pass and fail counts, the yield, and your P
 stations.
 
 .. image:: static/Screenshot_try_lente_home.png
-   :alt: Lente Home with the results of the tests
+   :alt: Lente Home with the Setup panel and the results of the tests
 
 * `Result Analytics`, `Failure Pareto` shows which test item failed, and how often
 * `Result Search` lists each result.  Select one to see every measurement
@@ -143,11 +146,10 @@ Use It for Production
 
 The accounts, stations, results and settings stay.
 
-#. Add your license, save it as `~/git/scripts/public/sistemi.lic` and start Lente again.  Ask info@sistemi.ca
-   for one
-#. :ref:`Change to your own scripts repo <change-scripts-repo>`
-#. Do what is left of the :doc:`Installation Guide <install_guide>`: a fixed IP address, the `site_key` in your
-   password manager, the accounts of the operators, and a backup
+#. Do the open steps of the :ref:`Setup panel <setup-panel>`: another account, your own scripts repo and your
+   license
+#. Do what the panel can't check, see the :doc:`Installation Guide <install_guide>`: a fixed IP address, the
+   `site_key` in your password manager, and a backup
 
 One computer is enough for one test station, see
 :ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.

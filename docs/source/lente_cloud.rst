@@ -353,6 +353,30 @@ Add the other users in Account Management.
 * A CDN in front of the proxy is not needed.  If your company requires one, enter its address ranges
   in ``setup``, allow ports 80 and 443 only from these, and add ``--cdn-only`` to the check below.
 
+.. _cloud-scripts-repo:
+
+**Your own scripts repo, and git pull.**  Do this if you cloned Sistemi's repo, on the VM.  Your repo must be a copy
+of Sistemi's with its history, see :ref:`Your Own Git Repo <_development:Your Own Git Repo>`.
+
+#. Make a deploy key and `known_hosts` in `~/git/scripts/public/.ssh`, as in the steps 2 to 4 at the top of
+   `public/git_pull_watcher.sh`.
+#. Check with ``git status`` that `public/settings.json` is the only changed file, and that there are no commits of
+   your own.  The next step does not keep them.
+#. Change to your repo, here with the branch `master`.  `settings.json` is moved away and put back, as git would
+   not replace the changed one::
+
+       cd ~/git/scripts
+       export GIT_SSH_COMMAND="ssh -i $PWD/public/.ssh/id_ed25519 -o IdentitiesOnly=yes \
+           -o UserKnownHostsFile=$PWD/public/.ssh/known_hosts"
+       git remote set-url origin git@github.com:my-company/scripts.git
+       git fetch --prune origin
+       mv public/settings.json ~/settings.json.keep
+       git checkout -B master origin/master --force
+       mv ~/settings.json.keep public/settings.json
+
+#. Install the git pull service, see :ref:`Lente Git Pull <lente-git-pull>`, for the `git pull` button.
+#. Press `Sync Script` in the `Station Manager`.
+
 From a computer outside the VPN, check that only the station paths answer.
 Every line should say PASS.
 

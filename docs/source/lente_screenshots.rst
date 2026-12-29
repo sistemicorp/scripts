@@ -4,8 +4,9 @@ Screenshots
 Lente screenshots.
 
 The left menu has `Home`, `Station Manager`, `Result Search`, `Result Analytics`, `Create Traveller`, and under
-`Admin`, `Account Management`, `Shutdown` and `Send Logs`.  Any logged in user can open `Result Search` and
-`Result Analytics`.  `Create Traveller` needs the Admin, ConfigMan or Developer role, the other pages need Admin.
+`Admin`, `Account Management`, `Shutdown` and `Send Logs`.  Until a new Lente is set up, `Admin` also has
+`Setup`.  Any logged in user can open `Result Search` and `Result Analytics`.  `Create Traveller` needs the Admin,
+ConfigMan or Developer role, the other pages need Admin.
 
 `Result Search` shows the same filters and results table as `Result Analytics`, without the charts.
 Both pages have an `Export CSV` button, and a `Copy SQL Hint` button which copies the SQL query behind the table.
@@ -18,7 +19,8 @@ and the Lente host name and IP.  Use these to check a setup when communications 
 
 .. image:: static/lente_main_01.png
 
-After login, Home is a summary of the production line.
+After login, Home is a summary of the production line.  On a new Lente an Admin also sees what is left to do, see
+:ref:`The Setup Panel <setup-panel>`.
 The top chart shows the throughput and yield of all stations over the last `Days` (1 to 30), in hourly bars
 for up to 2 days and daily bars after that.  It refreshes within seconds of a new result.
 
@@ -127,7 +129,8 @@ Prism and Lente Station management console, Admin only.
     it waits and runs after they log out.
 
 * `git pull` (shown only on the root Lente, `"root_authority": true`) updates the Lente scripts from
-  GitHub.  A new version on GitHub is shown next to the button.  It requires `public/git_pull_watcher.sh` to be running on the Lente host, see
+  GitHub.  The branch, and a new version on GitHub, are shown next to the button.
+  It requires `public/git_pull_watcher.sh` to be running on the Lente host, see
   :ref:`Lente Git Pull <lente-git-pull>`.
 * `Latest release` (shown only on the root Lente) is the newest Prism and Lente version on Docker Hub.
   A computer with an older version has `(outdated)` after its version.  Update it with

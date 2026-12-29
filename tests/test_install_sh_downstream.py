@@ -188,6 +188,7 @@ def test_downstream_lente(computer, upstream):
     for name in ("settings.json", ".env", "key.pem"):
         assert stat.S_IMODE((computer.public / name).stat().st_mode) == 0o600
     assert "lente.sh --restart=always start" in r.calls
+    assert "follow the 'Setup' panel" in r.out
     assert not any("git" in call.split()[0] for call in r.calls)
 
 

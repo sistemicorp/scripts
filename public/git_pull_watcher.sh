@@ -24,7 +24,8 @@ This script watches for that file. When it appears, this script:
     6. removes public/.git_pull_running
 
 It also runs git fetch every CHECK_SECONDS, and writes public/.git_pull_available.json, so
-that Lente can show that a new version is available.  A fetch does not change your files.
+that Lente can show that a new version is available.  A fetch does not change your files.  The
+file also has the branch and the address of the repo, without a user name or token.
 With "auto_git_pull" in settings.json, Lente then requests the pull itself.
 
 After a pull that changes this script, it starts itself again with the new version.
@@ -558,15 +559,33 @@ fetch_with_heartbeat() {
     wait "$pid"
 }
 
+# The address of the remote, "" if there is none.  A user name, password or token in it is left
+# out, Lente shows it
+remote_url() {
+    local url scheme="" host
+    url="$(git -C "$REPO_DIR" ls-remote --get-url 2>/dev/null)"
+    [[ "$url" == *[:/]* ]] || return  # without a remote git gives its default name
+    if [[ "$url" == *://* ]]; then
+        scheme="${url%%://*}://"
+        url="${url#*://}"
+        url="${url%%[?#]*}"
+    fi
+    host="${url%%/*}"
+    printf '%s' "$scheme${host##*@}${url:${#host}}"
+}
+
 # success, message, number of new commits, version and hash of the newest one
 write_available() {
+    local branch
+    branch="$(git -C "$REPO_DIR" symbolic-ref -q --short HEAD 2>/dev/null)"
     # Lente reads the file at any time, so it is replaced in one step
     python3 -c '
 import json, sys
-success, message, commits, version, commit, checked_at = sys.argv[1:]
+success, message, commits, version, commit, checked_at, url, branch = sys.argv[1:]
 print(json.dumps({"success": success == "true", "message": message, "commits": int(commits),
-                  "version": version, "commit": commit, "checked_at": checked_at}))
-' "$1" "$2" "$3" "$4" "$5" "$(date -Iseconds)" > "$AVAILABLE_FILE.tmp" \
+                  "version": version, "commit": commit, "checked_at": checked_at,
+                  "url": url, "branch": branch}))
+' "$1" "$2" "$3" "$4" "$5" "$(date -Iseconds)" "$(remote_url)" "$branch" > "$AVAILABLE_FILE.tmp" \
         && mv -f "$AVAILABLE_FILE.tmp" "$AVAILABLE_FILE"
 }
 

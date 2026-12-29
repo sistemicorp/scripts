@@ -90,11 +90,34 @@ It asks for,
 * an email and a password for your admin account
 
 It makes the `site_key` and the database password, and installs the service for the
-:ref:`git pull <lente-git-pull>` button.  At the end it shows the address of Lente and what is left to do.
+:ref:`git pull <lente-git-pull>` button.  At the end it shows the address of Lente, and how to see the `site_key`.
+Copy the `site_key` to your password manager, every computer needs it.
 
-* Save your license file as `~/git/scripts/public/sistemi.lic`.  Lente sends it to the stations.
-* Copy the `site_key` from `~/git/scripts/public/settings.json` to your password manager.  Every
-  computer needs it.
+Open Lente and log in with your own account.  `Home` shows the `Setup` panel.
+
+.. _setup-panel:
+
+The Setup Panel
+===============
+
+The panel lists what is left to do, only for an Admin.  Lente checks each step itself, so there is nothing to
+tick.  Do the steps in any order, some can take days.
+
+.. image:: static/Screenshot_lente_setup.png
+   :alt: The Setup panel on Home of a new Lente
+
+* **Connect your first Prism** and **Run a test**: see steps 5 and 6 below
+* **Add another account**: see step 4 below
+* **Use your own scripts**: done if you gave the address of your own repo.  Else it shows the command to
+  :ref:`change to it <change-scripts-repo>`
+* **Add your license**: save the file as `~/git/scripts/public/sistemi.lic` and start Lente again.  Lente sends it to
+  the stations
+* **Set up email (optional)**: see :ref:`Email Notifications <email-notifications>`
+
+`Hide` hides the panel for all Admins, `Setup` in the `Admin` menu opens it again.  When all steps are done, except
+the optional one, the panel and the menu entry are gone for good.  Problems after that are in the `Health` column.
+
+A Lente below another Lente gets its scripts and license from there, so it doesn't have these two steps.
 
 If it stops, correct what it says and run the same command again.  It keeps what is already there.
 Until Lente has started once it downloads the released image, also if the computer has an older one.
@@ -106,7 +129,7 @@ Until Lente has started once it downloads the released image, also if the comput
 4. Make Your Accounts
 *********************
 
-Open Lente, log in with your own account, and go to `Admin`, `Account Management`,
+In Lente go to `Admin`, `Account Management`,
 
 #. press `New Account` and make an account for each operator, with `Active`, `OPERATOR` and
    `Sync Users`.  A password needs at least 12 characters
@@ -209,6 +232,7 @@ It needs internet access to install Docker and the database, but no scripts repo
    enter the name that the computer will have, for example `factory-2`.
 #. Paste the command that it shows in a terminal of the new computer.
 #. Enter the code and the `site_key` when it asks for them, and answer the questions as in step 3.
+#. Log in to the new Lente and follow its :ref:`Setup panel <setup-panel>`.
 
 If the Lente above uses HTTPS no command is shown, it must then be behind the proxy, see
 :doc:`Lente in the Cloud <lente_cloud>`.  Get the script from GitHub, and give the address of the proxy::

@@ -260,7 +260,7 @@ def test_sistemis_scripts(computer, answer):
     git = [call for call in r.calls if call.startswith("git")]
     assert git == [f"git clone {SISTEMI_URL} {computer.home}/git/scripts"]
     assert not (computer.public / ".ssh").exists()
-    assert "Run this script again to change to it" in r.out
+    assert "follow the 'Setup' panel" in r.out
 
 
 def test_sistemis_scripts_not_reachable(computer):

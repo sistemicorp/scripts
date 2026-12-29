@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.8"
+SERVER_VERSION = "0.6.9"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -535,8 +535,10 @@ Help me plan and install my Prism/Lente deployment.
 3. Propose the computers, the Lente hierarchy, IP addresses, image tags, and which settings
    are the same on every computer (site_key).
 4. Give me the install steps for Lente, then for each Prism with its enrolment, following
-   install_guide.rst, and use check_settings on my settings files.  Include the backup of the
-   results database and the Lente files, and for a cloud Lente the VPN and firewall first.
+   install_guide.rst, and use check_settings on my settings files.  After the installation I
+   follow the Setup panel on Home of Lente, tell me what its open steps need.
+   Include the backup of the results database and the Lente files, and for a cloud Lente the
+   VPN and firewall first.
 """
 
 PROMPT_PRISM_COMPUTER = """\

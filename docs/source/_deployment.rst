@@ -826,6 +826,7 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
   shown next to the button when there is a new version, or `New commits are available` when the
   new commits have the same version, for example after a merge.  Nothing changes in your scripts
   until you press `git pull`, unless :ref:`auto_git_pull <auto-git-pull>` is on.
+* `Branch release` next to the button is the branch that Lente uses, so you see what is released to the stations.
 * If GitHub can't be checked, `can't check for a new version` is shown, and the reason is in the
   system log.  The button still works.
 * Lente refuses the pull if the watcher is not running, and refuses Sync Script while a pull is
@@ -902,6 +903,9 @@ the new version before it changes anything, and starts Lente again.
       git push git@github.com:my-company/scripts.git HEAD:refs/heads/first-tests
 
 * If the version did not change, press `Sync Script` in the `Station Manager`, see below.
+
+This is for a Lente that was installed with `install.sh`.  For one behind the proxy see
+:ref:`Your Own Scripts Repo <cloud-scripts-repo>`.
 
 **To another branch.**  Lente can use any branch, for example `release`.  The `git pull` button and
 :ref:`auto_git_pull <auto-git-pull>` then only get what is pushed to that branch.  To change it later, on the Lente

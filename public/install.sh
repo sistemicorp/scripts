@@ -1122,14 +1122,9 @@ Run this script again, it continues from here"
     echo "It runs at $installed_at"
     echo "To do:"
     echo "- Give this computer a fixed IP address"
-    echo "- Save your license file as $ROOT_LENTE_DIR/sistemi.lic"
     echo "- Keep the site_key in your password manager, every computer needs it.  To see it:"
     echo "    grep site_key $ROOT_LENTE_DIR/$SETTINGS_FILE"
-    echo "- For each computer make a code in the Station Manager, with 'New Code'.  It also shows"
-    echo "  the command to install it."
-    if is_sistemi_repo "$(scripts_url)"; then
-        echo "- For production use your own scripts repo.  Run this script again to change to it"
-    fi
+    echo "- Log in to Lente and follow the 'Setup' panel on its Home page, it shows what is left to do"
 }
 
 # --- a Lente with another one above it ---
@@ -1184,8 +1179,7 @@ install_downstream_lente () {
     echo "It runs at $installed_at"
     echo "To do:"
     echo "- Give this computer a fixed IP address, the computers below it need it"
-    echo "- For each computer below it make a code in its Station Manager, with 'New Code'.  It"
-    echo "  also shows the command to install it."
+    echo "- Log in to Lente and follow the 'Setup' panel on its Home page, it shows what is left to do"
 }
 
 is_ip_address () {

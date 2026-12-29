@@ -111,5 +111,9 @@ A trial is a real installation, made with `install.sh`, see :doc:`Try It <try_it
 example scripts and use your own repo later, and it can use any branch, see
 :ref:`Change the Repo or the Branch <change-scripts-repo>`.  A new admin account of Lente also has the role `Sync Users`.
 
+`Home` of Lente shows an Admin what is left to do on a new installation, see :ref:`The Setup Panel <setup-panel>`.
+A Lente that is in use can show it once, press `Hide` if you don't need it.  It needs the `git_pull_watcher.sh` of
+this version.
+
 ``max_runners`` is 8 if it is not in `settings.json`, it was 1.  Set it to 1 on a station that must only load one
 script at a time, see :doc:`settings.json <settings_json>`.
