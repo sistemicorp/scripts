@@ -163,6 +163,10 @@ Lente Only
      - ``false``
      - ``true`` on the top Lente, where your scripts repo is.  It makes the manifest and has the
        `git pull` button, see :ref:`Lente Git Pull <lente-git-pull>`
+   * - ``auto_git_pull``
+     - ``false``
+     - The root Lente (``root_authority``) pulls new scripts from GitHub by itself, see
+       :ref:`Automatic Git Pull <auto-git-pull>`
    * - ``update_check``
      - ``true``
      - The root Lente (``root_authority``) checks Docker Hub for new Prism and Lente versions once a day, and the

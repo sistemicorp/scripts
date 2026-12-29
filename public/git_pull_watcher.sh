@@ -25,6 +25,9 @@ This script watches for that file. When it appears, this script:
 
 It also runs git fetch every CHECK_SECONDS, and writes public/.git_pull_available.json, so
 that Lente can show that a new version is available.  A fetch does not change your files.
+With "auto_git_pull" in settings.json, Lente then requests the pull itself.
+
+After a pull that changes this script, it starts itself again with the new version.
 
 Expected file layout
 --------------------
@@ -450,6 +453,9 @@ SETUP_INSTRUCTIONS
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+SCRIPT_FILE="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_SUM="$(cksum < "$SCRIPT_FILE")"
+
 # This script is expected to live in public/.
 PUBLIC_DIR="${PUBLIC_DIR:-$SCRIPT_DIR}"
 
@@ -541,15 +547,15 @@ fetch_with_heartbeat() {
     wait "$pid"
 }
 
-# success, message, number of new commits, version of the newest one
+# success, message, number of new commits, version and hash of the newest one
 write_available() {
     # Lente reads the file at any time, so it is replaced in one step
     python3 -c '
 import json, sys
-success, message, commits, version, checked_at = sys.argv[1:]
+success, message, commits, version, commit, checked_at = sys.argv[1:]
 print(json.dumps({"success": success == "true", "message": message, "commits": int(commits),
-                  "version": version, "checked_at": checked_at}))
-' "$1" "$2" "$3" "$4" "$(date -Iseconds)" > "$AVAILABLE_FILE.tmp" \
+                  "version": version, "commit": commit, "checked_at": checked_at}))
+' "$1" "$2" "$3" "$4" "$5" "$(date -Iseconds)" > "$AVAILABLE_FILE.tmp" \
         && mv -f "$AVAILABLE_FILE.tmp" "$AVAILABLE_FILE"
 }
 
@@ -562,23 +568,24 @@ check_failed() {
         [[ -z "$2" ]] || printf '%s\n' "$2" >> "$LOG_FILE"
     fi
     check_error="$1"
-    write_available "false" "$1" 0 ""
+    write_available "false" "$1" 0 "" ""
 }
 
 # Compare the clone with what was last fetched
 compare_with_upstream() {
-    local commits version
+    local commits version commit
     if ! commits="$(git -C "$REPO_DIR" rev-list --count 'HEAD..@{upstream}' 2>&1)"; then
         check_failed "the branch can't be compared with its remote" "$commits"
         return
     fi
     version="$(git -C "$PUBLIC_DIR" show '@{upstream}:./VERSION' 2>/dev/null \
         | sed -n 's/^version=//p')"
+    commit="$(git -C "$REPO_DIR" rev-parse '@{upstream}' 2>/dev/null)"
     if [[ -n "$check_error" ]]; then
         echo "$(date -Iseconds) version check works again" >> "$LOG_FILE"
         check_error=""
     fi
-    write_available "true" "" "$commits" "$version"
+    write_available "true" "" "$commits" "$version" "$commit"
 }
 
 check_for_new_version() {
@@ -597,6 +604,20 @@ check_for_new_version() {
     else
         compare_with_upstream
     fi
+}
+
+# Bash keeps running the old script after a pull that changed it
+start_again_if_changed() {
+    local sum
+    sum="$(cksum < "$SCRIPT_FILE")" || return
+    [[ "$sum" != "$SCRIPT_SUM" ]] || return
+    SCRIPT_SUM="$sum"
+    if ! bash -n "$SCRIPT_FILE" 2>> "$LOG_FILE"; then
+        echo "$(date -Iseconds) the new $SCRIPT_FILE has an error, not used" >> "$LOG_FILE"
+        return
+    fi
+    echo "$(date -Iseconds) $SCRIPT_FILE changed, starting it again" >> "$LOG_FILE"
+    exec bash "$SCRIPT_FILE"
 }
 
 cleanup_running_file() {
@@ -685,4 +706,5 @@ while true; do
     fi
 
     rm -f "$RUNNING_FILE"
+    start_again_if_changed
 done

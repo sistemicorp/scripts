@@ -4,6 +4,7 @@ Without SSH keys it never pulls.  The version check tests use a local folder as 
 """
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -67,11 +68,11 @@ def repos(tmp_path):
     return remote, clone
 
 
-def _watch_once(clone, fakes="", **env):
+def _watch_once(clone, script=WATCHER_SH, **env):
     fakes_sh = clone.parent / "fakes.sh"
-    fakes_sh.write_text(FAKE_SLEEP + KEEP_AVAILABLE + fakes)
+    fakes_sh.write_text(FAKE_SLEEP + KEEP_AVAILABLE)
     public = clone / "public"
-    subprocess.run([WATCHER_SH], cwd=clone, capture_output=True, timeout=20,
+    subprocess.run([script], cwd=clone, capture_output=True, timeout=20,
                    env={**os.environ, "BASH_ENV": str(fakes_sh), "PUBLIC_DIR": str(public), **env})
     return json.loads((public / ".git_pull_available.json").read_text())
 
@@ -84,6 +85,9 @@ def test_new_version_is_found_without_a_pull(repos):
     found = _watch_once(clone)
     assert (found["success"], found["commits"], found["version"]) == (True, 1, "0.10-2")
     assert "0.10-1" in (clone / "public" / "VERSION").read_text()
+    head = subprocess.run(["git", "-C", remote, "rev-parse", "HEAD"], capture_output=True,
+                          text=True).stdout.strip()
+    assert found["commit"] == head
 
 
 def test_nothing_is_available_after_a_pull(repos):
@@ -121,3 +125,23 @@ def test_no_ssh_key(repos):
     (clone / "public" / ".ssh" / "id_ed25519").unlink()
     found = _watch_once(clone)
     assert (found["success"], found["message"]) == (False, "SSH configuration is invalid")
+
+
+@pytest.mark.parametrize("new_script, started", [
+    ('touch "$PUBLIC_DIR/started"\n', True),
+    ('touch "$PUBLIC_DIR/started"\nif\n', False),  # [Unhappy] a syntax error, the old one goes on
+])
+def test_changed_watcher_starts_again(repos, new_script, started):
+    remote, clone = repos
+    script = remote / "public" / WATCHER_SH.name
+    shutil.copy(WATCHER_SH, script)
+    _commit(remote, "0.10-2")
+    _git(clone, "pull")
+    script.write_text(new_script)
+    _commit(remote, "0.10-3")
+
+    public = clone / "public"
+    (public / ".git_trigger").touch()
+    _watch_once(clone, script=public / WATCHER_SH.name)
+    assert (public / "started").exists() == started
+    assert ("has an error, not used" in (public / ".git_pull.log").read_text()) != started

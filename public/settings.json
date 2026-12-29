@@ -110,6 +110,11 @@
   // This Lente computer is pyramid root and creates manifest
   "root_authority": true,
 
+  // The root Lente pulls new scripts from GitHub by itself, without the "git pull" button.
+  // Needs git_pull_watcher.sh.  With auto_sync_scripts the stations get them too, so every
+  // push is a release
+  "auto_git_pull": false,
+
   // The root Lente checks Docker Hub for new Prism and Lente versions once a day, and shows
   // which computers are outdated.  Nothing is installed.  Set to false to turn it off
   "update_check": true,

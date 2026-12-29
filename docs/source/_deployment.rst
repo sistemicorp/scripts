@@ -511,7 +511,8 @@ This is a typical deployment of one product with two test stages, on one product
 
   #. develop and check the change with `prism_dev.py` and `--lint`
   #. commit, tag a release if wanted, and push to the private fork
-  #. press `git pull` on the Lente `Station Manager`.  Lente syncs each station as soon as no
+  #. press `git pull` on the Lente `Station Manager`, or use
+     :ref:`auto_git_pull <auto-git-pull>`.  Lente syncs each station as soon as no
      user is logged in to it.
 
 
@@ -824,7 +825,7 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
 * The watcher checks GitHub for new commits every 20 seconds.  `Version 0.10.31 is available` is
   shown next to the button when there is a new version, or `New commits are available` when the
   new commits have the same version, for example after a merge.  Nothing changes in your scripts
-  until you press `git pull`.
+  until you press `git pull`, unless :ref:`auto_git_pull <auto-git-pull>` is on.
 * If GitHub can't be checked, `can't check for a new version` is shown, and the reason is in the
   system log.  The button still works.
 * Lente refuses the pull if the watcher is not running, and refuses Sync Script while a pull is
@@ -870,10 +871,40 @@ troubleshooting, are in the comments at the top of `public/git_pull_watcher.sh`.
     sudo systemctl enable --now lente-git-pull-watcher.service
 
 * Test it by pressing `git pull` and checking `public/.git_pull.log`.
-* After a pull that changes `public/git_pull_watcher.sh`, restart the service, it runs the old
-  script until then::
+* After a pull that changes `public/git_pull_watcher.sh`, the watcher starts itself again.  One from
+  before scripts version 0.10.32 does not, restart it once after the pull::
 
     sudo systemctl restart lente-git-pull-watcher
+
+
+.. _auto-git-pull:
+
+Automatic Git Pull
+==================
+
+The root Lente can pull new scripts without anyone pressing `git pull`.  Push to GitHub, and a minute or
+two later the stations have the new scripts.  Set this in the `settings.json` of the root Lente, and restart it::
+
+    "root_authority": true,
+    "auto_git_pull": true,
+    "auto_sync_scripts": true
+
+`auto_git_pull` updates Lente, `auto_sync_scripts` then updates the stations.  To update only some of the
+stations, set `auto_sync_scripts` on those Prisms instead of on Lente.  A station with a user logged in or a
+script loaded is updated when it is free.
+
+* **Every push is a release.**  Whoever can push to the branch can run code on your stations.  Use a separate
+  branch, for example `production`, protect it on GitHub, and check it out once in the clone of Lente::
+
+    git checkout production
+
+  Merge into it to release.
+* **Every release must change** `public/VERSION`.  Stations are synced when the version changes.  The
+  `pre-commit` hook changes it with each commit, but git does not run that hook for a merge, and the merge
+  button of GitHub does not either.  Until the version changes, Lente has the new scripts and the stations do
+  not.  After such a merge add a commit, or use `Sync Script`.
+* A pull that fails is not tried again for the same commit.  The error is shown next to the `git pull` button
+  and in the system log.  Fix the cause, then press `git pull` or push a new commit.
 
 
 .. _health-checks:
