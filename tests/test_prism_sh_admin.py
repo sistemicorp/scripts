@@ -20,6 +20,8 @@ IMAGE = "sistemicorp/prismng"
 LENTE_IP = "192.168.0.10"
 OLD_IMAGE_RC = 3
 SITE_KEY_MIN_LEN = 16
+# the file that was in git before scripts#92, a repo of a client can still have it
+OLD_EXAMPLE = '{\n  // demo mode\n  "demo": true,\n  "site_key": "demo-site-key-change-me",\n}\n'
 ANY_SETTINGS = '{"site_key": "the key of this site"} // mine\n'
 
 FAKE_DOCKER = r"""#!/bin/bash
@@ -96,15 +98,26 @@ def test_each_site_key_is_another_one(prism):
     assert len(keys) == 2
 
 
+def test_start_after_admin(prism):
+    """A new clone: start says that admin is needed, then it starts"""
+    r = prism.run("--server=none", "start")
+    assert r.rc == 1 and "prism.sh admin" in r.err
+    assert r.docker == [] and prism.files() == []
+    assert prism.run("admin", EMAIL).rc == 0
+    r = prism.run("--server=none", "start")
+    assert r.rc == 0, r.err
+    assert r.docker[-1].startswith("run -d")
+
+
 def test_password_is_only_on_stdin(prism):
     r = prism.run("admin", EMAIL)
     assert prism.stdin() == PASSWORD + "\n"
     assert PASSWORD not in r.out + r.err + "".join(r.docker)
 
 
-@pytest.mark.parametrize("text", [ANY_SETTINGS, (PUBLIC / "settings.json").read_text()])
+@pytest.mark.parametrize("text", [ANY_SETTINGS, OLD_EXAMPLE])
 def test_settings_that_exist_are_not_changed(prism, text):
-    """[Edge] also those of a new clone"""
+    """[Edge]"""
     prism.settings.write_text(text)
     before = prism.settings.stat()
     r = prism.run("admin", EMAIL)

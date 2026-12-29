@@ -15,6 +15,7 @@ SERVER = "192.168.0.10"
 IMAGE = {"prism": "sistemicorp/prismng", "lente": "sistemicorp/lente"}
 OTHER = {"prism": "Lente", "lente": "Prism"}
 NO_CONTAINER = ""
+SETTINGS = "settings.json"
 SOCKET = "/var/run/docker.sock"
 
 FAKE_DOCKER = r"""#!/bin/bash
@@ -61,10 +62,12 @@ def make_helper(tmp_path, name):
         return SimpleNamespace(rc=r.returncode, out=r.stdout, err=r.stderr,
                                docker=log.read_text().splitlines() if log.exists() else [])
 
+    (tmp_path / SETTINGS).write_text("{}")
     fake_command("docker", FAKE_DOCKER)
     fake_command("python3", FAKE_PYTHON)
     return SimpleNamespace(
-        run=run, name=name, image=IMAGE[name], saved=saved, fake_command=fake_command,
+        run=run, name=name, image=IMAGE[name], saved=saved, settings=tmp_path / SETTINGS,
+        fake_command=fake_command,
         required=[f"--server={SERVER}"] if name == "prism" else [],
         container=lambda: running.read_text().strip() if running.exists() else NO_CONTAINER)
 
@@ -265,6 +268,57 @@ def test_only_a_downstream_lente_gets_the_docker_socket(tmp_path, settings, has_
     assert (SOCKET in lente.container()) == has_socket
 
 
+# --- a new clone has no settings.json (scripts#92) ---
+
+@pytest.mark.parametrize("command", ["start", "update", "enroll"])
+def test_no_settings(helper, command):
+    """[Unhappy] nothing is downloaded, stopped or saved"""
+    if command == "enroll" and helper.name == "lente":
+        pytest.skip("lente.sh has no enroll")
+    helper.run(*helper.required, "start")
+    container, saved = helper.container(), helper.saved.read_text()
+    helper.settings.unlink()
+    r = helper.run("--restart=always", command, MISSING_IMAGE=helper.image)
+    assert r.rc == 1
+    assert "no settings.json" in r.err and "install.sh" in r.err
+    assert r.docker == []
+    assert helper.container() == container and helper.saved.read_text() == saved
+
+
+@pytest.mark.parametrize("server, with_lente, without", [
+    ([], True, True), ([f"--server={SERVER}"], True, False), (["--server=none"], False, True)])
+def test_no_settings_says_what_to_do(prism, server, with_lente, without):
+    """[Unhappy] a new clone, there are no saved options"""
+    prism.settings.unlink()
+    r = prism.run(*server, "start")
+    assert r.rc == 1
+    assert ("install.sh" in r.err, "prism.sh admin" in r.err) == (with_lente, without)
+    assert r.docker == [] and not prism.saved.exists()
+
+
+def test_no_settings_of_an_installed_lente(tmp_path):
+    """[Unhappy] a new file would have another site_key than the stations"""
+    lente = make_helper(tmp_path, "lente")
+    lente.settings.unlink()
+    assert "from your backup" in lente.run("start").err
+
+
+def test_update_without_settings_when_stopped(helper):
+    """[Edge] it does not start it, so it needs none.  Prism only asks Lente with them"""
+    helper.settings.unlink()
+    server = ["--server=none"] if helper.name == "prism" else []
+    assert helper.run(*server, "update").rc == 0
+    assert helper.container() == NO_CONTAINER
+
+
+def test_stop_without_settings(helper):
+    """[Edge]"""
+    helper.run(*helper.required, "start")
+    helper.settings.unlink()
+    assert helper.run("stop").rc == 0
+    assert helper.container() == NO_CONTAINER
+
+
 # --- others ---
 
 def test_macos_has_no_linux_options(prism):
@@ -337,7 +391,8 @@ def test_common_part_is_the_same():
     assert prism_sh == lente_sh
 
 
-@pytest.mark.parametrize("name", [".prism_options", ".lente_options", ".update_result.json"])
+@pytest.mark.parametrize("name", [".prism_options", ".lente_options", ".update_result.json",
+                                  SETTINGS])
 def test_not_in_git(name):
     r = subprocess.run(["git", "check-ignore", "-q", PUBLIC / name], cwd=PUBLIC)
     assert r.returncode == 0

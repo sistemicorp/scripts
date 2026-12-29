@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.10"
+SERVER_VERSION = "0.6.11"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -146,7 +146,10 @@ Rules to follow when helping:
   there isn't one, propose one for all their products or product family, see
   docs/source/_traceability.rst Key Slot Plan.
 - Never ask the customer to paste passwords, site_key, license files or user databases.  Never
-  suggest committing real passwords to their repo, settings.json is per computer.
+  suggest committing real passwords to their repo.  settings.json is per computer and not in
+  the repo, git ignores it.  A clone has none until install.sh, `./prism.sh admin <email>` (a
+  Prism without Lente) or `./proxy.sh setup` makes it.  If a Lente in use lost it, it must be
+  put back from the backup, a new one has another site_key.
 - Forgotten Lente password: another Admin sets a new one in Account Management.  When no Admin
   can log in, the customer runs add_admin with --reset in the Lente image, or
   `./proxy.sh admin --reset <email>` behind the proxy.  Read docs/source/lente_accounts.rst
@@ -266,7 +269,8 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    open to the internet), whether I use HTTPS, the Docker version of each computer, which
    accounts are not demo users, and which drivers my scripts use.  For a Lente in the cloud
    read docs/source/lente_cloud.rst, Upgrade a Cloud Lente.
-4. Run check_settings on my settings.json files (public/settings.json and any under deploy/).
+4. Run check_settings on my settings.json files.  They are not in the repo, ask me for the path
+   of those on this computer.
 5. Lint each of my scripts with lint_script, skipping public/prism/scripts/example.
    Note the test code that still checks driver responses or failed measurements by hand, it
    can move to self.expect() and fail= with the migrate_test_code prompt.
@@ -651,7 +655,8 @@ def create_server():
         """Check a settings.json for the current Prism/Lente version: missing, obsolete and
         example values.  Secret values are never shown.
 
-        path: default public/settings.json, may be outside the repo, ~ is the home directory
+        path: default public/settings.json (a new clone has none), may be outside the repo, ~ is
+            the home directory
         role: "prism" or "lente", default guessed from who uses the folder, or the keys
         compare_with: settings.json of its Lente or Prism on the same computer, to check that
         site_key and use_https are the same in both

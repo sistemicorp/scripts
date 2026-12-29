@@ -12,9 +12,10 @@ default_server=""
 default_hostname=$(hostname)
 default_restart=no
 default_image=sistemicorp/prismng
+SETTINGS_FILE=settings.json
+INSTALL_GUIDE=https://sistemicorp.github.io/scripts/build/html/install_guide.html
 # seconds docker stop waits: an aborted test runs its teardown item first
 STOP_TIMEOUT_SEC=20
-SETTINGS_FILE=settings.json
 SITE_KEY_BYTES=24
 # in the image, see admin
 ADD_ADMIN=prism_app.common.add_admin
@@ -225,6 +226,16 @@ check_own_folder () {
     fail "If $OTHER_TITLE is not used here any more, delete $OTHER_OPTIONS_FILE"
 }
 
+# Without settings the container stops right after its start, so nothing is changed before.
+# settings_help says how to make them.
+check_settings () {
+    if [[ ! -e $SETTINGS_FILE ]]; then
+        echo "There is no $SETTINGS_FILE in $PWD, nothing was changed." >&2
+        settings_help >&2
+        exit 1
+    fi
+}
+
 # Cancels an update too.  Until it is finished, start starts the version from before
 stop () {
     docker rm -f "${CONTAINER}_update" > /dev/null 2>&1
@@ -235,6 +246,7 @@ start () {
     check_own_folder
     load_options
     check_no_update
+    check_settings
     check_start_options
     show_options
     # before the stop, so that a wrong image leaves the running container alone
@@ -253,6 +265,7 @@ update () {
     check_no_update
     running=$(docker inspect --type=container -f '{{.State.Running}}' $CONTAINER 2> /dev/null)
     if [[ $running == "true" ]]; then
+        check_settings  # else it would not start again
         check_start_options
     fi
     show_options
@@ -574,6 +587,15 @@ get_image () {
     fi
 }
 
+settings_help () {
+    if [[ $opt_server != "none" ]]; then
+        echo "- With a Lente: install this Prism with install.sh, see $INSTALL_GUIDE"
+    fi
+    if [[ -z $opt_server || $opt_server == "none" ]]; then
+        echo "- Without a Lente: ./prism.sh admin <email>, it makes the file and your account"
+    fi
+}
+
 check_start_options () {
     if [[ -z $opt_server ]]; then
         fail "Lente IP address is required flag (--server), it is not saved yet"
@@ -633,10 +655,11 @@ enroll () {
     check_own_folder
     load_options
     check_no_update
-    check_start_options
     if [[ $opt_server == "none" ]]; then
         fail "enroll needs the IP address of Lente (--server)"
     fi
+    check_settings
+    check_start_options
     show_options
     if [[ -n $pull_image ]] || ! docker image inspect "$opt_image" > /dev/null 2>&1; then
         get_image || fail "The image was not downloaded, nothing was changed"

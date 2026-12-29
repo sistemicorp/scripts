@@ -125,17 +125,15 @@ def test_versions_are_shown(trial):
     assert "from version 0.10.1 to 0.10.7, of the branch release" in r.out
 
 
-@pytest.mark.parametrize("removed_by", ["sistemi", "own"])
-def test_settings_not_in_one_repo(trial, removed_by):
-    """[Edge] scripts#92 takes settings.json out of git"""
-    if removed_by == "own":
+@pytest.mark.parametrize("in_own", [False, True])
+def test_settings_in_sistemis_repo(trial, in_own):
+    """[Edge] a clone from before scripts#92"""
+    git(trial.clone, "add", "-f", "public/settings.json")
+    git(trial.clone, "commit", "-q", "-m", "as before")
+    git(trial.clone, "update-ref", "refs/remotes/origin/master", "HEAD")
+    if in_own:
         git(trial.own, "checkout", "-q", RELEASE)
-        git(trial.own, "rm", "-q", "public/settings.json")
-        git(trial.own, "commit", "-q", "-m", "no settings")
-    else:
-        git(trial.clone, "rm", "-q", "--cached", "public/settings.json")
-        git(trial.clone, "commit", "-q", "-m", "no settings")
-        git(trial.clone, "update-ref", "refs/remotes/origin/master", "HEAD")
+        commit(trial.own, "public/settings.json", "{}")
     settings = (trial.public / "settings.json").read_bytes()
     r = trial.change(RELEASE, "y", "n")
     assert r.rc == 0, r.err
@@ -143,7 +141,7 @@ def test_settings_not_in_one_repo(trial, removed_by):
 
 
 def test_other_settings_in_own_repo(trial):
-    """[Edge] a plain pull stops here"""
+    """[Edge] the repo of a client can still have the file"""
     git(trial.own, "checkout", "-q", RELEASE)
     commit(trial.own, "public/settings.json", "{}")
     settings = (trial.public / "settings.json").read_bytes()
@@ -251,7 +249,6 @@ def test_power_cut(trial):
     settings = trial.public / "settings.json"
     before = settings.read_bytes()
     settings.rename(trial.clone.parent / "scripts.settings.json")
-    git(trial.clone, "checkout", "-q", "HEAD", "--", "public/settings.json")
     r = trial.computer.run(typed=("y", "", "n"), DATABASE="0123")
     assert r.rc == 0, r.err
     assert settings.read_bytes() == before

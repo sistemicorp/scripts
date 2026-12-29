@@ -5,12 +5,15 @@ Sistemi Corporation, copyright, all rights reserved, 2026
 Checks the proxy setup and writes the files nginx and Postgres read from .env.
 proxy.sh runs it in the Lente image, which has jstyleson for settings.json.
 
+    python proxy_config.py settings   # make settings.json, for a new Lente
     python proxy_config.py check      # print problems, exit 1 if any
     python proxy_config.py generate   # check, then write generated/
 """
 import ipaddress
+import json
 import os
 import re
+import secrets
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +35,18 @@ DEFAULT_CDN_HEADER = "X-Forwarded-For"
 POSTGRES_HOST = "postgres"  # the compose service name
 PG_KEY = "postgres"
 PG_DB = "resultbasekeysv1"
+PG_USER = "postgres"
+SECRET_BYTES = 24
+
+# of a new Lente, the same as NEW_SETTINGS of install.sh
+NEW_SETTINGS = {
+    "demo": False,
+    "auto_sync_scripts": True,
+    "send_logs_on_startup": True,
+    "health_checks": {"disk_space": {"enable": True, "rules": [
+        {"free": "5%", "level": "Critical"},
+        {"free": "10%", "level": "Error"},
+        {"free": "20%", "level": "Warn"}]}}}
 
 # Origin patterns, as feature 004: scheme://host[:port] with * ? [] wildcards
 ORIGIN_RE = re.compile(r"^(https?)://([^:/]+)(?::([^/]+))?$")
@@ -156,7 +171,24 @@ def settings_problems(settings):
 def read_settings(path=SETTINGS_FILE):
     import jstyleson  # in the Lente image
     with open(path) as f:
-        return jstyleson.load(f)
+        settings = jstyleson.load(f)
+    if not isinstance(settings, dict):
+        raise ValueError("it must be a JSON object")
+    return settings
+
+
+def make_settings(path=SETTINGS_FILE):
+    """ The settings of a new root Lente behind the proxy.  A file that is there is not replaced """
+    settings = {
+        "site_key": secrets.token_urlsafe(SECRET_BYTES),
+        "use_https": True,
+        "root_authority": True,
+        "result_server_url": None,
+        **NEW_SETTINGS,
+        PG_KEY: {PG_DB: {"user": PG_USER, "ip": POSTGRES_HOST,
+                         "pw": secrets.token_urlsafe(SECRET_BYTES)}}}
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, SECRET_FILE_MODE), "w") as f:
+        f.write(json.dumps(settings, indent=2) + "\n")
 
 
 def cors_conf(origins):
@@ -198,10 +230,19 @@ def generate(env, settings):
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] not in ("check", "generate"):
+    if len(argv) != 2 or argv[1] not in ("settings", "check", "generate"):
         print(__doc__)
         return 2
-    env, settings = read_env(), read_settings()
+    if argv[1] == "settings":
+        make_settings()
+        print("Made settings.json, with a new site_key and database password")
+        return 0
+    env = read_env()
+    try:
+        settings = read_settings()
+    except (OSError, ValueError) as e:
+        print(f"PROBLEM: settings.json can't be read: {e}")
+        return 1
     problems = env_problems(env) + settings_problems(settings)
     for problem in problems:
         print(f"PROBLEM: {problem}")

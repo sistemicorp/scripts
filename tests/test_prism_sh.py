@@ -17,6 +17,7 @@ def prism_sh(tmp_path):
     docker.parent.mkdir()
     docker.write_text(f'#!/bin/bash\n[[ $1 == run ]] && printf "%s\\n" "$@" > {log}\nexit 0\n')
     docker.chmod(0o755)
+    (tmp_path / "settings.json").write_text("{}")
     env = {**os.environ, "PATH": f"{docker.parent}:{os.environ['PATH']}"}
 
     def run(*args):

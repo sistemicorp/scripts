@@ -102,8 +102,8 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
         curl -O http://192.168.0.10:6595/prism.sh
         chmod +x prism.sh
 
-  * Copy in the `settings.json` for this station, see `settings.json` details below.
-    The file must be supplied, Prism does not start without it.
+  * Make the `settings.json` of this station, from the :ref:`starter file <settings_json:Starter Files>` for a
+    Prism.  `prism.sh` does not start Prism without it.
 
     * `site_key` must be the same as on Lente.
 
@@ -331,7 +331,7 @@ and set up Python in it, see :ref:`_development:Installing Python`.  Then for ea
        ./prism.sh --server=none start
 
    `admin` is only needed once.  It makes your account in this Prism, as the accounts of Lente are not sent to
-   it, and the `settings.json` of the clone if there is none.  See :ref:`Make the First Admin <first-admin>`.
+   it, and the `settings.json` of the clone.  See :ref:`Make the First Admin <first-admin>`.
 #. **Start the production Prism again.**  Until you do, there is none, also after a restart of the computer::
 
        cd ~/prism/public
@@ -418,7 +418,7 @@ detail above and in the linked sections.
 * Prism
 
   * a `public` folder, for example `~/prism/public`, with `prism.sh` from Lente and this
-    station's `settings.json`.  `site_key` is the same as on Lente, `"demo": false`, and `auto_sync_scripts` is set as you want.
+    station's `settings.json`.  `site_key` is the same as on Lente, and `auto_sync_scripts` is set as you want.
   * enrolled with Lente, see :ref:`Station Enrolment <station-enrolment>`
   * vendor programming tools, if your drivers need them, in the `tools` folder of the
     `public` folder (for example `~/prism/public/tools`), see :ref:`prism_drivers:Included Drivers`
@@ -496,9 +496,8 @@ This is a typical deployment of one product with two test stages, on one product
 
   * the examples and drivers of Sistemi are kept, even if not used, as the tests of the repo need
     them, see :ref:`Getting Updates From Sistemi <fork-updates>`
-  * a `deploy` folder at the top of the repo, outside `public`, with a template `settings.json`
-    for the Lente and for the Prism stations.  The real passwords and `site_key` are filled in
-    when a computer is installed, and are not committed.
+  * no settings, passwords or `site_key`.  Each computer has its own `settings.json`, which is made when the
+    computer is installed
 
 * Computers
 
@@ -527,34 +526,18 @@ Settings.JSON File
 
 * Each Lente/Prism computer will have its own (local) settings file.
 
-  * When setting up a new Prism/Lente instance, this file must be manually edited or
-    copied from a reference source to reflect this instances configuration.
-  * In practice, most Prism computers can use the same file, and therefore the file
-    should be stored in a separate place and used as a source when new Prism computers
-    are added to the deployment.
-  * The `settings.json` in your scripts repo should only be an example.  Do not commit the
-    real deployment passwords to your repo.
-
+  * It is made when the computer is installed, by `install.sh`, ``./prism.sh admin`` or ``./proxy.sh setup``.
+  * It is not in your scripts repo, and `.gitignore` leaves it out.  Do not commit it.
+  * Edit it on the computer itself to change a setting, and start Prism or Lente again.
 
 * This file is NOT propagated within the deployment by Lente.
 * This file contains passwords in plain text so it should be handled appropriately.
 * `site_key` must be set, and must be the same on every computer in the deployment.  It encrypts
   the scripts package, the manifest, travellers and results.  It must be at least 16
-  characters, and the demo value only works with `"demo": true`.  Generate a key with `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`.
+  characters.
 
 
-See :doc:`settings.json <settings_json>` for every setting, starter files for Prism and Lente, and the
-example file.
-
-
-Other Settings
-==============
-
-The settings that are not in the example file are also in :doc:`settings.json <settings_json>`.
-
-As noted in the comments of the settings file, this file is NOT deployed as part of the
-scripts synchronization that Lente does through station management.  The settings file is
-to be configured for each computer (Lente or Prism) in the deployment.
+See :doc:`settings.json <settings_json>` for every setting, and starter files for Prism and Lente.
 
 
 .. _jigs-file:

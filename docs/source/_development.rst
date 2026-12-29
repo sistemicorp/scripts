@@ -109,9 +109,8 @@ private repo, and merge it into your branch,
   deletes the file there, so copy it first and put it back after.
 * If you changed a Sistemi driver, merge carefully, or copy the driver into a folder of your own
   so later updates don't conflict.
-* Keep the deployment `settings.json` files outside of `public`, see
-  :doc:`settings.json <settings_json>`.  The example `public/settings.json` may change
-  in an update.
+* Don't commit `public/settings.json`, it has the secrets of one computer.  `.gitignore` leaves it out.  If your
+  fork still has the file from before, see the notes of version :ref:`0.10 <settings-not-in-git>`.
 * An update to a new Prism/Lente major or minor version (for example `0.10` to `0.11`) can need
   changes to your deployment, read the :doc:`Migration Guide <_version_history>` first.
 * Your scripts version comes from your own tags, see `Create a Tag` below.  ``--no-tags``

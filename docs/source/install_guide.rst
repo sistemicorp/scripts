@@ -122,8 +122,9 @@ A Lente below another Lente gets its scripts and license from there, so it doesn
 If it stops, correct what it says and run the same command again.  It keeps what is already there.
 Until Lente has started once it downloads the released image, also if the computer has an older one.
 
-`settings.json` now has secrets.  Don't commit it, and don't change the one in your repo any more, else
-`git pull` stops with an error.  See :doc:`settings.json <settings_json>` for all the settings.
+The settings of this Lente are in `~/git/scripts/public/settings.json`.  The file has secrets, and it is not in
+your repo.  Keep a :ref:`backup <install_guide:7. Back Up Lente>`.  See :doc:`settings.json <settings_json>` for
+all the settings.
 
 
 4. Make Your Accounts
@@ -197,8 +198,8 @@ If the Lente computer fails, you need two backups to replace it.  Keep them on a
 again, and the stations refuse a Lente with another `cert.pem`.  These files have secrets, keep them private.
 
 To restore, install the new computer as in :ref:`install_guide:Install Lente by Hand`, with the same name
-and IP address, and with the database password that is in your backup of `settings.json`.  Before you start
-Lente, copy the files back to `public`, and load the results::
+and IP address, and with the database password that is in your backup of `settings.json`.  Don't make new
+settings.  Before you start Lente, copy the files back to `public`, and load the results::
 
     docker exec lente_postgres createdb -U postgres resultbasekeysv1
     docker exec -i lente_postgres pg_restore -U postgres -d resultbasekeysv1 < results.dump
@@ -276,18 +277,19 @@ Install Lente by Hand
 Only this computer can reach the database.  The password is set the first time Postgres starts,
 changing it in this command later has no effect.
 
-**Settings.**  Clone your scripts repo to `~/git/scripts`, and edit `public/settings.json`,
+**Settings.**  Clone your scripts repo to `~/git/scripts`, and make `public/settings.json` from the starter file for
+Lente, so that only your account can read it::
+
+    cd ~/git/scripts/public
+    cp ../docs/source/static/settings_lente.json settings.json
+    chmod 600 settings.json
+
+If your repo has no `docs` folder, copy the text from :ref:`settings_json:Starter Files`.  Edit the new file,
 
 * `site_key`: your key, make it with
   ``python3 -c "import secrets; print(secrets.token_urlsafe(24))"``
 * `postgres`, `pw`: your database password.  Make it the same way, don't use the `site_key`
-* ``"demo": false``
-* `use_https`: with `true` also make a certificate, see :doc:`Security <_security>`
-
-Then only your account can read it::
-
-    cd ~/git/scripts/public
-    chmod 600 settings.json
+* for HTTPS add ``"use_https": true``, and make a certificate, see :doc:`Security <_security>`
 
 **Your account.**  It asks for a password::
 
@@ -322,7 +324,6 @@ Add ``"use_https": true`` if Lente uses it.
 ::
 
     {
-      "demo": false,
       "site_key": "<your site_key>",
       "auto_sync_scripts": true,
       "send_logs_on_startup": true,
@@ -388,9 +389,6 @@ If Something Is Wrong
    * - `install.sh` stops
      - It says why.  Correct it, and run the same command again, it continues.  If Docker can't be
        downloaded, see :ref:`A Prism without internet access <install-offline-prism>`.
-   * - `git pull` says that local changes to `settings.json` would be overwritten
-     - `settings.json` was changed in your repo.  Undo that change there, the one on the Lente computer has
-       your settings.
    * - `docker` says permission denied
      - The account is not in the `docker` group yet.  Log out and in again after `usermod`.
 

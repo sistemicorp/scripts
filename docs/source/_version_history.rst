@@ -119,5 +119,23 @@ this version.
 is none.  ``./prism.sh admin --reset <email>`` sets a new password.  It needs the Prism image of this version.  See
 :doc:`Prism Without Lente <prism_without_lente>`.
 
+.. _settings-not-in-git:
+
+`public/settings.json` is not in the scripts repo any more, and git ignores it.  `install.sh`, ``./prism.sh admin`` or
+``./proxy.sh setup`` makes it.  `prism.sh` and `lente.sh` don't start without it, and say what to do.
+
+* If you have a clone from before, git deletes the file at the next `git pull`, or stops if you changed it.  Copy it
+  first, and put it back after::
+
+      cd ~/git/scripts
+      mv public/settings.json ~/settings.json.keep
+      git checkout -- public/settings.json
+      git pull
+      mv ~/settings.json.keep public/settings.json
+
+* When you merge this version into your own fork, take the file out of it too, with
+  ``git rm --cached public/settings.json``.
+* A checkout of an older commit or branch replaces the file on that computer without a question.  Copy it before.
+
 ``max_runners`` is 8 if it is not in `settings.json`, it was 1.  Set it to 1 on a station that must only load one
 script at a time, see :doc:`settings.json <settings_json>`.

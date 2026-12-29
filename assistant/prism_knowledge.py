@@ -481,7 +481,8 @@ def _settings_path(path, root):
     if os.path.basename(full) != "settings.json" and not full.endswith(".json"):
         raise KnowledgeError(f"{path}: not a settings .json file")
     if not os.path.isfile(full):
-        raise KnowledgeError(f"{path}: does not exist")
+        raise KnowledgeError(f"{path}: does not exist.  It is not in the scripts repo, each Prism "
+                             "and Lente computer has its own, see docs/source/settings_json.rst")
     return full
 
 
@@ -571,7 +572,7 @@ def check_settings(path=None, role=None, root=None, compare_with=None):
         if not pg:
             add(LEVEL_ERROR, "postgres.resultbasekeysv1 (user, pw, ip) is not set")
         elif pg.get("pw") == EXAMPLE_POSTGRES_PW and not demo:
-            add(LEVEL_WARN, "postgres pw is the example value, set a real password")
+            add(LEVEL_WARN, "postgres pw is a well-known value, set a real password")
         if s.get("result_server_url"):
             add(LEVEL_INFO, "result_server_url is set, enrol with it in the Station Manager")
         if "root_authority" not in s:

@@ -1,7 +1,7 @@
 """install.sh --lente installs the root Lente (sistemicorp/a09-lente#132).
 
 As in test_install_sh.py, all commands that change the computer only write what they are asked to do
-to calls.log.  "git clone" makes a small scripts repo, with a settings.json like the example.
+to calls.log.  "git clone" makes a small scripts repo, without a settings.json.
 """
 import json
 import os
@@ -17,7 +17,7 @@ from test_install_sh import FAKES, INSTALL_SH, NAME
 PUBLIC = INSTALL_SH.parent
 URL = "git@git.example.com:me/scripts.git"
 EMAIL, PASSWORD = "me@example.com", "a-long-password"
-# as public/settings.json, which a fork can have removed
+# as it was in git before scripts#92, a repo of a client can still have it
 EXAMPLE_SETTINGS = """{
   // the example of the scripts repo
   "demo": true,
@@ -76,7 +76,6 @@ def computer(tmp_path):
     for name, text in LENTE_FAKES.items():
         (bin_dir / name).write_text(f"#!/bin/bash\n{text}\n")
         (bin_dir / name).chmod(0o755)
-    (repo / "settings.json").write_text(EXAMPLE_SETTINGS)
     (repo / "prism" / "api.py").touch()
     (repo / "lente.sh").write_text(LENTE_SH)
     (repo / "lente.sh").chmod(0o755)
@@ -126,7 +125,6 @@ def test_root_lente(computer):
     assert (settings["demo"], settings["root_authority"], settings["use_https"]) == (
         False, True, True)
     assert len(settings["site_key"]) >= 32
-    assert settings["max_runners"] == 1  # of the example, not changed
     assert _mode(computer.public / "settings.json") == 0o600
     assert _mode(computer.public / "key.pem") == 0o600
     assert (computer.public / "cert.pem").exists()
@@ -177,14 +175,36 @@ def test_without_https(computer):
     assert "curl http://127.0.0.1:6595/ready" in r.calls
 
 
-def test_no_settings_in_the_repo(computer):
-    """[Edge] a fork can keep settings.json out of Git"""
-    (computer.repo / "settings.json").unlink()
+def test_example_settings_in_the_repo(computer):
+    """[Edge] the repo of a client can still have the example"""
+    (computer.repo / "settings.json").write_text(EXAMPLE_SETTINGS)
     r = computer.run()
     assert r.rc == 0, r.err
     settings = computer.settings()
     assert (settings["demo"], settings["root_authority"]) == (False, True)
     assert len(settings["site_key"]) >= 32
+    assert settings["max_runners"] == 1  # not changed
+    assert _mode(computer.public / "settings.json") == 0o600
+
+
+@pytest.mark.parametrize("left", [None, EXAMPLE_SETTINGS])
+def test_settings_were_lost(computer, left):
+    """[Unhappy] a new site_key is only made if the user wants it, the stations don't have it"""
+    computer.run()
+    old_key = computer.settings()["site_key"]
+    path = computer.public / "settings.json"
+    path.unlink()
+    if left:
+        path.write_text(left)
+    r = computer.run(typed=("y", ""), DATABASE="0123", HAS_IMAGES="1")
+    assert r.rc == 1
+    assert "from your backup" in r.out and "it was not made" in r.err
+    assert (path.read_text() if path.exists() else None) == left
+    assert not any(call.startswith("lente.sh") for call in r.calls)
+
+    r = computer.run(typed=("y", "y", NO_HTTPS, "n"), DATABASE="0123", HAS_IMAGES="1")
+    assert r.rc == 0, r.err
+    assert computer.settings()["site_key"] not in (old_key, "demo-site-key-change-me")
 
 
 def test_old_image_is_here(computer):

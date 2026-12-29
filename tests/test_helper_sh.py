@@ -23,6 +23,7 @@ def helper(tmp_path, name):
     docker.write_text(f'#!/bin/bash\n[[ "$*" == *inspect* || $1 == ps ]] || echo "$*" >> {log}\n'
                       '[[ $1 == pull ]] && exit $PULL_RC\nexit 0\n')
     docker.chmod(0o755)
+    (tmp_path / "settings.json").write_text("{}")
 
     def run(*args, pull_rc=0):
         env = {**os.environ, "PATH": f"{docker.parent}:{os.environ['PATH']}",

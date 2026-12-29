@@ -11,15 +11,13 @@ Settings.json
 
 Most of the security of the system is set by :doc:`settings.json <settings_json>`.
 
-`settings.json` file is unique to each Prism/Lente in the deployment.  It is common for
-multiple Prism computers sitting below Lente to have the same `settings.json`, assuming the settings are the same.
+Each Prism and Lente has its own `settings.json`, made when the computer is installed.  Several Prism computers below
+a Lente can have the same settings.
 
-`settings.json` is edited/created when Prism/Lente computer is configured.
+The file has the `site_key` and passwords.  It is not in the git repo, don't add it, and it is not sent between
+Lente and Prism computers.
 
-Although `settings.json` is in the git repo, it is not the one used by the deployment, nor is it
-sent between Lente/Prism computers.
-
-Prism computers should remove the Lente section of the `settings.json` file.
+A Prism does not need the Lente settings, such as the database password, so leave them out there.
 
 
 Manifest Checking

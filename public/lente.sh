@@ -10,6 +10,8 @@ OTHER_OPTIONS_FILE=.prism_options
 OPTION_NAMES="restart image"
 default_restart=no
 default_image=sistemicorp/lente
+SETTINGS_FILE=settings.json
+INSTALL_GUIDE=https://sistemicorp.github.io/scripts/build/html/install_guide.html
 
 usage () {
   echo "Usage: lente.sh [flags] <command>"
@@ -208,6 +210,16 @@ check_own_folder () {
     fail "If $OTHER_TITLE is not used here any more, delete $OTHER_OPTIONS_FILE"
 }
 
+# Without settings the container stops right after its start, so nothing is changed before.
+# settings_help says how to make them.
+check_settings () {
+    if [[ ! -e $SETTINGS_FILE ]]; then
+        echo "There is no $SETTINGS_FILE in $PWD, nothing was changed." >&2
+        settings_help >&2
+        exit 1
+    fi
+}
+
 # Cancels an update too.  Until it is finished, start starts the version from before
 stop () {
     docker rm -f "${CONTAINER}_update" > /dev/null 2>&1
@@ -218,6 +230,7 @@ start () {
     check_own_folder
     load_options
     check_no_update
+    check_settings
     check_start_options
     show_options
     # before the stop, so that a wrong image leaves the running container alone
@@ -236,6 +249,7 @@ update () {
     check_no_update
     running=$(docker inspect --type=container -f '{{.State.Running}}' $CONTAINER 2> /dev/null)
     if [[ $running == "true" ]]; then
+        check_settings  # else it would not start again
         check_start_options
     fi
     show_options
@@ -546,7 +560,7 @@ verbose_args=()
 
 # This Lente has another one above it, so it is not the root Lente
 is_downstream () {
-    grep -sv '^[[:space:]]*//' settings.json \
+    grep -sv '^[[:space:]]*//' "$SETTINGS_FILE" \
         | grep -Eq '"root_authority"[[:space:]]*:[[:space:]]*false'
 }
 
@@ -563,6 +577,12 @@ get_image () {
     else
         image_of_lente 127.0.0.1 "$image_source" "$image_tag"
     fi
+}
+
+settings_help () {
+    echo "- A new Lente: install it with install.sh, see $INSTALL_GUIDE"
+    echo "- One that was installed before: put the file back from your backup.  A new file has"
+    echo "  another site_key, and the stations could not work with this Lente"
 }
 
 # Lente has no required options

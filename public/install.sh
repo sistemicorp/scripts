@@ -294,7 +294,7 @@ def load_settings():
 
 
 def is_configured(settings):
-    """ :return: False for the example of the scripts repo """
+    """ :return: False for the example that a scripts repo can still have """
     site_key = (settings or {}).get("site_key")
     return isinstance(site_key, str) and len(site_key) >= SITE_KEY_MIN_LEN \
         and site_key != SITE_KEY_DEMO
@@ -571,7 +571,7 @@ def prism_files(scheme, server, port):
 
 
 def configured():
-    """ Fails if the settings are still the example of the scripts repo """
+    """ Fails if there are no settings, or only the example of the scripts repo """
     if not is_configured(load_settings()):
         sys.exit(1)
 
@@ -934,7 +934,7 @@ not_changed () {
 The scripts of Lente were not changed."
 }
 
-# Fails if work of the user would be lost.  settings.json is always different, it is kept
+# Fails if work of the user would be lost.  settings.json is not looked at, it is kept
 check_local_changes () {
     local changed
     [[ ! -e "$ROOT_LENTE_DIR/.git_pull_running" ]] \
@@ -1066,6 +1066,13 @@ make_root_settings () {
         echo "$SETTINGS_FILE is already made, it is not changed"
         chmod 600 "$SETTINGS_FILE"
         return
+    fi
+    if [[ -e $LENTE_OPTIONS_FILE ]]; then
+        echo "This Lente was started before, but $PWD/$SETTINGS_FILE is"
+        echo "missing, or is still an example.  If it was lost, put it back from your backup and run"
+        echo "this script again.  A new file has another site_key, and the stations can't work with"
+        echo "this Lente until they have it too."
+        ask_yes "Make a new $SETTINGS_FILE?" n || fail "$SETTINGS_FILE is missing, it was not made"
     fi
     ask_lente_settings
     printf '%s\n' "$db_password" | python_action root_settings "$use_https" \

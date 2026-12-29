@@ -4,10 +4,12 @@ settings.json
 `public/settings.json` is the configuration of one Prism or Lente computer.  This page lists every
 setting.  To set up a new computer, follow the :doc:`Installation Guide <install_guide>`.
 
-* Each computer has its own file.  Lente does not send it to the stations
+* Each computer has its own file.  Lente does not send it to the stations, and it is not in the scripts repo
+* `install.sh` makes it on a Lente and on a Prism with a Lente, ``./prism.sh admin`` on a Prism without one, and
+  ``./proxy.sh setup`` on a Lente behind the proxy.  To make it by hand, use one of the `Starter Files`_
 * Prism and Lente read it when they start.  After a change, start them again
 * `//` comments are allowed
-* The file holds passwords.  Don't commit the real one to your repo, the one in the repo is an example
+* The file holds passwords.  Don't commit it to your repo, `.gitignore` leaves it out
 * All your Prism stations can usually use the same file
 
 .. warning::
@@ -18,6 +20,9 @@ setting.  To set up a new computer, follow the :doc:`Installation Guide <install
 
 Starter Files
 *************
+
+In a clone of the scripts repo these files are in `docs/source/static`.  Replace the values between ``<`` and
+``>``, and let only your account read the file, with ``chmod 600 settings.json``.
 
 A Prism station needs only this.  The address of its Lente is not in the file, it is the ``--server``
 option of `prism.sh`.
@@ -52,7 +57,7 @@ Prism and Lente
    * - ``site_key``
      - none, required
      - Encrypts the scripts package, the manifest, travellers and results.  At least 16 characters, and the
-       same on every computer.  The value in the example file only works with ``"demo": true``.
+       same on every computer.  The value `demo-site-key-change-me` only works with ``"demo": true``.
        See `Check the Site Key`_
    * - ``demo``
      - ``false``
@@ -125,7 +130,7 @@ Prism Only
    * - ``rest_api_token``
      - none, the API is off
      - Turns on the REST API, see :ref:`prism_drivers:rest`.  At least 16 characters.  Set it only on stations
-       that need it
+       that need it.  Make one in the same way as the `site_key`, and don't use one of your other passwords
    * - ``result_stats_time_bucket``
      - ``600``
      - Seconds per bar in the throughput chart of the Test Portal
@@ -148,7 +153,8 @@ Lente Only
      - What it does
    * - ``postgres``
      - none, required unless ``mssql`` is set
-     - The Postgres database: `user`, `pw` and `ip`, as in the starter file.  `ip` can have a port, for example
+     - The Postgres database: `user`, `pw` and `ip`, as in the starter file.  `user` and `pw` must
+       be those of the database, changing them here does not change them there.  `ip` can have a port, for example
        ``"10.0.0.5:5433"``.  In `user` and `pw`, write a ``%`` that is followed by two digits or letters
        a-f as ``%25``.  The name `resultbasekeysv1` can't be changed
    * - ``mssql``
@@ -165,8 +171,8 @@ Lente Only
        `git pull` button, see :ref:`Lente Git Pull <lente-git-pull>`
    * - ``auto_git_pull``
      - ``false``
-     - The root Lente (``root_authority``) pulls new scripts from GitHub by itself, see
-       :ref:`Automatic Git Pull <auto-git-pull>`
+     - The root Lente (``root_authority``) pulls new scripts from GitHub by itself.  Needs
+       `git_pull_watcher.sh`, which `install.sh` installs, see :ref:`Automatic Git Pull <auto-git-pull>`
    * - ``update_check``
      - ``true``
      - The root Lente (``root_authority``) checks Docker Hub for new Prism and Lente versions once a day, and the
@@ -193,7 +199,8 @@ Lente Only
      - Email a summary of the results and the health of the stations, see `Email Notifications`_
    * - ``admin_login_code``
      - ``false``
-     - Lente emails an Admin a code at login, see :ref:`Login Code <login-code>`
+     - Lente emails an Admin a code at login, see :ref:`Login Code <login-code>`.  Set up ``email`` first and send
+       each Admin a test email, without email no Admin can log in
 
 
 Disk Space Rules
@@ -217,7 +224,7 @@ give the others larger values.  These rules warn twice before testing stops,
 
 * `free` is a number with `MB`, `GB` or `%`
 * `Warn` and `Error` only show a notice.  `Critical` also stops new tests on a Prism, and a Lente
-  refuses results until there is space
+  refuses results until there is space.  Upper and lower case are the same
 
 See :ref:`Health Checks <health-checks>` for when the checks run.
 
@@ -509,22 +516,16 @@ Problems
 
    * - You see
      - Cause
+   * - `prism.sh` or `lente.sh` shows `There is no settings.json`
+     - It was not made yet, the message says how.  If this computer was in use before, put the file back from your
+       backup.  A new one has another `site_key`, which the other computers don't have
    * - `unable to parse public/settings.json`
      - Not valid JSON, often a missing comma or quote
    * - Lente shows a system notice that `settings.json` has no database, or has two
      - Set one of ``postgres`` and ``mssql``, see `Lente Only`_
    * - `site_key is the demo placeholder`
-     - ``demo`` is off, but `site_key` is still the example value.  Make a real one
+     - ``demo`` is off, but `site_key` is still `demo-site-key-change-me`.  Make a real one
    * - A change has no effect
      - Prism or Lente was not started again, or the name is misspelled
 
 The :doc:`Prism Assistant <_assistant>` can check a file for you, without showing its passwords.
-
-
-The Example File
-****************
-
-This is `public/settings.json` from the repo.  It is set up for trying Prism and Lente on one computer,
-
-.. literalinclude:: ../../public/settings.json
-   :language: javascript

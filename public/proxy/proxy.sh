@@ -6,7 +6,8 @@ set -euo pipefail
 usage () {
   echo "Usage: proxy.sh <command>"
   echo ""
-  echo "  setup [--test]   Ask for the settings, write .env, make the certificates."
+  echo "  setup [--test]   Ask for the settings, write .env, make the certificates, and"
+  echo "                   settings.json if there is none."
   echo "                   --test uses a self-signed certificate, to try it on a LAN."
   echo "  admin <email>    Add an admin account, asks for its password. A new Lente has no users."
   echo "  admin --reset <email>"
@@ -24,6 +25,8 @@ usage () {
 cd "$(dirname "$0")"
 PUBLIC_DIR=$(cd .. && pwd)
 ENV_FILE=.env
+SETTINGS_FILE="$PUBLIC_DIR/settings.json"
+DB_VOLUME="${COMPOSE_PROJECT_NAME:-lente}_postgres_data"  # as in compose.yaml
 DEFAULT_IMAGE=sistemicorp/lente
 TEST_CERT_DAYS=30
 
@@ -79,6 +82,13 @@ ask () {
 setup () {
   local test_mode=0
   [[ ${1:-} == "--test" ]] && test_mode=1
+  # it has the password of the database, a new one would not be accepted
+  if [[ ! -e $SETTINGS_FILE ]] && docker volume inspect "$DB_VOLUME" > /dev/null 2>&1; then
+    echo "There is no $SETTINGS_FILE, but there is a database, in"
+    echo "the Docker volume $DB_VOLUME.  Put the file back from your backup, it has the password"
+    echo "of the database and the site_key of the stations.  Nothing was changed."
+    exit 1
+  fi
   [[ -f $ENV_FILE ]] && { set -a; source "$ENV_FILE"; set +a; }
 
   echo "Enter to keep the value in [brackets]."
@@ -112,6 +122,12 @@ PROXY_BURST="${PROXY_BURST:-200}"
 EOF
   load_env
 
+  if [[ ! -e $SETTINGS_FILE ]]; then
+    helper settings
+    echo "Keep the site_key in your password manager, every computer needs it.  To see it:"
+    echo "    grep site_key $SETTINGS_FILE"
+  fi
+
   if [[ ! -f $PUBLIC_DIR/cert.pem ]]; then
     echo "Making the site certificate public/cert.pem and key.pem (HTTPS section of the docs)"
     (cd "$PUBLIC_DIR" && openssl req -x509 -newkey rsa:4096 -nodes -out cert.pem \
@@ -144,6 +160,11 @@ EOF
 
 start () {
   load_env
+  if [[ ! -e $SETTINGS_FILE ]]; then
+    echo "There is no $SETTINGS_FILE, nothing was changed."
+    echo "Put it back from your backup, or run ./proxy.sh setup for a new Lente"
+    exit 1
+  fi
   if [[ -n $(docker ps -q -f name='^lente[0-9]*$') ]]; then
     echo "A Lente started by lente.sh is running, stop it first: ./lente.sh stop"
     exit 1

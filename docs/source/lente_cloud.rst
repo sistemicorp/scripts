@@ -321,8 +321,10 @@ your own copy of the repo if you have one,
 ``setup`` asks for the domain, an email for Let's Encrypt, the station app origins, and the VPN
 address for Python Prism.  Leave the CDN address ranges empty, see below.
 It makes the site certificate if there is none, see :ref:`https`.
-It lists the :doc:`settings.json <settings_json>` values to change, for example
-``use_https`` on, ``demo`` off, and ``"postgres"`` as the Postgres ``ip``.
+If there is no :doc:`settings.json <settings_json>` it makes one, with a new ``site_key`` and database password.
+Copy the ``site_key`` to your password manager, every computer needs it.
+A ``settings.json`` that is there is not changed.  ``setup`` lists the values that the proxy needs, for example
+``use_https`` on and ``"postgres"`` as the Postgres ``ip``.
 Change them and run ``setup`` again, until it says "Setup done".
 
 ``admin`` adds your admin account, and asks for its password (at least 12 characters).  The account has the role
@@ -343,7 +345,8 @@ Add the other users in Account Management.
 * To update, run ``./proxy.sh update``, ``./proxy.sh stop``, then ``./proxy.sh start``.
 * The Let's Encrypt certificate renews by itself.
 * The results database is in the Docker volume ``lente_postgres_data``.
-  Its password is taken from ``settings.json`` when the database is first made.
+  Its password is taken from ``settings.json`` when the database is first made.  If you lose that file, put it back
+  from your backup, ``setup`` does not make a new one for a database that is there.
 * A Lente at a factory can send its results to this Lente, with ``result_server_url`` set
   to ``https://lente.example.com``.
   Users and scripts are synced to it the same way, and it gets the Docker images for its stations,
@@ -360,10 +363,10 @@ of Sistemi's with its history, see :ref:`Your Own Git Repo <_development:Your Ow
 
 #. Make a deploy key and `known_hosts` in `~/git/scripts/public/.ssh`, as in the steps 2 to 4 at the top of
    `public/git_pull_watcher.sh`.
-#. Check with ``git status`` that `public/settings.json` is the only changed file, and that there are no commits of
-   your own.  The next step does not keep them.
-#. Change to your repo, here with the branch `master`.  `settings.json` is moved away and put back, as git would
-   not replace the changed one::
+#. Check with ``git status`` that there are no changed files, and that there are no commits of your own.  The next
+   step does not keep them.
+#. Change to your repo, here with the branch `master`.  `settings.json` is moved away and put back, as git
+   would replace it if your repo has a file with that name::
 
        cd ~/git/scripts
        export GIT_SSH_COMMAND="ssh -i $PWD/public/.ssh/id_ed25519 -o IdentitiesOnly=yes \
