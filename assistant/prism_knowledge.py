@@ -90,6 +90,8 @@ HTTPS_FILES = ("cert.pem", "key.pem")
 PRISM_OPTIONS_FILE = ".prism_options"
 LENTE_OPTIONS_FILE = ".lente_options"
 LENTE_ONLY_KEYS = ("postgres", "root_authority", "result_server_url")
+# {key: default}, a Prism and its Lente need the same
+SAME_KEYS = {"site_key": None, "use_https": False}
 LEVEL_ERROR = "ERROR"
 LEVEL_WARN = "WARN"
 LEVEL_INFO = "INFO"
@@ -474,6 +476,7 @@ def lint_script(path, root=None):
 def _settings_path(path, root):
     if not path:
         path = SETTINGS_FILE
+    path = os.path.expanduser(path)
     full = os.path.realpath(path if os.path.isabs(path) else os.path.join(root, path))
     if os.path.basename(full) != "settings.json" and not full.endswith(".json"):
         raise KnowledgeError(f"{path}: not a settings .json file")
@@ -482,25 +485,45 @@ def _settings_path(path, root):
     return full
 
 
-def check_settings(path=None, role=None, root=None):
-    """ Check a settings.json for the current Prism/Lente version, values are not shown
-    :param role: "prism" or "lente", default guessed from the keys
-    """
-    root = root or repo_root()
-    full = _settings_path(path, root)
+def _load_settings(full):
+    """ :return: (settings, None) or (None, error text) """
     try:
         s = jstyleson.loads(_read_text(full))
     except ValueError as e:
-        return f"{full}: {LEVEL_ERROR} cannot parse (// comments are allowed): {e}"
+        return None, f"{full}: {LEVEL_ERROR} cannot parse (// comments are allowed): {e}"
     if not isinstance(s, dict):
-        return f"{full}: {LEVEL_ERROR} must be a JSON object"
+        return None, f"{full}: {LEVEL_ERROR} must be a JSON object"
+    return s, None
 
-    if role not in ("prism", "lente"):
-        role = "lente" if "postgres" in s or "root_authority" in s else "prism"
-    demo = s.get("demo", False) is True
+
+def check_settings(path=None, role=None, root=None, compare_with=None):
+    """ Check a settings.json for the current Prism/Lente version, values are not shown
+    :param role: "prism" or "lente", default guessed from who uses the folder, or the keys
+    :param compare_with: settings.json of the Lente or Prism that it works with
+    """
+    root = root or repo_root()
+    full = _settings_path(path, root)
+    s, error = _load_settings(full)
+    if error:
+        return error
+    other = None
+    if compare_with:
+        other_full = _settings_path(compare_with, root)
+        if other_full == full:
+            raise KnowledgeError(f"{compare_with}: is the same file")
+        other, error = _load_settings(other_full)
+        if error:
+            return error
+
     folder = os.path.dirname(full)
     used_by_prism, used_by_lente = (os.path.isfile(os.path.join(folder, name))
                                     for name in (PRISM_OPTIONS_FILE, LENTE_OPTIONS_FILE))
+    if role not in ("prism", "lente"):
+        if used_by_prism != used_by_lente:
+            role = "prism" if used_by_prism else "lente"
+        else:
+            role = "lente" if "postgres" in s or "root_authority" in s else "prism"
+    demo = s.get("demo", False) is True
     out = []
 
     def add(level, msg):
@@ -509,6 +532,13 @@ def check_settings(path=None, role=None, root=None):
     if used_by_prism and used_by_lente:
         add(LEVEL_ERROR, "Prism and Lente both use this folder, each needs its own, see "
                          "docs/source/_deployment.rst 'Prism and Lente on One Computer'")
+
+    if other is not None:
+        for key, default in SAME_KEYS.items():
+            if s.get(key, default) == other.get(key, default):
+                add(LEVEL_OK, f"{key} is the same in both files")
+            else:
+                add(LEVEL_ERROR, f"{key} is not the same in {other_full}")
 
     site_key = s.get("site_key")
     if not isinstance(site_key, str) or not site_key:
@@ -558,8 +588,9 @@ def check_settings(path=None, role=None, root=None):
     if "health_checks" not in s:
         add(LEVEL_INFO, "health_checks is not set, no disk space checks")
 
-    head = (f"{full} (checked as {role}, values are not shown).  Also check that "
-            "site_key matches Lente.")
+    head = f"{full} (checked as {role}, values are not shown)."
+    if other is None:
+        head += "  Also check that site_key matches Lente, compare_with does it."
     return "\n".join([head] + out)
 
 

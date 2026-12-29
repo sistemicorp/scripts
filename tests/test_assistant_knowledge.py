@@ -341,6 +341,44 @@ def test_check_settings_keeps_the_keys_of_lente(repo):
     assert "can be removed" not in out and "keep its Lente only keys" in out
 
 
+KEY_A, KEY_B = "a-site-key-of-24-letters", "b-site-key-of-24-letters"
+
+
+def test_check_settings_path_in_the_home_directory(repo, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    write(tmp_path, "prism/public/settings.json", '{"demo": false}')
+    assert "site_key is not set" in pk.check_settings("~/prism/public/settings.json", root=repo)
+
+
+@pytest.mark.parametrize("key, https, expect", [
+    (KEY_A, "false", ["OK site_key is the same", "OK use_https is the same"]),  # [Edge] not set
+    (KEY_B, "false", ["ERROR site_key is not the same", "OK use_https is the same"]),
+    (KEY_A, "true", ["OK site_key is the same", "ERROR use_https is not the same"]),
+])
+def test_check_settings_compare(repo, tmp_path, key, https, expect):
+    """The values are not shown"""
+    write(repo, "public/settings.json", f'{{"site_key": "{KEY_A}"}}')
+    write(tmp_path, "p/settings.json", f'{{"site_key": "{key}", "use_https": {https}}}')
+    out = pk.check_settings(root=repo, compare_with=str(tmp_path / "p/settings.json"))
+    assert all(text in out for text in expect)
+    assert KEY_A not in out and KEY_B not in out
+
+
+def test_check_settings_compare_with_itself(repo):
+    """[Unhappy]"""
+    write(repo, "public/settings.json", "{}")
+    with pytest.raises(pk.KnowledgeError, match="same file"):
+        pk.check_settings(root=repo, compare_with="public/settings.json")
+
+
+def test_check_settings_role_from_the_folder(repo):
+    """[Edge] the example settings.json has keys of Lente, but Prism uses it"""
+    write(repo, "public/settings.json", '{"postgres": {}}')
+    assert "checked as lente" in pk.check_settings(root=repo)
+    write(repo, "public/.prism_options", "")
+    assert "checked as prism" in pk.check_settings(root=repo)
+
+
 def test_check_settings_bad_json(repo):
     """[Unhappy]"""
     write(repo, "public/settings.json", "{ nope")

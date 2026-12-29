@@ -165,9 +165,9 @@ If the Lente computer fails, you need two backups to replace it.  Keep them on a
     docker exec lente_postgres pg_dump -U postgres -Fc resultbasekeysv1 > results.dump
 
 **The Lente files**, after a change to accounts, stations or settings, from the `public` folder:
-`.env`, `stations.sqlite`, `users.sqlite`, `settings.json` and `sistemi.lic`.  `.env` can only be read
-with `sudo`.  Without `stations.sqlite` every station must be enrolled again.  These files have
-secrets, keep them private.
+`.env`, `stations.sqlite`, `users.sqlite`, `settings.json` and `sistemi.lic`, and with HTTPS `cert.pem` and
+`key.pem`.  `.env` can only be read with `sudo`.  Without `stations.sqlite` every station must be enrolled
+again, and the stations refuse a Lente with another `cert.pem`.  These files have secrets, keep them private.
 
 To restore, install the new computer as in :ref:`install_guide:Install Lente by Hand`, with the same name
 and IP address, and with the database password that is in your backup of `settings.json`.  Before you start

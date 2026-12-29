@@ -5,7 +5,8 @@ Write a small board test, run it in the terminal, then run it in Prism and see t
 board is a pretend one, no test hardware is needed.
 
 Do :doc:`Try It <try_it>` first.  This page uses its Lente, its Prism, and its copy of the `scripts` repo in
-`~/git/scripts`.
+`~/git/scripts`.  On a computer that runs Prism and Lente for production use a clone of its own, see
+:ref:`Develop Scripts on This Computer <one-computer-development>`.
 
 A test has two files,
 

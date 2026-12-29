@@ -211,7 +211,8 @@ Lente is enrolled once, and then keeps its own credential.
   another computer.
 * A Prism without a Lente, started with ``--server=none``, is not enrolled.
 * Stations that report to a downstream Lente are enrolled on that Lente only.
-* Back up `public/stations.sqlite` and `public/.env` of each Lente.  Without `stations.sqlite`
+* Back up `public/stations.sqlite` and `public/.env` of each Lente, see
+  :ref:`install_guide:7. Back Up Lente`.  Without `stations.sqlite`
   every station must enrol again.  Treat both files as private.
 
 
@@ -220,9 +221,10 @@ Lente is enrolled once, and then keeps its own credential.
 Prism and Lente on One Computer
 *******************************
 
-One computer can run both Prism and Lente, also for production.  It fits a site with one test station.
-When more stations report to this Lente, give Lente its own computer, so that work on one station does not
-stop Lente for the others.
+One computer can run both Prism and Lente, also for production.  Sistemi recommends a computer for each, but
+one is enough for a site with one test station.  When more stations report to this Lente, give Lente its own
+computer, so that work on one station does not stop Lente for the others, see
+:ref:`Move Lente to Its Own Computer <move-lente>`.
 
 **Each needs its own** `public` **folder.**
 
@@ -234,7 +236,7 @@ stop Lente for the others.
      - Lente
      - Prism
    * - Folder
-     - `~/git/scripts/public`, your scripts repo
+     - `~/git/scripts/public`, your scripts repo.  With another Lente above it, `~/lente/public`
      - `~/prism/public`
    * - Web page
      - port 6595
@@ -244,16 +246,19 @@ stop Lente for the others.
      - `<computer name> Prism`
 
 In one folder they would share `settings.json`, the user accounts and the scripts.  A `Sync Script` replaces
-all of Prism's `public/prism`, which would then be your scripts repo.  `prism.sh` and `lente.sh` don't start in a
+all of Prism's `public/prism`, which would then be the scripts of Lente.  `prism.sh` and `lente.sh` don't start in a
 folder that the other one uses.
 
 **To install both**
 
-#. Install Lente, and make your accounts, steps 3 and 4 of the :doc:`Installation Guide <install_guide>`.
-#. In the Lente `Station Manager` press `New Code`, select the type `Prism`, and enter the name that the computer
-   has now.  Don't choose another name, `install.sh` does not rename a computer that has Lente.
-#. Install Prism from the same admin account, with the `install.sh` of step 3.  Use `https://127.0.0.1` if Lente
-   uses HTTPS::
+#. Install Lente, and make your accounts, steps 3 and 4 of the :doc:`Installation Guide <install_guide>`.  For
+   a Lente with another one above it, instead of step 3 see
+   :ref:`install_guide:Install a Lente Below Another Lente`.
+#. In the `Station Manager` of this Lente press `New Code`, select the type `Prism`, and enter the name that the
+   computer has now.  Don't choose another name, `install.sh` does not rename a computer that has Lente.
+#. Install Prism from the same admin account, with the same `install.sh`.  Use `https://127.0.0.1` if Lente
+   uses HTTPS.  Don't use the command that the `Station Manager` shows, it has the network address of this
+   computer, and Prism would lose Lente when that address changes::
 
        bash install.sh 127.0.0.1
 
@@ -265,13 +270,105 @@ Continue with :ref:`Check the Station <install_guide:6. Check the Station>`.
 
 * There are two `settings.json` files.  `site_key` and `use_https` must be the same in both.  Only the one of
   Lente has the database settings.
-* Write and change your scripts in the scripts repo, not in `~/prism/public/prism`.  Prism gets them from Lente
-  with a `Sync Script`.
+* Don't write or change scripts in the folder of Lente or Prism, see
+  :ref:`Develop Scripts on This Computer <one-computer-development>`.
 * Update Lente first, then Prism, each with its own helper script in its own folder.
 * They share one disk.  When it is full Lente refuses results and Prism does not test, see
-  :ref:`Health Checks <health-checks>`.  Plan more memory and disk than the minimum.
+  :ref:`Health Checks <health-checks>`.
+* Lente is usually locked in a room, here it is on the production floor.  Anyone who can use the admin account,
+  or take the computer, has the results, the accounts and the `site_key`.  Give the operator an Ubuntu account
+  of their own, and encrypt the disk, see :ref:`Ubuntu File System and Users <deployment-ubuntu-filesystem>`.
 * If this computer fails you lose the station and the results together, so keep the
-  :ref:`backup of Lente <install_guide:7. Back Up Lente>` on another computer.
+  :ref:`backup of Lente <install_guide:7. Back Up Lente>` on another computer.  To replace the computer, restore
+  Lente first, then install Prism as above with a new code.  Results that Prism had not sent are lost.
+
+.. _one-computer-development:
+
+**Develop Scripts on This Computer**
+
+Sistemi recommends a separate computer with its own Prism for development.  If you do it on this one, use a
+second clone of your scripts repo,
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 35 35
+
+   * - Folder
+     - Used for
+     - Changed by
+   * - `~/git/scripts`
+     - Lente, always on your main branch
+     - only `git pull`
+   * - `~/prism/public`
+     - the production Prism
+     - only `Sync Script`
+   * - `~/git/scripts-dev`
+     - development, on a branch
+     - you
+
+Lente sends the files that are on its disk, also when they are not committed.  So a change in its clone, or
+another branch, can reach the production Prism before it is ready.
+
+Once, make the clone, with an account that can push to your repo::
+
+    git clone git@github.com:my-company/scripts.git ~/git/scripts-dev
+
+and set up Python in it, see :ref:`_development:Installing Python`.  Then for each change,
+
+#. Log out of the production Prism when no test is running, and stop it, only one program can use the test jig::
+
+       cd ~/prism/public
+       ./prism.sh stop
+
+#. Write the script on a branch in `~/git/scripts-dev`, and run it with `prism_dev.py`, see
+   :ref:`_development:Command Line Development`.
+#. To try it in the Prism pages, start Prism from the clone.  It has no Lente, so it uses the files of the clone,
+   and its results stay there::
+
+       cd ~/git/scripts-dev/public
+       ./prism.sh --server=none start
+
+   It uses the `settings.json` of the clone, with the demo accounts if that has ``"demo": true``.
+#. **Start the production Prism again.**  Until you do, there is none, also after a restart of the computer::
+
+       cd ~/prism/public
+       ./prism.sh start
+
+#. Merge your branch into the main branch, push it, and press `git pull` in the `Station Manager` of the root
+   Lente.  Prism gets the scripts with the next `Sync Script`.
+
+`prism.sh` shows a warning when it stops the Prism of another folder.
+
+.. _move-lente:
+
+**Move Lente to Its Own Computer**
+
+Prism keeps this computer and its name.  These steps are for a root Lente,
+
+#. Give the new computer its own name and a fixed IP address.
+#. Wait until Prism has sent its results, its `public/result/prism/stage` folder is empty.  Then stop Prism and
+   Lente::
+
+       cd ~/prism/public
+       ./prism.sh stop
+       cd ~/git/scripts/public
+       ./lente.sh stop
+
+#. Make both :ref:`backups <install_guide:7. Back Up Lente>`, and restore them on the new computer as described
+   there, but with its own name and address.  The stations stay enrolled.
+#. Start Prism with the address of the new computer::
+
+       cd ~/prism/public
+       ./prism.sh --server=192.168.0.10 start
+
+   Do the same on each other Prism of this Lente.  For a Lente below it, change `result_server_url` in its
+   `settings.json`, and start it again.
+#. Check that new results arrive in the new Lente.  Then remove the old database, which starts with the
+   computer, with ``docker rm -f lente_postgres``.  Its files stay in `~/lente_postgres_data`.
+#. Stop the old git pull service, with ``sudo systemctl disable --now lente-git-pull-watcher``.
+
+For a Lente with another one above it, install a new one and enrol it with its new name, see
+:ref:`install_guide:Install a Lente Below Another Lente`.  Ask info@sistemi.ca how to take over its data.
 
 .. _split-shared-folder:
 

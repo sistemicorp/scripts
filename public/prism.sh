@@ -172,7 +172,24 @@ show_options () {
     done
 }
 
+# There is only one container, so one that runs from another folder is replaced.  For example
+# Prism of a scripts repo that is used for development.
+warn_other_folder () {
+    local folder
+    folder=$(docker inspect --type=container \
+        -f '{{range .Mounts}}{{if eq .Destination "/app/public"}}{{.Source}}{{end}}{{end}}' \
+        $CONTAINER 2> /dev/null)
+    folder=${folder#/host_mnt}  # Docker Desktop on macOS puts it before the path
+    if [[ -z $folder || $folder -ef $PWD ]]; then
+        return
+    fi
+    echo "WARNING: this stops the $TITLE of another folder, $folder" >&2
+    echo "It does not start again by itself, also not with the computer.  To go back to it:" >&2
+    echo "    cd $(printf %q "$folder") && ./$CONTAINER.sh start" >&2
+}
+
 remove_container () {
+    warn_other_folder
     echo "Stopping $TITLE... (if it's running)"
     docker update --restart=no $CONTAINER > /dev/null 2>&1
     docker stop $CONTAINER 2> /dev/null

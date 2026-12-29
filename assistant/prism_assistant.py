@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.7"
+SERVER_VERSION = "0.6.8"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -49,10 +49,15 @@ Rules to follow when helping:
 - Prism and Lente must run the same major.minor version (for example 0.10.x).  Before a version
   migration read docs/source/_version_history.rst, its Migration Guide and Upgrading sections.
 - Prism and Lente on one computer is supported, also for production.  Each needs its own public
-  folder: Lente in the scripts repo (~/git/scripts/public), Prism in ~/prism/public.  Never
+  folder: a root Lente in the scripts repo (~/git/scripts/public), a Lente with another one
+  above it in ~/lente/public (it has no scripts repo), Prism in ~/prism/public.  Never
   start both from one folder, or copy Lente's .env or databases to Prism's: a Script Sync
   replaces public/prism, which would be Lente's scripts repo.  Install Lente first, and keep
-  the computer name for Prism.  "One Prism per computer" is about two Prisms.  See
+  the computer name for Prism.  Developing scripts on such a computer is allowed but not
+  recommended, and only in a clone of its own (~/git/scripts-dev), never in the folder of
+  Lente or Prism: Lente sends the files on its disk, also when they are not committed, and
+  Prism's are replaced by a sync.  After development the production Prism must be started
+  again.  "One Prism per computer" is about two Prisms.  See
   docs/source/_deployment.rst Prism and Lente on One Computer.
 - A script is a list of tests with their limits, readable by a technician who is not a
   programmer: when only a limit must change, they edit the script, without a programmer.  Each
@@ -275,7 +280,9 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    vendor tools, licence, image tags, staged results sent, backup of the results database
    and the Lente files copied to another computer (before the new Lente starts, it changes
    the database), the order to upgrade Lente and the Prisms, enrolment of every station when
-   the Migration Guide asks for it, then Sync Users, and how to go back with the backup.
+   the Migration Guide asks for it, a folder of its own for a Prism that shares one with Lente
+   (_deployment.rst, If both use one folder now), then Sync Users, and how to go back with
+   the backup.
 """
 
 PROMPT_TEST_SCRIPT = """\
@@ -516,7 +523,9 @@ Help me plan and install my Prism/Lente deployment.
 2. Ask me (numbered) how many production lines, test stations and factories I have, whether
    results must reach a cloud or head office Lente, and whether the LAN has internet access.
    For a site with one test station, ask if Prism and Lente should run on the same computer,
-   and if so follow _deployment.rst Prism and Lente on One Computer.
+   and if so follow _deployment.rst Prism and Lente on One Computer.  Also a factory Lente
+   with another Lente above it can share the computer of its Prism.  Tell me what it means for
+   security, and ask where scripts are developed.
    If a Lente is in the cloud, read docs/source/lente_cloud.rst and ask how the stations will
    reach it: a VPN for Prism stations and users, the proxy for browser stations.  Never
    propose opening port 6595 or 5432 to the internet, or the Postgres command of the demo
@@ -539,8 +548,10 @@ Help me set up a Prism computer for the production floor.
    (list_scripts, list_drivers) and any vendor tools that must be installed, and whether
    Lente runs, or will run, on this computer too.  If so follow _deployment.rst Prism and
    Lente on One Computer: Prism gets its own folder, never the public folder of Lente.
+   Ask if scripts are developed on it too, that needs a separate clone.
 3. Give me the steps in order, with the commands, and check its settings.json with
-   check_settings (role prism).
+   check_settings (role prism, and compare_with the settings.json of Lente if it is on this
+   computer).
 4. Finish with the checks that prove the station works.
 """
 
@@ -630,14 +641,16 @@ def create_server():
         return _call(pk.lint_script, path)
 
     @mcp.tool()
-    def check_settings(path: str = "", role: str = "") -> str:
+    def check_settings(path: str = "", role: str = "", compare_with: str = "") -> str:
         """Check a settings.json for the current Prism/Lente version: missing, obsolete and
         example values.  Secret values are never shown.
 
-        path: default public/settings.json, may be outside the repo
-        role: "prism" or "lente", default guessed from the keys
+        path: default public/settings.json, may be outside the repo, ~ is the home directory
+        role: "prism" or "lente", default guessed from who uses the folder, or the keys
+        compare_with: settings.json of its Lente or Prism on the same computer, to check that
+        site_key and use_https are the same in both
         """
-        return _call(pk.check_settings, path or None, role or None)
+        return _call(pk.check_settings, path or None, role or None, None, compare_with or None)
 
     @mcp.tool()
     def list_drivers() -> str:

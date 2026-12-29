@@ -124,6 +124,24 @@ def test_one_computer_in_instructions_and_prompts():
         assert "Prism and Lente on One Computer" in text
 
 
+def test_one_computer_development_and_lente_below_another():
+    assert "~/git/scripts-dev" in prism_assistant.INSTRUCTIONS
+    assert "~/lente/public" in prism_assistant.INSTRUCTIONS
+
+
+def test_check_settings_tool_compares(tmp_path):
+    paths = []
+    for name in ("prism", "lente"):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "settings.json").write_text('{"site_key": "a-site-key-of-24-letters"}')
+        paths.append(str(folder / "settings.json"))
+
+    async def go(c):
+        return await c.call_tool("check_settings", {"path": paths[0], "compare_with": paths[1]})
+    assert "OK site_key is the same" in run(go).content[0].text
+
+
 def test_search_finds_the_one_computer_section():
     async def go(c):
         return await c.call_tool("search_docs",

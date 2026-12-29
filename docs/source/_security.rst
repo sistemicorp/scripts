@@ -108,7 +108,8 @@ Lente
 =====
 
 It is assumed that Lente are "physically secure", which means physical access to the computers is
-restricted in some way, for example, locked in a secure room.
+restricted in some way, for example, locked in a secure room.  When Lente shares the computer of a Prism this is
+not so, see :ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.
 
 The following are further suggestions to improve security,
 

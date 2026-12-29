@@ -17,10 +17,13 @@ OTHER = {"prism": "Lente", "lente": "Prism"}
 NO_CONTAINER = ""
 SOCKET = "/var/run/docker.sock"
 
-FAKE_DOCKER = """#!/bin/bash
+FAKE_DOCKER = r"""#!/bin/bash
 case "$1 $2" in
   "ps -aq") [[ $4 == "name=^${UPDATE}_update$" ]] && echo 123; exit 0;;
-  "inspect "*) [[ -s running ]] && echo true; exit 0;;
+  "inspect "*) if [[ $4 == *Mounts* ]]; then
+      sed -n 's|.* -v \([^ ]*\):/app/public .*|\1|p' running 2> /dev/null; exit 0
+    fi
+    [[ -s running ]] && echo true; exit 0;;
   "image inspect") [[ $3 != "$MISSING_IMAGE" ]]; exit;;
 esac
 echo "$*" >> docker.log
@@ -300,6 +303,31 @@ def test_stop_in_the_folder_of_the_other_one(helper):
     helper.saved.with_name(f".{OTHER[helper.name].lower()}_options").write_text("")
     assert helper.run("stop").rc == 0
     assert helper.container() == NO_CONTAINER
+
+
+# --- a second folder, for development ---
+
+@pytest.mark.parametrize("command", ["start", "update", "stop"])
+def test_warns_about_the_container_of_another_folder(helper, command):
+    """It is replaced, and the message says how to go back"""
+    helper.run(*helper.required, "start")
+    running = helper.saved.with_name("running")
+    here = str(helper.saved.parent)
+    running.write_text(running.read_text().replace(f"{here}:", "/home/me/prism/public:"))
+    r = helper.run(command)
+    assert r.rc == 0
+    assert "WARNING" in r.err
+    assert f"cd /home/me/prism/public && ./{helper.name}.sh start" in r.err
+
+
+@pytest.mark.parametrize("prefix", ["", "/host_mnt"])
+def test_no_warning_in_the_same_folder(helper, prefix):
+    """[Edge] also not with the path that Docker Desktop on macOS shows"""
+    assert "WARNING" not in helper.run(*helper.required, "start").err
+    running = helper.saved.with_name("running")
+    here = str(helper.saved.parent)
+    running.write_text(running.read_text().replace(f"{here}:", f"{prefix}{here}:"))
+    assert "WARNING" not in helper.run("start").err
 
 
 def test_common_part_is_the_same():
