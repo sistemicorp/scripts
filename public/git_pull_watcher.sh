@@ -23,6 +23,9 @@ This script watches for that file. When it appears, this script:
     5. writes/updates public/.git_pull.log
     6. removes public/.git_pull_running
 
+It also runs git fetch every CHECK_SECONDS, and writes public/.git_pull_available.json, so
+that Lente can show that a new version is available.  A fetch does not change your files.
+
 Expected file layout
 --------------------
 This script expects to live in the public directory:
@@ -37,10 +40,10 @@ This script expects to live in the public directory:
         .git_trigger
         .git_pull_running
         .git_pull_result.json
+        .git_pull_available.json
         .git_pull.log
 
-The .git_trigger, .git_pull_running, .git_pull_result.json and .git_pull.log
-files are created automatically as needed.
+The .git_trigger and .git_pull* files are created automatically as needed.
 
 The .ssh directory and SSH keys must be created during setup.
 
@@ -460,12 +463,17 @@ RUNNING_FILE="$PUBLIC_DIR/.git_pull_running"
 RESULT_FILE="$PUBLIC_DIR/.git_pull_result.json"
 LOG_FILE="$PUBLIC_DIR/.git_pull.log"
 HEARTBEAT_FILE="$PUBLIC_DIR/.git_pull_watcher_heartbeat"
+AVAILABLE_FILE="$PUBLIC_DIR/.git_pull_available.json"
 
 SSH_DIR="${SSH_DIR:-$PUBLIC_DIR/.ssh}"
 SSH_KEY_FILE="${SSH_KEY_FILE:-$SSH_DIR/id_ed25519}"
 SSH_KNOWN_HOSTS_FILE="${SSH_KNOWN_HOSTS_FILE:-$SSH_DIR/known_hosts}"
 
 POLL_SECONDS="${POLL_SECONDS:-2}"
+CHECK_SECONDS="${CHECK_SECONDS:-20}"  # between two checks for a new version
+FETCH_TIMEOUT_SECONDS="${FETCH_TIMEOUT_SECONDS:-30}"
+HEARTBEAT_SECONDS=1  # while a fetch runs
+TIMEOUT_RC=124  # exit code of timeout
 
 mkdir -p "$PUBLIC_DIR"
 
@@ -518,9 +526,83 @@ prepare_ssh() {
     return 0
 }
 
+beat() {
+    date -Iseconds > "$HEARTBEAT_FILE"
+}
+
+# git fetch, Lente must not take the watcher for dead on a slow network
+fetch_with_heartbeat() {
+    GIT_TERMINAL_PROMPT=0 timeout "$FETCH_TIMEOUT_SECONDS" git -C "$REPO_DIR" fetch --quiet 2>&1 &
+    local pid="$!"
+    while kill -0 "$pid" 2>/dev/null; do
+        beat
+        sleep "$HEARTBEAT_SECONDS"
+    done
+    wait "$pid"
+}
+
+# success, message, number of new commits, version of the newest one
+write_available() {
+    # Lente reads the file at any time, so it is replaced in one step
+    python3 -c '
+import json, sys
+success, message, commits, version, checked_at = sys.argv[1:]
+print(json.dumps({"success": success == "true", "message": message, "commits": int(commits),
+                  "version": version, "checked_at": checked_at}))
+' "$1" "$2" "$3" "$4" "$(date -Iseconds)" > "$AVAILABLE_FILE.tmp" \
+        && mv -f "$AVAILABLE_FILE.tmp" "$AVAILABLE_FILE"
+}
+
+check_error=""
+
+# The log gets an error once, not with every check
+check_failed() {
+    if [[ "$1" != "$check_error" ]]; then
+        echo "$(date -Iseconds) version check failed: $1" >> "$LOG_FILE"
+        [[ -z "$2" ]] || printf '%s\n' "$2" >> "$LOG_FILE"
+    fi
+    check_error="$1"
+    write_available "false" "$1" 0 ""
+}
+
+# Compare the clone with what was last fetched
+compare_with_upstream() {
+    local commits version
+    if ! commits="$(git -C "$REPO_DIR" rev-list --count 'HEAD..@{upstream}' 2>&1)"; then
+        check_failed "the branch can't be compared with its remote" "$commits"
+        return
+    fi
+    version="$(git -C "$PUBLIC_DIR" show '@{upstream}:./VERSION' 2>/dev/null \
+        | sed -n 's/^version=//p')"
+    if [[ -n "$check_error" ]]; then
+        echo "$(date -Iseconds) version check works again" >> "$LOG_FILE"
+        check_error=""
+    fi
+    write_available "true" "" "$commits" "$version"
+}
+
+check_for_new_version() {
+    local output rc summary
+    if ! LOG_FILE=/dev/null prepare_ssh; then
+        check_failed "SSH configuration is invalid" ""
+        return
+    fi
+    output="$(fetch_with_heartbeat)"
+    rc="$?"
+    if [[ "$rc" -eq "$TIMEOUT_RC" ]]; then
+        check_failed "no answer in $FETCH_TIMEOUT_SECONDS s" "$output"
+    elif [[ "$rc" -ne 0 ]]; then
+        summary="$(printf '%s\n' "$output" | grep -m 1 -E '^(fatal|error):')"
+        check_failed "${summary:-git fetch failed with exit code $rc}" "$output"
+    else
+        compare_with_upstream
+    fi
+}
+
 cleanup_running_file() {
     rm -f "$RUNNING_FILE"
     rm -f "$HEARTBEAT_FILE"
+    rm -f "$AVAILABLE_FILE"
 }
 
 trap cleanup_running_file EXIT
@@ -541,10 +623,16 @@ if [[ -e "$RUNNING_FILE" ]]; then
     rm -f "$RUNNING_FILE"
 fi
 
+next_check="$SECONDS"
+
 while true; do
-    date -Iseconds > "$HEARTBEAT_FILE"
+    beat
 
     if [[ ! -e "$TRIGGER_FILE" ]]; then
+        if (( SECONDS >= next_check )); then
+            check_for_new_version
+            next_check=$((SECONDS + CHECK_SECONDS))
+        fi
         sleep "$POLL_SECONDS"
         continue
     fi
@@ -587,6 +675,7 @@ while true; do
         summary="${summary#"${summary%%[![:space:]]*}"}"  # strip leading spaces
         message="git pull: ${summary:-done}"
         echo "$(date -Iseconds) $message" >> "$LOG_FILE"
+        compare_with_upstream  # before the pull is done for Lente, it shows no old version
         write_result "true" "$message" "$started_at"
     else
         summary="$(printf '%s\n' "$pull_output" | grep -m 1 -E '^(fatal|error):')"

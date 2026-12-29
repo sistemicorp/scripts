@@ -821,6 +821,12 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
 `public/.git_trigger`, the watcher sees it and runs `git pull` in your scripts repo.  The
 `public` folder is shared with the container by `lente.sh`, so no extra Docker setup is needed.
 
+* The watcher checks GitHub for new commits every 20 seconds.  `Version 0.10.31 is available` is
+  shown next to the button when there is a new version, or `New commits are available` when the
+  new commits have the same version, for example after a merge.  Nothing changes in your scripts
+  until you press `git pull`.
+* If GitHub can't be checked, `can't check for a new version` is shown, and the reason is in the
+  system log.  The button still works.
 * Lente refuses the pull if the watcher is not running, and refuses Sync Script while a pull is
   in progress.
 * While a pull is in progress, a spinner and `git pull in progress...` are shown next to the
@@ -864,6 +870,10 @@ troubleshooting, are in the comments at the top of `public/git_pull_watcher.sh`.
     sudo systemctl enable --now lente-git-pull-watcher.service
 
 * Test it by pressing `git pull` and checking `public/.git_pull.log`.
+* After a pull that changes `public/git_pull_watcher.sh`, restart the service, it runs the old
+  script until then::
+
+    sudo systemctl restart lente-git-pull-watcher
 
 
 .. _health-checks:

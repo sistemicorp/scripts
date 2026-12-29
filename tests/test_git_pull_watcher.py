@@ -1,4 +1,8 @@
-"""public/git_pull_watcher.sh, in a scratch public folder without SSH keys, so it never pulls."""
+"""public/git_pull_watcher.sh, in a scratch public folder.
+
+Without SSH keys it never pulls.  The version check tests use a local folder as the remote.
+"""
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -30,3 +34,90 @@ def test_trigger_is_handled(tmp_path, stale):
     assert (public / ".git_pull_result.json").exists()
     assert not (public / ".git_pull_running").exists()
     assert not (public / ".git_trigger").exists()
+
+
+# a sleep in the main loop ends the watcher, one while a fetch runs does not
+FAKE_SLEEP = "sleep () { if (( BASH_SUBSHELL )); then command sleep 0.05; else exit 0; fi; }\n"
+# the watcher removes the file at its exit
+KEEP_AVAILABLE = 'rm () { [[ "$*" == *.git_pull_available.json ]] || command rm "$@"; }\n'
+
+
+def _git(folder, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", folder,
+                    *args], check=True, capture_output=True)
+
+
+def _commit(repo, version):
+    (repo / "public").mkdir(exist_ok=True)
+    (repo / "public" / "VERSION").write_text(f"branch=master\nversion={version}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", version)
+
+
+@pytest.fixture
+def repos(tmp_path):
+    """A remote, and a clone of it with what the watcher needs as an SSH key"""
+    remote, clone = tmp_path / "remote", tmp_path / "clone"
+    remote.mkdir()
+    _git(remote, "init", "-b", "master")
+    _commit(remote, "0.10-1")
+    _git(tmp_path, "clone", str(remote), str(clone))
+    (clone / "public" / ".ssh").mkdir()
+    (clone / "public" / ".ssh" / "id_ed25519").touch()
+    return remote, clone
+
+
+def _watch_once(clone, fakes="", **env):
+    fakes_sh = clone.parent / "fakes.sh"
+    fakes_sh.write_text(FAKE_SLEEP + KEEP_AVAILABLE + fakes)
+    public = clone / "public"
+    subprocess.run([WATCHER_SH], cwd=clone, capture_output=True, timeout=20,
+                   env={**os.environ, "BASH_ENV": str(fakes_sh), "PUBLIC_DIR": str(public), **env})
+    return json.loads((public / ".git_pull_available.json").read_text())
+
+
+def test_new_version_is_found_without_a_pull(repos):
+    remote, clone = repos
+    assert _watch_once(clone)["commits"] == 0
+
+    _commit(remote, "0.10-2")
+    found = _watch_once(clone)
+    assert (found["success"], found["commits"], found["version"]) == (True, 1, "0.10-2")
+    assert "0.10-1" in (clone / "public" / "VERSION").read_text()
+
+
+def test_nothing_is_available_after_a_pull(repos):
+    remote, clone = repos
+    _commit(remote, "0.10-2")
+    (clone / "public" / ".git_trigger").touch()
+    assert _watch_once(clone)["commits"] == 0
+    assert "0.10-2" in (clone / "public" / "VERSION").read_text()
+
+
+def test_remote_not_reachable(repos):
+    """[Unhappy] refers to test_new_version_is_found_without_a_pull"""
+    remote, clone = repos
+    remote.rename(remote.with_name("gone"))
+    found = _watch_once(clone)
+    assert found["success"] is False
+    assert found["message"].startswith("fatal:")
+    assert "version check failed" in (clone / "public" / ".git_pull.log").read_text()
+
+
+def test_remote_does_not_answer(repos):
+    """[Unhappy] refers to test_new_version_is_found_without_a_pull"""
+    __, clone = repos
+    bin_dir = clone.parent / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "git").write_text("#!/bin/sh\nexec sleep 60\n")
+    (bin_dir / "git").chmod(0o755)
+    found = _watch_once(clone, PATH=f"{bin_dir}:{os.environ['PATH']}", FETCH_TIMEOUT_SECONDS="1")
+    assert (found["success"], found["message"]) == (False, "no answer in 1 s")
+
+
+def test_no_ssh_key(repos):
+    """[Unhappy] refers to test_new_version_is_found_without_a_pull"""
+    __, clone = repos
+    (clone / "public" / ".ssh" / "id_ed25519").unlink()
+    found = _watch_once(clone)
+    assert (found["success"], found["message"]) == (False, "SSH configuration is invalid")
