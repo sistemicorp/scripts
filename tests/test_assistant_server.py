@@ -111,7 +111,8 @@ def test_sections_named_in_prompts_exist(page, section):
 def test_forgotten_password_in_instructions():
     assert "Forgotten Admin Password" in prism_assistant.INSTRUCTIONS
     assert "--reset" in prism_assistant.INSTRUCTIONS
-    assert "Never suggest deleting or\n  editing users.sqlite" in prism_assistant.INSTRUCTIONS
+    assert "Never suggest deleting or editing users.sqlite" in prism_assistant.INSTRUCTIONS
+    assert "./prism.sh admin --reset" in prism_assistant.INSTRUCTIONS
 
 
 def test_one_computer_in_instructions_and_prompts():

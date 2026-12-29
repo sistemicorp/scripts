@@ -14,6 +14,11 @@ default_restart=no
 default_image=sistemicorp/prismng
 # seconds docker stop waits: an aborted test runs its teardown item first
 STOP_TIMEOUT_SEC=20
+SETTINGS_FILE=settings.json
+SITE_KEY_BYTES=24
+# in the image, see admin
+ADD_ADMIN=prism_app.common.add_admin
+EXIT_OLD_IMAGE=3
 
 usage () {
   echo "Usage: prism.sh [flags] <command>"
@@ -32,9 +37,14 @@ usage () {
   echo "  update                    Get the version of Prism that Lente offers, no internet is needed."
   echo "                            Prism is started again if it was running."
   echo ""
+  echo "  admin <email>             Add an admin account, asks for its password.  For a Prism without"
+  echo "                            Lente, with a Lente the accounts come from 'Sync Users'."
+  echo "                            Makes $SETTINGS_FILE if there is none.  Prism can be running."
+  echo "  admin --reset <email>     Set a new password on an admin account, if it is forgotten"
+  echo ""
   echo "  stop                      Stop Prism, and cancel an update that is in progress"
   echo ""
-  echo "flags (start, enroll, update):"
+  echo "flags (start, enroll, update, admin):"
   echo "    --server=, -s    (REQUIRED the first time) Lente IP address. Use 'none' if no Lente."
   echo "    --hostname=, -h  Specify an alternative hostname for this computer (default $default_hostname)"
   echo "    --restart=, -r   <always|no> (default no) 'always' will start Prism EVERY time the"
@@ -645,8 +655,115 @@ enroll () {
     save_options
 }
 
+has_settings () {
+    [[ -e $SETTINGS_FILE || -L $SETTINGS_FILE ]]
+}
+
+# The settings of a Prism without Lente, the same as NEW_SETTINGS of install.sh.  Written here and
+# not in the container, so that they belong to the user.  A file that is there is never replaced.
+make_settings () {
+    local new="$SETTINGS_FILE.new" site_key
+    site_key=$(head -c $SITE_KEY_BYTES /dev/urandom | base64 | tr '+/' '-_')
+    [[ ${#site_key} -ge $SITE_KEY_BYTES ]] || return 1
+    rm -f "$new"
+    if ! (umask 077; cat > "$new") << JSON
+{
+  "site_key": "$site_key",
+  "auto_sync_scripts": true,
+  "send_logs_on_startup": true,
+  "health_checks": {
+    "disk_space": {
+      "enable": true,
+      "rules": [
+        {"free": "5%", "level": "Critical"},
+        {"free": "10%", "level": "Error"},
+        {"free": "20%", "level": "Warn"}
+      ]
+    }
+  }
+}
+JSON
+    then
+        rm -f "$new"
+        return 1
+    fi
+    mv -n "$new" "$SETTINGS_FILE"
+    if [[ -e $new ]]; then
+        rm -f "$new"
+        return 1
+    fi
+}
+
+# Adds the first admin account, or sets a new password with --reset.  A running Prism goes on.
+admin () {
+    local tty_args=() reset_args=() needs_settings="" result server_arg="" name source
+    if [[ -z $admin_email ]]; then
+        fail "Usage: ./prism.sh admin [--reset] <email>"
+    fi
+    check_own_folder
+    load_options
+    check_no_update
+    if ! has_settings; then
+        needs_settings=yes
+        if [[ -n $opt_server && $opt_server != "none" ]]; then
+            echo "There is no $SETTINGS_FILE, and it needs the site_key of Lente.  Nothing was" >&2
+            fail "changed.  Run install.sh, see the Installation Guide"
+        fi
+        [[ -w . ]] || fail "$PWD can't be written, nothing was changed"
+    fi
+    if [[ -z $opt_server ]]; then
+        opt_server=none  # not given, so it is not saved.  The image comes from Docker Hub
+        server_arg="--server=none "
+    fi
+    if ! docker image inspect "$opt_image" > /dev/null 2>&1; then
+        get_image || fail "The image was not downloaded, nothing was changed"
+    fi
+
+    [[ -z $reset ]] || reset_args=(--reset)
+    [[ ! -t 0 ]] || tty_args=(-t)
+    docker run --rm -i "${tty_args[@]}" \
+        -v "$(pwd)":/app/public \
+        --entrypoint sh \
+        "${opt_image}" -c '[ -f "$1" ] || exit "$2"; shift 2; exec python -m "$@"' sh \
+        "${ADD_ADMIN//.//}.pyc" $EXIT_OLD_IMAGE $ADD_ADMIN "${reset_args[@]}" "$admin_email"
+    result=$?
+    if [[ $result == "$EXIT_OLD_IMAGE" ]]; then
+        echo "The image $opt_image is too old for 'admin', nothing was changed." >&2
+        if [[ $opt_image != "$default_image" ]]; then
+            server_arg="${server_arg}--image=latest "
+        fi
+        fail "Update it with: ./prism.sh ${server_arg}update"
+    elif [[ $result != 0 ]]; then
+        fail "Nothing was changed"
+    fi
+
+    if [[ -n $needs_settings ]]; then
+        make_settings || fail "The account is saved, but $SETTINGS_FILE could not be written"
+        echo "Made $SETTINGS_FILE, with a new site_key"
+        echo "If this Prism gets a Lente later, use install.sh.  To use this folder with a Lente,"
+        echo "replace the site_key in $SETTINGS_FILE with the one of Lente."
+    fi
+    # only if there is a flag, else the file would be empty
+    for name in $OPTION_NAMES; do
+        source="source_$name"
+        if [[ ${!source} == "given" ]]; then
+            save_options
+            break
+        fi
+    done
+    if [[ $opt_server != "none" ]]; then
+        echo "This Prism has a Lente, its accounts normally come from 'Sync Users' in the Station"
+        echo "Manager of Lente."
+    elif [[ $(docker inspect --type=container -f '{{.State.Running}}' $CONTAINER \
+            2> /dev/null) != "true" ]]; then
+        echo "Start Prism with: ./prism.sh ${server_arg}start"
+    fi
+}
+
 # the command runs after all the flags are read
 command=""
+admin_email=""
+reset=""
 pull_image=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -657,6 +774,7 @@ while [ "$#" -gt 0 ]; do
 
     --hub) image_source=hub; shift 1;;
     --pull) pull_image=yes; shift 1;;
+    --reset) reset=yes; shift 1;;
     --restart=*) give_option restart "${1#*=}"; shift 1;;
     --hostname=*) give_option hostname "${1#*=}"; shift 1;;
     --server=*) give_option server "${1#*=}"; shift 1;;
@@ -665,6 +783,10 @@ while [ "$#" -gt 0 ]; do
 
     -*) fail "unknown option: $1";;
     *)
+      if [[ $command == "admin" && -z $admin_email ]]; then
+        admin_email="$1"; shift 1
+        continue
+      fi
       if [[ -n $command ]]; then
         fail "only one command is allowed: $command, $1"
       fi
@@ -675,11 +797,15 @@ done
 if [[ -n $pull_image && $command != "enroll" ]]; then
     fail "--pull is only for enroll"
 fi
+if [[ -n $reset && $command != "admin" ]]; then
+    fail "--reset is only for admin"
+fi
 
 case "$command" in
   start) start;;
   enroll) enroll;;
   update) update;;
+  admin) admin;;
   stop) stop;;
   *)
     echo Unknown Command

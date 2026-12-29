@@ -191,4 +191,6 @@ are lost.
 * After many failed logins Lente refuses more of them for up to 10 minutes, also with the new password.
 * Don't delete `public/users.sqlite`, it has all the accounts.
 
+For a Prism without a Lente, see :ref:`Forgotten Password <forgotten-prism-password>`.
+
 Have two Users with the Admin role, then one can help the other.

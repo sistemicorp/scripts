@@ -115,5 +115,9 @@ example scripts and use your own repo later, and it can use any branch, see
 A Lente that is in use can show it once, press `Hide` if you don't need it.  It needs the `git_pull_watcher.sh` of
 this version.
 
+``./prism.sh admin <email>`` makes the first admin account of a Prism without Lente, and its `settings.json` if there
+is none.  ``./prism.sh admin --reset <email>`` sets a new password.  It needs the Prism image of this version.  See
+:doc:`Prism Without Lente <prism_without_lente>`.
+
 ``max_runners`` is 8 if it is not in `settings.json`, it was 1.  Set it to 1 on a station that must only load one
 script at a time, see :doc:`settings.json <settings_json>`.

@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.9"
+SERVER_VERSION = "0.6.10"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -151,8 +151,12 @@ Rules to follow when helping:
   can log in, the customer runs add_admin with --reset in the Lente image, or
   `./proxy.sh admin --reset <email>` behind the proxy.  Read docs/source/lente_accounts.rst
   Forgotten Admin Password and give the commands from there.  The customer runs them and types
-  the password in their own terminal, never in this conversation.  Never suggest deleting or
-  editing users.sqlite, or turning on demo.
+  the password in their own terminal, never in this conversation.
+- Prism accounts: a Prism with a Lente gets them from Lente with Sync Users.  For a Prism without
+  Lente, also a scripts-dev clone, the customer runs `./prism.sh admin <email>` in its public
+  folder to make the first Admin, or `./prism.sh admin --reset <email>` for a forgotten password.
+  Read docs/source/prism_without_lente.rst.  They type the password in their own terminal.
+- Never suggest deleting or editing users.sqlite, or turning on demo, for a login problem.
 - The customer's fork may be private: keep their code and data in this conversation.
 - Drivers: every driver that sets the number of channels must report the same number, in the
   same jig order, and a driver that returns 0 channels is shared by all the jigs of one Prism
@@ -545,7 +549,7 @@ PROMPT_PRISM_COMPUTER = """\
 Help me set up a Prism computer for the production floor.
 
 1. Read the Prism Computer Checklist and Installing Prism/Lente Stations in
-   docs/source/_deployment.rst, and the requirements in docs/source/prism_demo.rst.
+   docs/source/_deployment.rst, and the requirements in docs/source/prism_without_lente.rst.
 2. Ask me (numbered) which scripts this station runs, so you can find the drivers it needs
    (list_scripts, list_drivers) and any vendor tools that must be installed, and whether
    Lente runs, or will run, on this computer too.  If so follow _deployment.rst Prism and

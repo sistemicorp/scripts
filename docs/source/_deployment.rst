@@ -89,7 +89,7 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
 
 * Prism
 
-  * Install Ubuntu and Docker per :ref:`Prism Full Install <prism-full-install>` (Requirements
+  * Install Ubuntu and Docker per :ref:`Prism Without Lente <prism-full-install>` (Requirements
     section only).  Git and a clone of the scripts repo are not needed.
   * Make a folder for the Prism files, this becomes Prism's `public` folder::
 
@@ -131,8 +131,9 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
       that is not enrolled or is refused by Lente, or a `site_key` that does not match Lente
       (decrypt failed).  Fix it and start Prism again.
 
-  * For a Prism without a Lente, git clone your scripts repo and start Prism from its
-    `public` folder with `--server=none`, as in the :ref:`Prism Full Install <prism-full-install>`.
+  * For a Prism without a Lente, git clone your scripts repo.  In its `public` folder make an account
+    with ``./prism.sh admin <email>``, and start Prism with `--server=none`, see
+    :ref:`Prism Without Lente <prism-full-install>`.
 
 * Lente
 
@@ -326,9 +327,11 @@ and set up Python in it, see :ref:`_development:Installing Python`.  Then for ea
    and its results stay there::
 
        cd ~/git/scripts-dev/public
+       ./prism.sh admin me@example.com
        ./prism.sh --server=none start
 
-   It uses the `settings.json` of the clone, with the demo accounts if that has ``"demo": true``.
+   `admin` is only needed once.  It makes your account in this Prism, as the accounts of Lente are not sent to
+   it, and the `settings.json` of the clone if there is none.  See :ref:`Make the First Admin <first-admin>`.
 #. **Start the production Prism again.**  Until you do, there is none, also after a restart of the computer::
 
        cd ~/prism/public
@@ -408,7 +411,7 @@ detail above and in the linked sections.
 * Software
 
   * Docker, with the admin user in the `docker` group, see
-    :ref:`Prism Full Install <prism-full-install>`
+    :ref:`Prism Without Lente <prism-full-install>`
   * Google Chrome, with a bookmark to `http://127.0.0.1:6590` for the operator
   * no git or Python is needed, unless scripts are developed on this computer
 
