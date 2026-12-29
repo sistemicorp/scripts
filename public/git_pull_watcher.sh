@@ -18,7 +18,7 @@ This script watches for that file. When it appears, this script:
 
     1. creates public/.git_pull_running
     2. removes public/.git_trigger
-    3. runs git pull on the host repository using SSH
+    3. runs git pull on the host repository
     4. writes public/.git_pull_result.json
     5. writes/updates public/.git_pull.log
     6. removes public/.git_pull_running
@@ -48,7 +48,9 @@ This script expects to live in the public directory:
 
 The .git_trigger and .git_pull* files are created automatically as needed.
 
-The .ssh directory and SSH keys must be created during setup.
+The .ssh directory and SSH keys must be created during setup.  They are not needed for a public
+repository with an HTTPS remote, such as https://github.com/sistemicorp/scripts.git.  Skip the
+steps 1 to 5 then.
 
 Important
 ---------
@@ -76,7 +78,7 @@ Example:
     origin  git@github.com:OWNER/REPO.git (fetch)
     origin  git@github.com:OWNER/REPO.git (push)
 
-If the remote uses HTTPS, change it to SSH:
+If the remote of a private repository uses HTTPS, change it to SSH:
 
     git remote set-url origin git@github.com:OWNER/REPO.git
 
@@ -436,7 +438,7 @@ Check:
 
     - the public key was added to the correct GitHub repository
     - deploy key is enabled
-    - remote URL is SSH, not HTTPS
+    - remote URL is SSH, HTTPS only works for a public repository
     - repository path is correct
     - GitHub organization allows deploy keys
 
@@ -507,7 +509,16 @@ write_result() {
 EOF
 }
 
+# A public repository can be used with HTTPS, without a key
+uses_https() {
+    [[ "$(git -C "$REPO_DIR" ls-remote --get-url 2>/dev/null)" =~ ^https?:// ]]
+}
+
 prepare_ssh() {
+    if uses_https; then
+        return 0
+    fi
+
     if [[ ! -d "$SSH_DIR" ]]; then
         echo "$(date -Iseconds) ERROR: SSH directory not found: $SSH_DIR" >> "$LOG_FILE"
         return 1
@@ -687,7 +698,7 @@ while true; do
     fi
 
     # Lente shows the result message, so it carries a summary line of the git output
-    pull_output="$(git -C "$REPO_DIR" pull 2>&1)"
+    pull_output="$(GIT_TERMINAL_PROMPT=0 git -C "$REPO_DIR" pull 2>&1)"
     rc="$?"
     printf '%s\n' "$pull_output" >> "$LOG_FILE"
 

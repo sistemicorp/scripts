@@ -4,83 +4,83 @@ Try It
 Run Prism and Lente on one computer, test a pretend product, and see your results on the
 dashboard.  No test hardware or license is needed.
 
+This is a real installation, made with the same script as in the :doc:`Installation Guide <install_guide>`.
+If you like it you can go on with it in production, only the license and your own scripts are missing.
+
 Before You Start
 ****************
 
 You need a PC with
 
 * Ubuntu 24.04, and internet access
+* an Ubuntu account that can use `sudo`
 * Google Chrome
-* Git: `sudo apt install git`
-* Docker, and your user in the `docker` group, see the Prism Demo
-  :ref:`Requirements <prism_demo:Requirements>`
+* curl: ``sudo apt install curl``
 
-This demo uses simple passwords and is not secure.  Use it on a network you trust, and see the
-:doc:`Installation Guide <install_guide>` for a real installation.
+The script installs all the rest, for example Docker and the database.  It can also change the name of the
+computer.  It shows each command that it runs with `sudo`.
 
 
-1. Start Lente
-**************
+1. Install Lente
+****************
 
-Lente needs a Postgres database.  Start one, with its data in a folder of your home directory::
+::
 
-    mkdir -p ~/lente_postgres_data
-    docker run --name lente_postgres -p 127.0.0.1:5432:5432 \
-        -v ~/lente_postgres_data/datadir:/var/lib/postgresql/data \
-        -e POSTGRES_PASSWORD=qwerty -d postgres:16
+    curl -fO https://raw.githubusercontent.com/sistemicorp/scripts/master/public/install.sh
+    bash install.sh --lente
 
-Get the Sistemi `scripts` repo, and start Lente from its `public` folder::
+Press Enter at each question to take its default, for these too,
 
-    mkdir -p ~/git
-    cd ~/git
-    git clone https://github.com/sistemicorp/scripts.git
-    cd ~/git/scripts/public
-    ./lente.sh start
+* **Name of this computer**: Lente knows the computer by this name, so change it now if you want another one.
+  This page uses `station1`
+* **SSH address of your scripts repo**: press Enter, it then uses Sistemi's example scripts.  You can
+  :ref:`change to your own repo <change-scripts-repo>` later
 
-Open http://127.0.0.1:6595 in Chrome.  Press `Login`, and use `admin@here.com` with the password
-`password`.  The top of the page shows `dB Connected`.
+Only the admin account has no default.  Enter your own email, and a password of at least 12 characters.
+
+At the end it shows the address of Lente, https://127.0.0.1:6595.  Open it in Chrome.  Lente made its own
+certificate, so Chrome shows a warning the first time.  Press `Advanced`, and then `Proceed`.
+
+Press `Login`, and use the email and password of your admin account.  The top of the page shows
+`dB Connected`.
 
 
 2. Connect Prism to Lente
 *************************
 
-Prism gets its own folder, as it would on another computer.  It can't use the folder of Lente, see
-:ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.  It only needs two files::
-
-    mkdir -p ~/prism/public
-    cd ~/prism/public
-    cp ~/git/scripts/public/prism.sh ~/git/scripts/public/settings.json .
-
-Lente only accepts stations that you enrol.  Run::
-
-    ./prism.sh --server=127.0.0.1 enroll
-
-It shows the name of this station, for example `station1 Prism`, and waits for a code.
-
-In Lente,
+Lente only accepts stations that you enrol.  In Lente,
 
 #. open `Station Manager`, and press `New Code` under `Station Credentials`
-#. select the type `Prism`, enter the name of this computer, for example `station1`, and check that the
-   window shows the same name as Prism.  Press `Create`
+#. select the type `Prism`, enter the name of this computer, for example `station1`, and press `Create`
 #. copy the code
 
 .. image:: static/Screenshot_try_code.png
    :alt: Enrolment code in the Lente Station Manager
 
-Enter the code where Prism is waiting.  It answers that the station is enrolled.
+Don't use the command that is shown with it, that one is for another computer.  Install Prism with::
+
+    bash install.sh https://127.0.0.1
+
+It asks for,
+
+* the `site_key`, a secret that all your computers share.  `install.sh` made it for Lente, see it with::
+
+      grep site_key ~/git/scripts/public/settings.json
+
+  Copy what is between the quotes of the value, it is not shown when you paste it
+* the code from Lente
+
+Then send Prism your account.  In the `Station Manager` select the station `station1 Prism`, and press
+`Sync Users`.  It takes up to 20 seconds.  Until then nobody can log in to Prism.
 
 
 3. Run a Test
 *************
 
-Start Prism, from the same folder::
-
-    ./prism.sh --server=127.0.0.1 start
-
 On its first start Prism gets the test scripts from Lente, which takes a few seconds.
 
-Open http://127.0.0.1:6590, and log in with the same user and password.  The top of the page shows
-`Lente: connected`.
+Open https://127.0.0.1:6590, Chrome can show the same warning again.  Log in with the same email and
+password.  The top of the page shows `Lente: connected`.
 
 #. Open `Test Configuration` in the left menu
 #. Select the group `example`, and the script `prod_0.scr`
@@ -106,7 +106,7 @@ Go back to Lente.  `Home` shows your pass and fail counts, the yield, and your P
 stations.
 
 .. image:: static/Screenshot_try_lente_home.png
-   :alt: Lente Home with the results of the demo
+   :alt: Lente Home with the results of the tests
 
 * `Result Analytics`, `Failure Pareto` shows which test item failed, and how often
 * `Result Search` lists each result.  Select one to see every measurement
@@ -114,12 +114,15 @@ stations.
 .. image:: static/Screenshot_try_pareto.png
    :alt: Failure Pareto with the failed test item
 
-Without a license a Prism sends a limited number of results to Lente, which is enough for this
-demo, and the `System Log` shows `not licensed`.  Results that are not sent stay on the Prism.
+Without a license a Prism sends a limited number of results to Lente, which is enough to try it.  The
+`Health` column and the `System Log` show that there is no license.  Results that are not sent stay on the
+Prism.
 
 
 Stop
 ****
+
+If `docker` says permission denied, log out of Ubuntu and in again first.
 
 ::
 
@@ -131,8 +134,47 @@ Stop
 
 `Error response from daemon: No such container` at the end of a stop is normal.
 
-To continue later, start Postgres with `docker start lente_postgres`, then Lente and Prism as above.
-The station stays enrolled, and the results are kept.
+To continue later, start the database with ``docker start lente_postgres``, then Lente with ``./lente.sh start`` and
+Prism with ``./prism.sh start``, each in its own folder.  The station stays enrolled, and the results are kept.
+
+
+Use It for Production
+*********************
+
+The accounts, stations, results and settings stay.
+
+#. Add your license, save it as `~/git/scripts/public/sistemi.lic` and start Lente again.  Ask info@sistemi.ca
+   for one
+#. :ref:`Change to your own scripts repo <change-scripts-repo>`
+#. Do what is left of the :doc:`Installation Guide <install_guide>`: a fixed IP address, the `site_key` in your
+   password manager, the accounts of the operators, and a backup
+
+One computer is enough for one test station, see
+:ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.
+
+Until you use your own repo, `git pull` in the `Station Manager` gets Sistemi's changes.  They can need a newer
+Prism or Lente image, so update these too, see :ref:`Docker Images <_deployment:Prism/Lente Docker Images>`.
+
+
+.. _remove-trial:
+
+Remove It
+*********
+
+This deletes Prism and Lente with all results, accounts and settings.  It can't be undone.  If you wrote scripts
+in `~/git/scripts`, copy them first.
+
+::
+
+    sudo systemctl disable --now lente-git-pull-watcher
+    sudo rm /etc/systemd/system/lente-git-pull-watcher.service
+    sudo systemctl daemon-reload
+    docker rm -f prism lente lente_postgres
+    docker rmi sistemicorp/prismng sistemicorp/lente postgres:16
+    sudo rm -r ~/prism ~/git/scripts ~/lente_postgres_data
+
+Docker, the installed packages and the name of the computer stay.  If you added a deploy key to your repo,
+delete it there.
 
 
 Next

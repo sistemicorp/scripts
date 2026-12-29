@@ -146,3 +146,24 @@ Clone Sistemi Scripts
 ::
 
 ./prism.sh stop
+
+
+.. _first-admin:
+
+Demo Users and the First Admin
+******************************
+
+This is for a Prism that has no Lente.  The first admin of Lente is made by `install.sh`, see the
+:doc:`Installation Guide <install_guide>`, or behind the proxy with ``./proxy.sh admin``, see
+:ref:`lente-proxy`.  Lente then sends the accounts to its Prisms with `Sync Users`.
+
+The `@here.com` users exist only because `public/settings.json` has `"demo": true`.  On a fresh install
+with `"demo": false` there are no users, and nobody can log in.  For a real deployment,
+
+1. start with `"demo": true` and log in as `admin@here.com`
+2. in Account Management, create your own admin account
+3. log in as your admin, and delete all the `@here.com` accounts (recommended)
+4. set `"demo": false` and restart
+
+With `"demo": false` any remaining `@here.com` accounts are deactivated at startup, and turning
+demo back on reactivates them.  There is no self sign up, accounts are created by an Admin.

@@ -8,9 +8,15 @@ SCRIPTS_REPO_DIR="$HOME/git/scripts"
 ROOT_LENTE_DIR="$SCRIPTS_REPO_DIR/public"
 LENTE_DIR="$HOME/lente/public"  # of a Lente with another one above it
 SECRETS_FILE=.env
+SISTEMI_REPO=https://github.com/sistemicorp/scripts.git  # public, needs no key
 # the key for the scripts repo, until there is a clone to put it in
 REPO_KEY_DIR="$SCRIPTS_REPO_DIR.ssh"
 REPO_KEY=id_ed25519
+# while the scripts are changed to those of another repo
+NEW_SCRIPTS=refs/install_sh/new
+KEPT_SETTINGS="$SCRIPTS_REPO_DIR.settings.json"
+# what Lente needs of the scripts repo, in public
+SCRIPTS_FILES=(lente.sh git_pull_watcher.sh prism/api.py)
 WATCHER_SERVICE=lente-git-pull-watcher.service
 SYSTEMD_DIR=/etc/systemd/system
 POSTGRES_CONTAINER=lente_postgres
@@ -37,7 +43,9 @@ usage () {
   echo ""
   echo "The first one installs Prism in $PRISM_DIR."
   echo "The second one installs Lente, in $LENTE_DIR if it has another Lente above it."
-  echo "Without an address it is the root Lente, with your scripts repo in $SCRIPTS_REPO_DIR."
+  echo "Without an address it is the root Lente, with the scripts repo in $SCRIPTS_REPO_DIR."
+  echo "It is your own repo, or Sistemi's example scripts to start with.  Run it again to change"
+  echo "from the example scripts to your own repo."
   echo "Run it from the account that will have the files, not as root.  It can be run again, it"
   echo "keeps what is already there."
   echo ""
@@ -813,24 +821,37 @@ set_repo_host () {
     fi
 }
 
-# A clone of the scripts repo, with a key that is only for this repo.  git_pull_watcher.sh uses
-# the same key
-clone_scripts_repo () {
-    if [[ -e "$SCRIPTS_REPO_DIR/.git" ]]; then
-        echo "$SCRIPTS_REPO_DIR is already there"
-        return
-    fi
-    local url repo_host repo_port known_hosts="$REPO_KEY_DIR/known_hosts"
+# Sistemi's repo, with HTTPS or SSH, with or without .git
+is_sistemi_repo () {
+    local url=${1%/}
+    url=${url,,}
+    [[ $1 == "$SISTEMI_REPO" \
+        || ${url%.git} =~ ^(https://|ssh://|)([^/@]+@)?github\.com[:/]sistemicorp/scripts$ ]]
+}
+
+# ask_repo <question>: sets url, empty for Sistemi's repo, and repo_host and repo_port
+ask_repo () {
     while true; do
-        ask url "SSH address of your scripts repo" "git@github.com:<owner>/scripts.git"
-        set_repo_host "$url" && break
+        ask url "$1" ""
+        if [[ -z $url ]] || is_sistemi_repo "$url"; then
+            url=""
+            return
+        fi
+        set_repo_host "$url" && return
         echo "'$url' is not an SSH address, for example git@github.com:my-company/scripts.git"
     done
+}
 
-    mkdir -p "$REPO_KEY_DIR" && chmod 700 "$REPO_KEY_DIR" || fail "$REPO_KEY_DIR can't be used"
-    if [[ ! -e "$REPO_KEY_DIR/$REPO_KEY" ]]; then
+# get_repo_access <url>: sets ssh_command, with a key that is only for this repo, and refs, the
+# branches of the repo.  git_pull_watcher.sh uses the same key
+get_repo_access () {
+    local key_dir=$REPO_KEY_DIR known_hosts
+    [[ ! -e "$ROOT_LENTE_DIR/.ssh/$REPO_KEY" ]] || key_dir="$ROOT_LENTE_DIR/.ssh"
+    known_hosts="$key_dir/known_hosts"
+    mkdir -p "$key_dir" && chmod 700 "$key_dir" || fail "$key_dir can't be used"
+    if [[ ! -e "$key_dir/$REPO_KEY" ]]; then
         ssh-keygen -q -t ed25519 -N "" -C "lente-git-pull@$(hostname)" \
-            -f "$REPO_KEY_DIR/$REPO_KEY" || fail "no SSH key could be made"
+            -f "$key_dir/$REPO_KEY" || fail "no SSH key could be made"
     fi
     if ! ssh-keyscan -p "$repo_port" "$repo_host" 2> /dev/null > "$known_hosts" \
             || [[ ! -s $known_hosts ]]; then
@@ -846,20 +867,189 @@ clone_scripts_repo () {
     echo "Add this key to the repo.  On GitHub: Settings, Deploy keys, Add deploy key, without"
     echo "write access."
     echo ""
-    cat "$REPO_KEY_DIR/$REPO_KEY.pub"
+    cat "$key_dir/$REPO_KEY.pub"
     echo ""
-    local ssh_command="ssh -i '$REPO_KEY_DIR/$REPO_KEY' -o UserKnownHostsFile='$known_hosts'"
+    ssh_command="ssh -i '$key_dir/$REPO_KEY' -o UserKnownHostsFile='$known_hosts'"
     ssh_command+=" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
     while true; do
         ask_yes "Is the key added?" y || fail "run this script again when the key is added"
-        GIT_SSH_COMMAND=$ssh_command git clone "$url" "$SCRIPTS_REPO_DIR" && break
+        refs=$(GIT_SSH_COMMAND=$ssh_command git ls-remote --symref "$1" HEAD "refs/heads/*") \
+            && break
     done
+}
+
+# ask_branch <url>: sets branch, one that the repo has
+ask_branch () {
+    local main_branch
+    [[ $refs == *$'\trefs/heads/'* ]] || fail "$1 is empty, it must be a copy of $SISTEMI_REPO"
+    main_branch=$(sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p' <<< "$refs")
+    while true; do
+        ask branch "Branch that Lente uses" "$main_branch"
+        cut -f 2 <<< "$refs" | grep -qFx "refs/heads/$branch" && return
+        echo "The repo has no branch '$branch'"
+    done
+}
+
+scripts_git () {
+    git -C "$SCRIPTS_REPO_DIR" "$@"
+}
+
+scripts_url () {
+    scripts_git config --get remote.origin.url
+}
+
+# The clone of the scripts repo, new or changed from Sistemi's repo to the user's own
+get_scripts_repo () {
+    local url repo_host repo_port ssh_command refs branch
+    if [[ -e $KEPT_SETTINGS ]]; then  # the computer was stopped in change_scripts_repo
+        mv -f "$KEPT_SETTINGS" "$ROOT_LENTE_DIR/$SETTINGS_FILE" \
+            || fail "$KEPT_SETTINGS has the settings of Lente, it could not be moved back"
+    fi
+    if [[ -e "$SCRIPTS_REPO_DIR/.git" ]]; then
+        echo "$SCRIPTS_REPO_DIR is already there"
+        if is_sistemi_repo "$(scripts_url)"; then
+            echo "This Lente uses Sistemi's example scripts."
+            ask_repo "SSH address of your scripts repo, or Enter to keep them"
+            [[ -z $url ]] || change_scripts_repo "$url"
+        fi
+        return
+    fi
+    ask_repo "SSH address of your scripts repo, or Enter to start with Sistemi's example scripts"
+    if [[ -z $url ]]; then
+        git clone "$SISTEMI_REPO" "$SCRIPTS_REPO_DIR" \
+            || fail "$SISTEMI_REPO could not be downloaded, it needs internet access"
+        return
+    fi
+    get_repo_access "$url"
+    ask_branch "$url"
+    GIT_SSH_COMMAND=$ssh_command git clone --branch "$branch" "$url" "$SCRIPTS_REPO_DIR" \
+        || fail "$url could not be downloaded, run this script again"
+}
+
+# --- from Sistemi's repo to the user's own ---
+
+not_changed () {
+    scripts_git update-ref -d "$NEW_SCRIPTS" 2> /dev/null
+    fail "$1
+The scripts of Lente were not changed."
+}
+
+# Fails if work of the user would be lost.  settings.json is always different, it is kept
+check_local_changes () {
+    local changed
+    [[ ! -e "$ROOT_LENTE_DIR/.git_pull_running" ]] \
+        || not_changed "A git pull is running, try again when it is done."
+    scripts_git symbolic-ref -q HEAD > /dev/null && scripts_git rev-parse -q "@{upstream}" \
+        > /dev/null 2>&1 || not_changed "$SCRIPTS_REPO_DIR is not on a branch of Sistemi's repo."
+    changed=$(scripts_git status --porcelain --untracked-files=no \
+        -- . ":(exclude)public/$SETTINGS_FILE") || not_changed "$SCRIPTS_REPO_DIR can't be read."
+    [[ -z $changed ]] || not_changed "$SCRIPTS_REPO_DIR has local changes:
+$changed
+Commit them in your own repo, and undo them here."
+}
+
+# check_new_scripts <branch>: fails if they can't replace the ones that are here
+check_new_scripts () {
+    local file lost tips=(HEAD) in_the_way=()
+    scripts_git merge-base HEAD "$NEW_SCRIPTS" > /dev/null \
+        || not_changed "The repo has another history, it must be a copy of $SISTEMI_REPO."
+    for file in "${SCRIPTS_FILES[@]}"; do
+        scripts_git cat-file -e "$NEW_SCRIPTS:public/$file" 2> /dev/null \
+            || not_changed "The branch $1 has no public/$file."
+    done
+    # a local branch with this name is replaced
+    ! scripts_git show-ref --verify -q "refs/heads/$1" || tips+=("refs/heads/$1")
+    lost=$(scripts_git log --oneline "${tips[@]}" --not "$NEW_SCRIPTS" --remotes=origin) \
+        || not_changed "$SCRIPTS_REPO_DIR can't be read."
+    [[ -z $lost ]] || not_changed "$SCRIPTS_REPO_DIR has commits that are not in your repo:
+$lost
+Push them to your repo first."
+    # such as users.sqlite, git replaces a file of .gitignore without a question
+    while IFS= read -r -d '' file; do
+        [[ ! -e "$SCRIPTS_REPO_DIR/$file" || $file == "public/$SETTINGS_FILE" ]] \
+            || in_the_way+=("$file")
+    done < <(scripts_git diff -z --name-only --no-renames --diff-filter=A HEAD "$NEW_SCRIPTS")
+    [[ ${#in_the_way[@]} == 0 ]] || not_changed "Your repo has files that would replace those of this computer:
+$(printf '%s\n' "${in_the_way[@]}")
+Don't delete the accounts, stations or license here, remove them from your repo."
+}
+
+# use_scripts <branch> <commit> <commit of the remote branch> <url>
+use_scripts () {
+    scripts_git checkout -q --no-overwrite-ignore --no-track -B "$1" "$2" || return
+    scripts_git remote remove origin 2> /dev/null  # it is gone if a change failed half way
+    scripts_git remote add origin "$4" \
+        && scripts_git update-ref "refs/remotes/origin/$1" "$3" \
+        && scripts_git branch -q --set-upstream-to="origin/$1" "$1"
+}
+
+# Back to what it was, after use_scripts failed half way
+put_scripts_back () {
+    use_scripts "$old_branch" "$old_commit" "$old_upstream" "$old_url" || return
+    if [[ $branch != "$old_branch" && -n $replaced ]]; then
+        scripts_git update-ref "refs/heads/$branch" "$replaced"
+    elif [[ $branch != "$old_branch" ]]; then
+        scripts_git update-ref -d "refs/heads/$branch"
+    fi
+}
+
+# scripts_version <commit>: as Lente shows it
+scripts_version () {
+    scripts_git show "$1:public/VERSION" 2> /dev/null | sed -n 's/^version=//p' | tr - .
+}
+
+# change_scripts_repo <url>: all is checked before the first change.  A new remote and a pull are
+# not enough, the user's repo can be older than what is here
+change_scripts_repo () {
+    local url=$1 old_branch old_commit old_upstream old_url replaced failed="" others
+    local settings="$ROOT_LENTE_DIR/$SETTINGS_FILE" tracked="public/$SETTINGS_FILE"
+    check_local_changes
+    get_repo_access "$url"
+    ask_branch "$url"
+    GIT_SSH_COMMAND=$ssh_command scripts_git fetch -q --no-tags "$url" \
+        "+refs/heads/$branch:$NEW_SCRIPTS" || not_changed "$url could not be downloaded."
+    check_new_scripts "$branch"
+    echo "The scripts change from version $(scripts_version HEAD) to $(scripts_version \
+        "$NEW_SCRIPTS"), of the branch $branch."
+    echo "The accounts, stations, results and settings stay.  Lente is started again."
+    ask_yes "Continue?" y || not_changed "Stopped."
+    check_local_changes  # again, git pull can have been pressed
+
+    old_branch=$(scripts_git symbolic-ref --short HEAD)
+    old_commit=$(scripts_git rev-parse HEAD)
+    old_upstream=$(scripts_git rev-parse "@{upstream}")
+    old_url=$(scripts_url)
+    replaced=$(scripts_git rev-parse -q --verify "refs/heads/$branch")
+    trap '' INT TERM HUP  # git does not stop half way either
+    if [[ -e $settings ]]; then
+        mv "$settings" "$KEPT_SETTINGS" || not_changed "$settings could not be moved."
+    fi
+    if scripts_git cat-file -e "HEAD:$tracked" 2> /dev/null; then
+        scripts_git checkout -q HEAD -- "$tracked" || failed=yes
+    fi
+    if [[ -n $failed ]] || ! use_scripts "$branch" "$NEW_SCRIPTS" "$NEW_SCRIPTS" "$url"; then
+        failed=yes
+        put_scripts_back || failed=broken
+    fi
+    if [[ -e $KEPT_SETTINGS ]]; then
+        mv -f "$KEPT_SETTINGS" "$settings" \
+            || fail "$KEPT_SETTINGS has the settings of Lente, move it to $settings"
+    fi
+    trap - INT TERM HUP
+    [[ $failed != broken ]] || fail "Git could not change the scripts, and could not go back to those
+of before, see above.  $SCRIPTS_REPO_DIR has the commit $old_commit of $old_url."
+    [[ -z $failed ]] || not_changed "Git could not change the scripts, see above."
+    scripts_git update-ref -d "$NEW_SCRIPTS"
+
+    echo "Lente uses $url now, branch $branch"
+    others=$(scripts_git status --porcelain -- . ":(exclude)$tracked" | sed -n 's/^?? /  /p')
+    [[ -z $others ]] || printf '%s\n' "These are not in your repo, they stay here:" "$others"
 }
 
 # The files of a clone that Lente needs, and the key in the place where git_pull_watcher.sh has it
 check_clone () {
     local file
-    for file in lente.sh git_pull_watcher.sh prism/api.py; do
+    for file in "${SCRIPTS_FILES[@]}"; do
         if [[ ! -e "$ROOT_LENTE_DIR/$file" ]]; then
             fail "$ROOT_LENTE_DIR has no $file, the repo must be a copy of Sistemi's scripts repo"
         fi
@@ -913,8 +1103,8 @@ UNIT
 install_root_lente () {
     local installed_at
     set_computer_name "$1"
-    say "Your scripts repo, in $SCRIPTS_REPO_DIR"
-    clone_scripts_repo
+    say "The scripts repo, in $SCRIPTS_REPO_DIR"
+    get_scripts_repo
     check_clone
     cd "$ROOT_LENTE_DIR" || fail "$ROOT_LENTE_DIR can't be used"
 
@@ -937,6 +1127,9 @@ Run this script again, it continues from here"
     echo "    grep site_key $ROOT_LENTE_DIR/$SETTINGS_FILE"
     echo "- For each computer make a code in the Station Manager, with 'New Code'.  It also shows"
     echo "  the command to install it."
+    if is_sistemi_repo "$(scripts_url)"; then
+        echo "- For production use your own scripts repo.  Run this script again to change to it"
+    fi
 }
 
 # --- a Lente with another one above it ---
@@ -1035,7 +1228,7 @@ main () {
             if [[ -n $address ]]; then
                 echo "This installs a Lente below the Lente at $upstream_url, and its database."
             else
-                echo "This installs the root Lente, its database, and a copy of your scripts repo."
+                echo "This installs the root Lente, its database, and a copy of the scripts repo."
                 echo "It adds a service for the 'git pull' button.  For a Lente with another one"
                 echo "above it, stop and give the address of that one, see --help."
             fi

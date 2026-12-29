@@ -6,6 +6,9 @@ import json
 import os
 import shutil
 import subprocess
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -113,7 +116,8 @@ def test_remote_does_not_answer(repos):
     __, clone = repos
     bin_dir = clone.parent / "bin"
     bin_dir.mkdir()
-    (bin_dir / "git").write_text("#!/bin/sh\nexec sleep 60\n")
+    (bin_dir / "git").write_text(
+        f'#!/bin/sh\n[ "$3" = fetch ] && exec sleep 60\nexec {shutil.which("git")} "$@"\n')
     (bin_dir / "git").chmod(0o755)
     found = _watch_once(clone, PATH=f"{bin_dir}:{os.environ['PATH']}", FETCH_TIMEOUT_SECONDS="1")
     assert (found["success"], found["message"]) == (False, "no answer in 1 s")
@@ -125,6 +129,52 @@ def test_no_ssh_key(repos):
     (clone / "public" / ".ssh" / "id_ed25519").unlink()
     found = _watch_once(clone)
     assert (found["success"], found["message"]) == (False, "SSH configuration is invalid")
+
+
+@pytest.fixture
+def web_remote(repos):
+    """The remote as a public repo with HTTP, and a clone without an SSH key"""
+    remote, clone = repos
+    shutil.rmtree(clone / "public" / ".ssh")
+    _git(remote, "update-server-info")
+    handler = partial(SimpleHTTPRequestHandler, directory=str(remote))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    _git(clone, "remote", "set-url", "origin", f"http://127.0.0.1:{server.server_port}/.git")
+    yield remote, clone
+    server.shutdown()
+    server.server_close()
+
+
+def test_public_repo_needs_no_key(web_remote):
+    """Sistemi's repo of Try It (scripts#93)"""
+    remote, clone = web_remote
+    _commit(remote, "0.10-2")
+    _git(remote, "update-server-info")
+    found = _watch_once(clone)
+    assert (found["success"], found["commits"], found["version"]) == (True, 1, "0.10-2")
+    (clone / "public" / ".git_trigger").touch()
+    _watch_once(clone)
+    assert json.loads((clone / "public" / ".git_pull_result.json").read_text())["success"]
+    assert "0.10-2" in (clone / "public" / "VERSION").read_text()
+
+
+def test_release_branch(repos):
+    """Lente can use any branch, a push to another one is not a new version (scripts#93)"""
+    remote, clone = repos
+    _git(remote, "checkout", "-b", "release")
+    _git(clone, "fetch")
+    _git(clone, "checkout", "release")
+    _git(remote, "checkout", "master")
+    _commit(remote, "0.10-2")
+    assert _watch_once(clone)["commits"] == 0
+    _git(remote, "checkout", "release")
+    _commit(remote, "0.10-3")
+    found = _watch_once(clone)
+    assert (found["commits"], found["version"]) == (1, "0.10-3")
+    (clone / "public" / ".git_trigger").touch()
+    _watch_once(clone)
+    assert "0.10-3" in (clone / "public" / "VERSION").read_text()
 
 
 @pytest.mark.parametrize("new_script, started", [

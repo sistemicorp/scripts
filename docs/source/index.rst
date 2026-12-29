@@ -69,7 +69,6 @@ Questions?  Email info@sistemi.ca.
    install_guide
    _deployment
    prism_demo
-   lente_demo
    _security
    Lente in the Cloud <lente_cloud>
    MES Integration <_mes_integration>

@@ -173,12 +173,14 @@ changes the version at every commit.  Install the hook once, then commit your fi
     git add public/prism/scripts/mycompany
     git commit -m "P001 board test"
 
-The commit stays on your computer.
+The commit stays on your computer.  With commits of your own the `git pull` button does not get Sistemi's changes
+any more.  To go on with your own repo, push them to it first, then
+:ref:`let Lente use it <change-scripts-repo>`.
 
 Lente and Prism must be running, and nobody logged in to Prism, or the scripts are not sent.  In about a
 minute Prism has them, and restarts.  Then,
 
-#. log in to Prism, http://127.0.0.1:6590
+#. log in to Prism, https://127.0.0.1:6590
 #. in `Test Configuration`, select the group `mycompany` and your script
 #. press `Validate`, `Start Testing`, then `START ALL`
 
@@ -193,7 +195,7 @@ repair.  In production the operator looks at the PASS/FAIL lights on the jig, se
 9. See It in Lente
 ******************
 
-Log in to Lente, http://127.0.0.1:6595
+Log in to Lente, https://127.0.0.1:6595
 
 * `Result Search` lists your run.  Select it to see each measurement with its limits.  The full name of the
   reading is `mycompany.P001.P001_BLT.BLT100_voltage.V3V3`

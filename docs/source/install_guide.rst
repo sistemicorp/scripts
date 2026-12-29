@@ -81,7 +81,10 @@ It asks for,
 * the name of the computer
 * the SSH address of your scripts repo, for example `git@github.com:my-company/scripts.git`.  It
   shows a key, add it to the repo as a deploy key without write access.  This also works with another
-  Git service than GitHub
+  Git service than GitHub.  If you don't have a repo yet press Enter, you can
+  :ref:`change to your own repo <change-scripts-repo>` later
+* the branch of your repo that Lente uses.  The default is the main branch.  With another one, for example
+  `release`, you decide what the stations get, by merging into it
 * if you want HTTPS.  The browser asks you to accept the certificate the first time, see
   :doc:`Security <_security>`
 * an email and a password for your admin account
@@ -105,9 +108,10 @@ Until Lente has started once it downloads the released image, also if the comput
 
 Open Lente, log in with your own account, and go to `Admin`, `Account Management`,
 
-#. add the role `Sync Users` to your account.  It lets Lente send the account to the stations
 #. press `New Account` and make an account for each operator, with `Active`, `OPERATOR` and
    `Sync Users`.  A password needs at least 12 characters
+#. check your own account.  `install.sh` gave it `ADMIN` and `Sync Users`, which lets Lente send it to the
+   stations.  Remove `Sync Users` if you don't want to log in to them with this account
 
 See :doc:`Lente Accounts <lente_accounts>` for the other roles.
 
@@ -231,8 +235,12 @@ set the name of the computer::
 Restart the computer.
 
 
+.. _lente-full-install:
+
 Install Lente by Hand
 =====================
+
+.. _lente-demo-postgres:
 
 **Database.**  Start Postgres, with your database password in place of `<db password>`::
 

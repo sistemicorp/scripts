@@ -325,7 +325,8 @@ It lists the :doc:`settings.json <settings_json>` values to change, for example
 ``use_https`` on, ``demo`` off, and ``"postgres"`` as the Postgres ``ip``.
 Change them and run ``setup`` again, until it says "Setup done".
 
-``admin`` adds your admin account, and asks for its password (at least 12 characters).
+``admin`` adds your admin account, and asks for its password (at least 12 characters).  The account has the role
+`Sync Users`, remove it in `Account Management` if you don't want this account on your stations.
 A new Lente has no users, and the demo users do not work behind the proxy.
 Skip it if ``public/users.sqlite`` already has your admin.
 If you forget the password, see :ref:`forgotten-admin-password`.

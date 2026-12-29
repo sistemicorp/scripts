@@ -42,10 +42,12 @@ echo "docker $*" >> "$CALLS"
 [[ $* == *POSTGRES_PASSWORD* ]] && echo "$POSTGRES_PASSWORD" > "$SECRETS/database"
 [[ $* == *add_admin* ]] && cat > "$SECRETS/admin"
 exit 0""",
-    "git": """echo "git $*" >> "$CALLS"
+    "git": """[[ $1 == -C ]] && { echo "$ORIGIN"; exit; }
+echo "git $*" >> "$CALLS"
 echo "$GIT_SSH_COMMAND" > "$SECRETS/ssh_command"
-[[ -n $CLONE_FAILS ]] && exit 128
-mkdir -p "$3/.git" && cp -r "$REPO" "$3/public" """,
+[[ -n $NO_ACCESS ]] && exit 128
+[[ $1 == ls-remote ]] && { printf "$REFS"; exit; }
+mkdir -p "${!#}/.git" && cp -r "$REPO" "${!#}/public" """,
     "ssh-keyscan": """echo "$*" > "$SECRETS/scan"
 [[ -z $NO_INTERNET ]] && echo "host ssh-ed25519 AAAA" """,
     "ssh-keygen": """if [[ $1 == -l ]]; then echo "256 SHA256:abc host (ED25519)"; exit; fi
@@ -53,7 +55,10 @@ echo private > "${!#}"; echo "ssh-ed25519 PUBLIC" > "${!#}.pub" """,
 }
 PULL_LENTE = "docker pull sistemicorp/lente"
 ACCOUNT = ("y", EMAIL, PASSWORD, PASSWORD)
-CLONE = (URL, "y", "y")  # the address, the fingerprints are right, the key is added
+# the address, the fingerprints are right, the key is added, Enter for the main branch
+CLONE = (URL, "y", "y", "")
+SISTEMI_URL = "https://github.com/sistemicorp/scripts.git"
+REFS = r"ref: refs/heads/main\tHEAD\n1\tHEAD\n1\trefs/heads/main\n2\trefs/heads/release\n"
 RESTART, HTTPS, NO_HTTPS = "y", "y", "n"
 
 
@@ -92,7 +97,7 @@ def computer(tmp_path):
         calls.write_text("")
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "CALLS": str(calls),
                "HOME": str(home), "NAME_FILE": str(name_file), "SECRETS": str(secrets),
-               "REPO": str(repo), **env}
+               "REPO": str(repo), "ORIGIN": URL, "REFS": REFS, **env}
         r = subprocess.run(["bash", install_sh, *(args or ("--lente",))], env=env, cwd=tmp_path,
                            input="".join(f"{line}\n" for line in typed), capture_output=True,
                            text=True, timeout=60)
@@ -112,9 +117,10 @@ def test_root_lente(computer):
     r = computer.run()
     assert r.rc == 0, r.err
     done = [" ".join(call.split()[:2]) for call in r.calls]
-    assert done == ["sudo hostnamectl", "git clone", "docker pull", "docker pull", "docker run",
-                    "docker run", "lente.sh --restart=always", "curl https://127.0.0.1:6595/ready",
-                    "sudo install", "sudo systemctl", "sudo systemctl", "sudo systemctl"]
+    assert done == ["sudo hostnamectl", "git ls-remote", "git clone", "docker pull", "docker pull",
+                    "docker run", "docker run", "lente.sh --restart=always",
+                    "curl https://127.0.0.1:6595/ready", "sudo install", "sudo systemctl",
+                    "sudo systemctl", "sudo systemctl"]
 
     settings = computer.settings()
     assert (settings["demo"], settings["root_authority"], settings["use_https"]) == (
@@ -159,7 +165,7 @@ def test_key_of_the_repo(computer):
     ("ssh://git@git.example.com:2222/me/scripts.git", "-p 2222 git.example.com")])
 def test_git_service(computer, url, scan):
     """[Edge] another service than GitHub, also on another port"""
-    assert computer.run(typed=typed(clone=("https://x/y.git", url, "y", "y"))).rc == 0
+    assert computer.run(typed=typed(clone=("https://x/y.git", url, "y", "y", ""))).rc == 0
     assert computer.secret("scan") == scan
 
 
@@ -199,7 +205,7 @@ def test_old_image_and_no_docker_hub(computer):
 @pytest.mark.parametrize("url, shown", [("git@github.com:me/scripts.git", True), (URL, False)])
 def test_fingerprints_of_github(computer, url, shown):
     """The page to compare them with is only known for GitHub"""
-    r = computer.run(typed=typed(clone=(url, "y", "y")))
+    r = computer.run(typed=typed(clone=(url, "y", "y", "")))
     assert ("https://docs.github.com/" in r.out) == shown
 
 
@@ -218,12 +224,62 @@ def test_run_again(computer):
 
 def test_clone_failed(computer):
     """[Unhappy] the key was not added.  Running it again uses the same key"""
-    r = computer.run(typed=typed(clone=(*CLONE, "n"))[:-6], CLONE_FAILS="1")
+    r = computer.run(typed=typed(clone=(*CLONE[:-1], "n"))[:-6], NO_ACCESS="1")
     assert r.rc == 1 and "run this script again when the key is added" in r.err
     key = computer.home / "git" / "scripts.ssh" / "id_ed25519"
     key.write_text("the same key")
     assert computer.run().rc == 0
     assert (computer.public / ".ssh" / "id_ed25519").read_text() == "the same key"
+
+
+@pytest.mark.parametrize("answers, branch", [
+    (("",), "main"),
+    (("release",), "release"),
+    (("releas", "main HEAD", "release"), "release"),  # [Unhappy] asks again
+])
+def test_branch(computer, answers, branch):
+    """The branch that Lente uses, the main branch of the repo is the default (scripts#93)"""
+    r = computer.run(typed=typed(clone=(*CLONE[:-1], *answers)))
+    assert r.rc == 0, r.err
+    clone = next(call for call in r.calls if call.startswith("git clone"))
+    assert clone.startswith(f"git clone --branch {branch} {URL} ")
+    assert r.out.count("The repo has no branch") == len(answers) - 1
+
+
+def test_empty_repo(computer):
+    """[Unhappy]"""
+    r = computer.run(typed=typed(clone=CLONE[:-1]), REFS="")
+    assert r.rc == 1 and "is empty" in r.err
+
+
+@pytest.mark.parametrize("answer", ["", SISTEMI_URL, "git@github.com:sistemicorp/scripts.git"])
+def test_sistemis_scripts(computer, answer):
+    """Try It: Sistemi's public repo, without a key (scripts#93)"""
+    r = computer.run(typed=typed(clone=(answer,)), ORIGIN=SISTEMI_URL)
+    assert r.rc == 0, r.err
+    git = [call for call in r.calls if call.startswith("git")]
+    assert git == [f"git clone {SISTEMI_URL} {computer.home}/git/scripts"]
+    assert not (computer.public / ".ssh").exists()
+    assert "Run this script again to change to it" in r.out
+
+
+def test_sistemis_scripts_not_reachable(computer):
+    """[Unhappy]"""
+    r = computer.run(typed=typed(clone=("",)), NO_ACCESS="1")
+    assert r.rc == 1 and "it needs internet access" in r.err
+
+
+@pytest.mark.parametrize("url, asked", [
+    (SISTEMI_URL, True), (SISTEMI_URL.removesuffix(".git"), True),
+    ("git@github.com:SistemiCorp/scripts.git", True),
+    ("git@github.com:me/scripts.git", False), ("https://github.com/sistemicorp/scripts2", False)])
+def test_run_again_with_sistemis_scripts(computer, url, asked):
+    """[Edge] it offers to change the repo, Enter keeps it"""
+    computer.run(typed=typed(clone=("",)))
+    r = computer.run(typed=("y", *([""] if asked else []), "n"), DATABASE="0123", ORIGIN=url)
+    assert r.rc == 0, r.err
+    assert ("uses Sistemi's example scripts" in r.out) == asked
+    assert not any(call.startswith("git") for call in r.calls)
 
 
 def test_fingerprints_are_wrong(computer):

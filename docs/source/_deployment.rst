@@ -136,8 +136,8 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
 
 * Lente
 
-  * install "full" per :ref:`Lente Full Install <lente-full-install>` HOWEVER,
-    change the git source to be your repo.
+  * install the root Lente with `install.sh` and your own scripts repo, see the
+    :doc:`Installation Guide <install_guide>`.
   * Use Lente Station management to push your repo to downstream Prism (and/or
     Lente) computers.
   * Lente serves `install.sh`, `prism.sh` and `cert.pem` from its `public` folder, for example at
@@ -297,7 +297,7 @@ second clone of your scripts repo,
      - Used for
      - Changed by
    * - `~/git/scripts`
-     - Lente, always on your main branch
+     - Lente, always on the :ref:`branch that it uses <change-scripts-repo>`
      - only `git pull`
    * - `~/prism/public`
      - the production Prism
@@ -334,8 +334,8 @@ and set up Python in it, see :ref:`_development:Installing Python`.  Then for ea
        cd ~/prism/public
        ./prism.sh start
 
-#. Merge your branch into the main branch, push it, and press `git pull` in the `Station Manager` of the root
-   Lente.  Prism gets the scripts with the next `Sync Script`.
+#. Merge your branch into the branch that Lente uses, push it, and press `git pull` in the `Station Manager` of
+   the root Lente.  Prism gets the scripts with the next `Sync Script`.
 
 `prism.sh` shows a warning when it stops the Prism of another folder.
 
@@ -839,8 +839,8 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
 `install.sh` sets this up.  To do it by hand, once on the Lente host, the full steps, with commands and
 troubleshooting, are in the comments at the top of `public/git_pull_watcher.sh`.
 
-* The scripts repo remote must use SSH (`git@github.com:OWNER/REPO.git`), check with
-  `git remote -v`.
+* The remote of your private scripts repo must use SSH (`git@github.com:OWNER/REPO.git`), check with
+  `git remote -v`.  A public repo can also use HTTPS, it needs no key, so skip the next two steps.
 * Create a dedicated SSH key without a passphrase in `public/.ssh` (`id_ed25519`) and add its
   public key to the GitHub repo as a read-only Deploy key.  `public/.ssh` is in `.gitignore` and
   is not sent to stations.
@@ -877,6 +877,48 @@ troubleshooting, are in the comments at the top of `public/git_pull_watcher.sh`.
     sudo systemctl restart lente-git-pull-watcher
 
 
+.. _change-scripts-repo:
+
+Change the Repo or the Branch
+=============================
+
+**From Sistemi's example scripts to your own repo.**  Your repo must be a copy of Sistemi's with its history, for
+example a fork, see :ref:`Your Own Git Repo <_development:Your Own Git Repo>`.  On the Lente computer run
+`install.sh` again, and enter the SSH address of your repo::
+
+    curl -fO https://raw.githubusercontent.com/sistemicorp/scripts/master/public/install.sh
+    bash install.sh --lente
+
+It asks you to add a deploy key, as for a new installation, and which branch Lente uses.  It shows the old and
+the new version before it changes anything, and starts Lente again.
+
+* The accounts, stations, results, settings and license stay.
+* Files that you added and that are in no repo stay too, it lists them.  Lente also sends these to the stations.
+* It stops and changes nothing if work would be lost: the clone has changed files or commits that are not in your
+  repo, your repo has another history, or it has files such as `users.sqlite` that would replace the ones of Lente.
+  Push commits that you made on this computer to a branch of your repo first, with your own Git account::
+
+      cd ~/git/scripts
+      git push git@github.com:my-company/scripts.git HEAD:refs/heads/first-tests
+
+* If the version did not change, press `Sync Script` in the `Station Manager`, see below.
+
+**To another branch.**  Lente can use any branch, for example `release`.  The `git pull` button and
+:ref:`auto_git_pull <auto-git-pull>` then only get what is pushed to that branch.  To change it later, on the Lente
+computer::
+
+    cd ~/git/scripts
+    git checkout release
+
+Then press `Sync Script` in the `Station Manager`.
+
+**The version must change.**  Stations are only synced automatically when `public/VERSION` changes, also after the
+`git pull` button.  The `pre-commit` hook changes it with each commit, but git does not run that hook for a merge,
+and the merge button of GitHub does not either.  After a merge into `release` the version can be the same as before,
+Lente then has the new scripts and the stations do not.  Two branches can also have the same version.  Press
+`Sync Script`, it always sends the scripts, or add a commit after the merge.
+
+
 .. _auto-git-pull:
 
 Automatic Git Pull
@@ -894,15 +936,10 @@ stations, set `auto_sync_scripts` on those Prisms instead of on Lente.  A statio
 script loaded is updated when it is free.
 
 * **Every push is a release.**  Whoever can push to the branch can run code on your stations.  Use a separate
-  branch, for example `production`, protect it on GitHub, and check it out once in the clone of Lente::
-
-    git checkout production
-
+  branch, for example `production`, protect it on GitHub, and :ref:`let Lente use it <change-scripts-repo>`.
   Merge into it to release.
-* **Every release must change** `public/VERSION`.  Stations are synced when the version changes.  The
-  `pre-commit` hook changes it with each commit, but git does not run that hook for a merge, and the merge
-  button of GitHub does not either.  Until the version changes, Lente has the new scripts and the stations do
-  not.  After such a merge add a commit, or use `Sync Script`.
+* **Every release must change** `public/VERSION`, which a merge does not always do, see
+  :ref:`Change the Repo or the Branch <change-scripts-repo>`.
 * A pull that fails is not tried again for the same commit.  The error is shown next to the `git pull` button
   and in the system log.  Fix the cause, then press `git pull` or push a new commit.
 
