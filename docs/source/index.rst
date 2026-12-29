@@ -10,6 +10,10 @@ shows them on a dashboard.
 .. image:: static/Screenshot_lente_throughput.png
    :alt: Lente Result Analytics, throughput and yield
 
+**AI can do most of the heavy lifting.**  With the :doc:`Prism Assistant <_assistant>`, an AI
+assistant such as Claude Code can plan your PCBA tests, write and lint the test scripts and Python
+code, and help you run them in CI.  You review the work and try it on your hardware.
+
 New here?  Read :doc:`What is Prism/Lente? <overview>`, then :doc:`try it <try_it>` on your own
 computer, no test hardware is needed.
 
