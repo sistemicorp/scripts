@@ -826,3 +826,6 @@ Only `disk_space` can be `Critical`.  The other checks never stop testing or upl
    * - `database`
      - A Lente can't use its results database for more than 5 minutes, `Error`.  The results stay staged
      - Check that the database runs, and its settings
+   * - `auto_sync_scripts`
+     - Never, it shows if the `auto_sync_scripts` setting of that computer is `on` or `off`
+     - Nothing, or change the setting in :doc:`settings.json <settings_json>`

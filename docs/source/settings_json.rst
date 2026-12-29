@@ -259,6 +259,9 @@ its limits or to turn it off,
    * - ``database``
      - Lente
      - ``minutes`` 5
+   * - ``auto_sync_scripts``
+     - Prism, Lente
+     -
 
 All of them also have ``enable``.  See :ref:`Health Checks <health-checks>` for what they mean and what to do.
 
