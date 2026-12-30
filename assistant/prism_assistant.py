@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.13"
+SERVER_VERSION = "0.6.14"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -154,8 +154,16 @@ Rules to follow when helping:
   for all, Settings for one Prism, or in New Code.  Never tell the customer to edit
   settings.json on a Prism that has a Lente for one of these, it is not used there.  After a
   change Prism needs a Restart.  Only site_key, use_https, net_iface, rest_api_token and
-  opcua_server stay in its settings.json.  A Prism without Lente has all settings in that file,
-  and a Lente has its own in its settings.json.  See docs/source/prism_settings.rst.
+  opcua_server stay in its settings.json.  A Prism without Lente has all settings in that file.
+  See docs/source/prism_settings.rst.
+- The settings of a Lente are set on its Settings page, in the Admin menu, also email, product
+  alerts, the login code of the Admins and auto_git_pull.  They are not used from settings.json,
+  never tell the customer to add them there.  After a change Lente needs a Restart, from that
+  page.  Only site_key, use_https, postgres or mssql, root_authority, result_server_url,
+  net_iface and opcua_server stay in the file.  See docs/source/lente_settings.rst.
+- If no Admin can log in to change a setting of Lente, for example as the login code does not
+  arrive, the customer runs the command in docs/source/lente_settings.rst Command to Reset
+  Settings.
 - A Prism always restarts and runs tests without Lente, with its last settings.  Only the first
   start of a new Prism needs Lente.
 - Forgotten Lente password: another Admin sets a new one in Account Management.  When no Admin
@@ -223,7 +231,8 @@ Rules to follow when helping:
   its driver arguments, {{"hdr_def": <header definition file>, "name": <BOND name>}}; BOND_ALL
   means every BOND and is never a BOND's name.  bond_progfresh_0.scr writes the
   name in its driver arguments, bond_config_0.scr writes the name typed in its BondName field to
-  every attached BOND, bond_update_0.scr updates the BONDs named in its BondName field.  When a customer starts with BOND, tell them they need a BOND naming scheme before
+  every attached BOND, bond_update_0.scr updates the BONDs named in its BondName field.  When a
+  customer starts with BOND, tell them they need a BOND naming scheme before
   naming any BOND, especially with more than one kind of BOND based jig (or more than one
   station on a computer): one name per kind of jig, such as <product>-<stage> (P1150-BLT,
   P1150-FAT), used in every script of that jig.  Never leave a customer's BONDs named EXAMPLE,
@@ -295,7 +304,7 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    and ask for the output.
 8. Give me an ordered checklist for my deployment: repo merge and tests, my own admin account
    with the role Sync Users (stored as SERVERSYNC), settings changes per computer (those of a
-   Prism in Lente, docs/source/prism_settings.rst),
+   Prism and of Lente in the browser, docs/source/prism_settings.rst and lente_settings.rst),
    vendor tools, licence, image tags, staged results sent, backup of the results database
    and the Lente files copied to another computer (before the new Lente starts, it changes
    the database), the order to upgrade Lente and the Prisms, enrolment of every station when
@@ -666,8 +675,8 @@ def create_server():
     @mcp.tool()
     def check_settings(path: str = "", role: str = "", compare_with: str = "") -> str:
         """Check a settings.json for the current Prism/Lente version: missing, obsolete and
-        example values.  Secret values are never shown.  Most settings of a Prism are not in it,
-        they are set in Lente, see docs/source/prism_settings.rst.
+        example values.  Secret values are never shown.  Most settings are not in it, they are set
+        in Lente, see docs/source/prism_settings.rst and docs/source/lente_settings.rst.
 
         path: default public/settings.json (a new clone has none), may be outside the repo, ~ is
             the home directory

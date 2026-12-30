@@ -4,6 +4,8 @@ Prism Settings
 The settings of a Prism are set in Lente, in the `Station Manager`.  Only an Admin can change them.  Nobody has to
 edit a file on the Prism computer.
 
+The settings of Lente itself are on another page, see :doc:`Lente Settings <lente_settings>`.
+
 This page is for a Prism with a Lente.  A :doc:`Prism without Lente <prism_without_lente>` has the same settings in
 its :doc:`settings.json <settings_json>`.
 
@@ -93,7 +95,7 @@ All Settings
 ************
 
 `Default` is the value of `Prism Defaults` on a new Lente.  The last column is the name in `settings.json`, for a
-Prism without Lente.  Its defaults are in :ref:`settings_json:Prism and Lente`.
+Prism without Lente.  Its defaults are in :ref:`settings_json:Prism Without Lente`.
 
 .. list-table:: Scripts
    :header-rows: 1
@@ -105,9 +107,8 @@ Prism without Lente.  Its defaults are in :ref:`settings_json:Prism and Lente`.
      - In settings.json
    * - Install new scripts automatically
      - on
-     - Lente installs new scripts on this Prism, when nobody is logged in and no script is loaded.  If
-       ``auto_sync_scripts`` is on in the `settings.json` of Lente it does this for all its stations, also for one
-       where it is off here
+     - Lente installs new scripts on this Prism, when nobody is logged in and no script is loaded.  If it is off,
+       somebody has to press `Sync Script`
      - ``auto_sync_scripts``
    * - Check that scripts were not changed
      - off

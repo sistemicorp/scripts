@@ -513,8 +513,8 @@ This is a typical deployment of one product with two test stages, on one product
   * one Prism per jig type, BLT on a :doc:`BOND <prism_bond>` Bed of Nails jig with a
     programmer, FAT with a label printer, each set up with the
     :ref:`Prism Computer Checklist <prism-computer-setup>`
-  * the `Prism Defaults` as they are, scripts are installed automatically, so a new scripts version reaches the
-    stations without visiting them
+  * the `Prism Defaults` and the `Settings` of Lente as they are, scripts are installed automatically, so a new
+    scripts version reaches the stations without visiting them
 
 * Releasing a script change
 
@@ -535,9 +535,9 @@ Settings.JSON File
 
   * It is made when the computer is installed, by `install.sh`, ``./prism.sh admin`` or ``./proxy.sh setup``.
   * It is not in your scripts repo, and `.gitignore` leaves it out.  Do not commit it.
-  * To change a setting of Lente, edit the file on the Lente computer and start Lente again.
+  * It only has what the computer needs to start, such as the `site_key`, and what belongs to that computer.
 
-* The settings of a Prism are set in Lente, its file only has the `site_key` and what belongs to that computer.  See
+* All other settings are set in Lente, by an Admin in the browser.  See :doc:`Lente Settings <lente_settings>` and
   :doc:`Prism Settings <prism_settings>`
 
 * This file is NOT propagated within the deployment by Lente.
@@ -547,7 +547,7 @@ Settings.JSON File
   characters.
 
 
-See :doc:`settings.json <settings_json>` for the settings of Lente, and starter files for Prism and Lente.
+See :doc:`settings.json <settings_json>` for what is in the file, and starter files for Prism and Lente.
 
 
 .. _jigs-file:
@@ -809,9 +809,9 @@ Lente Git Pull
 **************
 
 The root Lente (`"root_authority": true`) can update its scripts from GitHub with the `git pull`
-button on the `Station Manager` page.  The button is shown to ADMIN users only.  With
-`auto_sync_scripts` on, Lente then syncs the new scripts to its stations, see
-:doc:`settings.json <settings_json>`.
+button on the `Station Manager` page.  The button is shown to ADMIN users only.  Lente then syncs
+the new scripts to each station that has `Install new scripts automatically` on, see
+:doc:`Prism Settings <prism_settings>`.
 
 Lente runs in a Docker container that has no git access, so the pull is done on the host computer
 by the helper script `public/git_pull_watcher.sh`.  The button creates the file
@@ -925,18 +925,15 @@ Automatic Git Pull
 ==================
 
 The root Lente can pull new scripts without anyone pressing `git pull`.  Push to GitHub, and a minute or
-two later the stations have the new scripts.  Set this in the `settings.json` of the root Lente, and restart it::
+two later the stations have the new scripts.  On the :doc:`Settings page <lente_settings>` of the root Lente turn on
+`Pull new scripts from the repo automatically`, and restart it.
 
-    "root_authority": true,
-    "auto_git_pull": true,
-    "auto_sync_scripts": true
+This updates Lente.  Lente then updates each station that has `Install new scripts automatically` on, which is the
+default.  A station with a user logged in or a script loaded is updated when it is free.
 
-`auto_git_pull` updates Lente, `auto_sync_scripts` then updates all its stations.  A station with a user logged in or
-a script loaded is updated when it is free.
-
-To update only some of the stations, set `auto_sync_scripts` to ``false`` here.  Then in the `Station Manager` turn off
-`Install new scripts automatically` in `Prism Defaults`, and turn it on in the `Settings` of those Prisms.  While it is
-on in this file, Lente updates every station.
+To update only some of the stations, turn off `Install new scripts automatically` in the `Prism Defaults` of the
+`Station Manager`, and turn it on in the `Settings` of those Prisms.  A Lente below decides this on its own `Settings`
+page, with `Get new scripts from the Lente above`.
 
 * **Every push is a release.**  Whoever can push to the branch can run code on your stations.  Use a separate
   branch, for example `production`, protect it on GitHub, and :ref:`let Lente use it <change-scripts-repo>`.
@@ -956,7 +953,7 @@ Prism and Lente check the computer they run on.  All checks are on without any s
 A check that fails is shown in the notification log.
 
 To change a limit or to turn a check off, for a Prism use its :doc:`settings in Lente <prism_settings>`, for a Lente
-its :doc:`settings.json <settings_json>`.
+its :doc:`Settings page <lente_settings>`.
 
 The `disk_space` check compares the free disk space with its limits: less than 5% is `Critical`, 10% `Error` and 20%
 `Warn`.  Prism checks
@@ -1008,5 +1005,6 @@ Only `disk_space` can be `Critical`.  The other checks never stop testing or upl
      - A Lente can't use its results database for more than 5 minutes, `Error`.  The results stay staged
      - Check that the database runs, and its settings
    * - `auto_sync_scripts`
-     - Never, it shows if the `auto_sync_scripts` setting of that computer is `on` or `off`
+     - Never, it shows if new scripts are installed automatically on that computer, `on` or `off`.  The root Lente
+       does not have it
      - Nothing, or change the setting

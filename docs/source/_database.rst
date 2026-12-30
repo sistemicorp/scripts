@@ -380,8 +380,8 @@ If it returns a non-zero value, or fails, Lente logs an error.  The result stays
 Purge Old Station Logs
 **********************
 
-Prism and Lente can send their own log files to the database, with `Send Logs` in the `Admin` menu or with
-`send_logs_on_startup`, see :ref:`settings_json:Logs Sent at Startup`.  They help with a recent problem, and
+Prism and Lente can send their own log files to the database, with `Send Logs` in the `Admin` menu or
+at each start, see :ref:`settings_json:Logs Sent at Startup`.  They help with a recent problem, and
 old ones are not useful, but Lente does not delete them.  Your database admin can add a job to Postgres
 that deletes them every night.
 

@@ -9,7 +9,7 @@ until the system is operating correctly and only then able encryption and other 
 Settings.json
 =============
 
-Most of the security of the system is set by the :doc:`settings.json <settings_json>` of Lente, and by the
+Most of the security of the system is set by the :doc:`Lente Settings <lente_settings>`, and by the
 :doc:`Prism Settings <prism_settings>` that an Admin sets in Lente.
 
 Each Prism and Lente has its own `settings.json`, made when the computer is installed.
@@ -20,14 +20,15 @@ Lente and Prism computers.
 A Prism does not need the Lente settings, such as the database password, so leave them out there.
 
 The settings that a Prism gets from Lente are signed with the `site_key`, also without HTTPS, and Prism refuses them if
-they were changed on the way.  Only an Admin of Lente can change them, and Lente records each change.
+they were changed on the way.  Only an Admin of Lente can change them, and Lente records each change, also of its own
+settings.
 
 
 Manifest Checking
 =================
 
 Turn it on for Prism with `Check that scripts were not changed` in the :doc:`Prism Settings <prism_settings>`, and for
-Lente with `manifest_check` in its :doc:`settings.json <settings_json>`.
+Lente with the setting of the same name in the :doc:`Lente Settings <lente_settings>`.
 
 The Manifest (file) is created by Lente to ensure the integrity of all the scripts and supporting files.
 The manifest is a list of files and corresponding hashes, which Prism will use to validate there are no
@@ -85,8 +86,9 @@ excludes everything below it.  Excluded files are also left out of the Manifest.
     drivers/my_driver/vendor_tool
     scripts/*/temp/*
 
-As a safeguard, Lente will not create a package larger than `scripts_zip_max_mb` (default 100 MB,
-uncompressed) set in `settings.json`.  If the limit is exceeded, the sync fails and the Lente log
+As a safeguard, Lente will not create a package larger than `Largest scripts package` in the
+:doc:`Lente Settings <lente_settings>` (default 100 MB, uncompressed).  If the limit is exceeded, the sync fails and
+the Lente log
 names the file that crossed the limit.
 
 

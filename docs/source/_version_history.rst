@@ -31,7 +31,8 @@ run it.  Use its `migrate_version` prompt.
    :ref:`Getting Updates From Sistemi <fork-updates>`.  Fix your scripts and drivers as the
    Migration Guide says, and check them with `prism_dev.py --lint`.
 #. Update the `settings.json` of each computer, as the Migration Guide says.  `settings.json`
-   is not synced by Lente.  The settings of a Prism are in Lente, see :doc:`Prism Settings <prism_settings>`.
+   is not synced by Lente.  Most settings are set in Lente, see
+   :doc:`Prism Settings <prism_settings>` and :doc:`Lente Settings <lente_settings>`.
 #. Let the stations send their staged results to Lente before upgrading, check that each
    station's `public/result/.../stage` folder is empty.
 #. Stop Lente, and back up the results database and the Lente files, see
@@ -144,6 +145,18 @@ without Lente, only the first start of a new Prism needs it.  See :doc:`Prism Se
 * A setting that Lente has is not used any more from the `settings.json` of a Prism with a Lente.  Set values that are
   not the default in Lente.  `site_key`, `use_https`, `net_iface`, `rest_api_token` and `opcua_server` stay in the file.
 * A Prism without Lente has all its settings in `settings.json`, as before.
+
+The settings of a Lente are set on its new `Settings` page, in the `Admin` menu, also email, product alerts and the
+login code of the Admins.  See :doc:`Lente Settings <lente_settings>`.
+
+* They are not used from `settings.json` any more, and not taken over.  Set values that are not the default on the page,
+  and restart Lente.  Lente shows a notice with the names of those that are still in the file, remove them.
+* Only `site_key`, `use_https`, `postgres`, `mssql`, `root_authority`, `result_server_url`, `net_iface` and
+  `opcua_server` stay in the file.  The password of the mail server stays in `public/.env`.
+* If the login code of the Admins was on, it is off until you turn it on again on the page.
+* ``auto_sync_scripts`` of a Lente does not install scripts on its stations any more.  Each Prism has
+  `Install new scripts automatically` in its settings, which is on by default.
+* If no Admin can log in to change a setting, there is a :ref:`command <lente_settings:Command to Reset Settings>`.
 
 The `disk_space` health check has default rules, `Critical` below 5% free, `Error` below 10% and `Warn` below 20%.  It
 was off if `settings.json` had none.

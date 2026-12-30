@@ -112,7 +112,7 @@ tick.  Do the steps in any order, some can take days.
   :ref:`change to it <change-scripts-repo>`
 * **Add your license**: save the file as `~/git/scripts/public/sistemi.lic` and start Lente again.  Lente sends it to
   the stations
-* **Set up email (optional)**: see :ref:`Email Notifications <email-notifications>`
+* **Set up email (optional)**: on the `Settings` page, see :ref:`Email <email-notifications>`
 
 `Hide` hides the panel for all Admins, `Setup` in the `Admin` menu opens it again.  When all steps are done, except
 the optional one, the panel and the menu entry are gone for good.  Problems after that are in the `Health` column.
@@ -122,9 +122,12 @@ A Lente below another Lente gets its scripts and license from there, so it doesn
 If it stops, correct what it says and run the same command again.  It keeps what is already there.
 Until Lente has started once it downloads the released image, also if the computer has an older one.
 
-The settings of this Lente are in `~/git/scripts/public/settings.json`.  The file has secrets, and it is not in
-your repo.  Keep a :ref:`backup <install_guide:7. Back Up Lente>`.  See :doc:`settings.json <settings_json>` for
-all the settings.
+To change how this Lente works, go to `Admin`, `Settings`.  The defaults are good for most sites, see
+:doc:`Lente Settings <lente_settings>`.
+
+`install.sh` saved the `site_key`, the database password and what else Lente needs to start in
+`~/git/scripts/public/settings.json`.  You don't need to edit this file.  It is not in your repo, so keep a
+:ref:`backup <install_guide:7. Back Up Lente>`.
 
 
 4. Make Your Accounts
@@ -197,10 +200,10 @@ If the Lente computer fails, you need two backups to replace it.  Keep them on a
 
     docker exec lente_postgres pg_dump -U postgres -Fc resultbasekeysv1 > results.dump
 
-**The Lente files**, after a change to accounts, stations or settings, also those of a Prism, from the `public` folder:
-`.env`, `stations.sqlite`, `users.sqlite`, `settings.json` and `sistemi.lic`, and with HTTPS `cert.pem` and
-`key.pem`.  `.env` can only be read with `sudo`.  Without `stations.sqlite` every station must be enrolled
-again, and the settings of the Prisms are lost.  The stations refuse a Lente with another `cert.pem`.  These files have
+**The Lente files**, after a change to accounts, stations or settings, also those of a Prism, from the `public`
+folder: `.env`, `stations.sqlite`, `users.sqlite`, `settings.json` and `sistemi.lic`, and with HTTPS `cert.pem` and
+`key.pem`.  `.env` can only be read with `sudo`.  Without `stations.sqlite` every station must be enrolled again, and
+the settings of Lente and the Prisms are lost.  The stations refuse a Lente with another `cert.pem`.  These files have
 secrets, keep them private.
 
 The settings of a Prism need no other backup.  To replace a Prism computer, make a new code for the same name, it gets

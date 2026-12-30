@@ -340,8 +340,10 @@ Add the other users in Account Management.
 * Station app origins may have wildcards, like ``https://*.example.com`` or
   ``https://app[1-9].example.com``.
   ``setup`` refuses an origin that would match other people's domains, like ``https://*.com``.
-* To change a setting, run ``./proxy.sh setup`` again, or edit ``.env``, then
+* To change a setting of the proxy, run ``./proxy.sh setup`` again, or edit ``.env``, then
   ``./proxy.sh start``.
+* The settings of Lente are on its `Settings` page, see :doc:`Lente Settings <lente_settings>`.  If no Admin can log in
+  to change one, use ``./proxy.sh settings``, see :ref:`lente_settings:Command to Reset Settings`.
 * To update, run ``./proxy.sh update``, ``./proxy.sh stop``, then ``./proxy.sh start``.
 * The Let's Encrypt certificate renews by itself.
 * The results database is in the Docker volume ``lente_postgres_data``.

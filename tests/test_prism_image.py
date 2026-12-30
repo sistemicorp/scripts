@@ -319,8 +319,9 @@ def test_disk_would_be_critical(station):
 @pytest.mark.parametrize("critical, refused", [("100%", True), (None, False)])
 def test_disk_rules_of_lente(station, critical, refused):
     """a09-lente#150: they go before those of settings.json"""
+    in_file = "1 MB" if refused else "100%"
     station.settings(more='"health_checks": {"disk_space": {"rules": '
-                          f'[{{"free": "{"1 MB" if refused else "100%"}", "level": "Critical"}},]}}}},')
+                          f'[{{"free": "{in_file}", "level": "Critical"}},]}}}},')
     (station.folder / "station_settings.json").write_text(json.dumps({"settings": {
         "health_checks.disk_space": {"enable": True, "critical": critical, "warn": None}}}))
     r = station.run(station.server, "update")

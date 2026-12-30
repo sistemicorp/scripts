@@ -316,9 +316,10 @@ Good to know,
      env = dict(os.environ, PYTHONPATH=os.path.abspath("public/prism/packages"))
      subprocess.run([sys.executable, "-m", "my_package"], env=env)
 
-* Lente does not sync more than `scripts_zip_max_mb`, 100 MB by default, see
+* Lente does not sync more than 100 MB by default, see
   :ref:`_security:Script Sync Exclusions`.  Large packages, such as `pandas`, `matplotlib` and
-  `opencv-python-headless`, can need a higher limit in :doc:`settings.json <settings_json>`.
+  `opencv-python-headless`, can need a higher limit, `Largest scripts package` in the
+  :doc:`Lente Settings <lente_settings>`.
 * The packages are sent to every station again with each change of your scripts.  Keep the folder small if a
   location has a slow connection.
 * The files are part of the :ref:`Manifest <_security:Manifest Checking>`, like your scripts.

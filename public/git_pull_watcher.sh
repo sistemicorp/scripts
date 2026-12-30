@@ -26,7 +26,7 @@ This script watches for that file. When it appears, this script:
 It also runs git fetch every CHECK_SECONDS, and writes public/.git_pull_available.json, so
 that Lente can show that a new version is available.  A fetch does not change your files.  The
 file also has the branch and the address of the repo, without a user name or token.
-With "auto_git_pull" in settings.json, Lente then requests the pull itself.
+With auto_git_pull on its Settings page, Lente then requests the pull itself.
 
 After a pull that changes this script, it starts itself again with the new version.
 

@@ -352,6 +352,19 @@ def test_check_settings_of_a_prism_that_lente_has(repo):
     assert "WARN" not in out and "ERROR" not in out
 
 
+def test_check_settings_of_the_settings_page(repo):
+    """ Those that are set on the Settings page of Lente have no effect in its settings.json """
+    path, lente = "public/settings.json", '{"site_key": "kkkkkkkkkkkkkkkkkkkk", "postgres": {}%s}'
+    write(repo, path, lente % ', "email": {}, "auto_sync_scripts": true, "net_iface": "tun0"')
+    out = pk.check_settings(role="lente", root=repo)
+    assert "WARN not used, set them on the Settings page" in out
+    assert out.endswith(": auto_sync_scripts, email")
+
+    write(repo, path, lente % "")
+    out = pk.check_settings(role="lente", root=repo)
+    assert "OK the other settings are set on the Settings page" in out and "WARN" not in out
+
+
 def test_check_settings_of_the_file_from_lente(repo):
     """ [Unhappy] it is not one to edit """
     with pytest.raises(pk.KnowledgeError, match="not edited"):

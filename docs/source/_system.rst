@@ -116,8 +116,8 @@ Notes:
 
 #. The Result JSON is backed up at each level, in `public/result/.../bkup`.  These backups can be turned
    off, for a Prism with `Keep a copy of the results that were sent` in the
-   :doc:`Prism Settings <prism_settings>`, for a Lente with `"result_bkup_dir": null` in its
-   :doc:`settings.json <settings_json>`.
+   :doc:`Prism Settings <prism_settings>`, for a Lente with `Keep a copy of the results` in the
+   :doc:`Lente Settings <lente_settings>`.
 #. Any Lente dashboard can be accessed with web browser.  The results that can be seen
    will be that which is local to that Lente.
 

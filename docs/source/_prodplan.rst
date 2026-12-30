@@ -150,8 +150,8 @@ Constraints:
 * all script files must be under ``./public/prism/scripts``
 * files the tests need, such as firmware images, go in an ``assets`` folder next to the script,
   so they are versioned and synced with the script
-* the scripts package sent to the stations has a maximum size (`scripts_zip_max_mb` in
-  :doc:`settings.json <settings_json>`).  Leave large files that the stations don't need
+* the scripts package sent to the stations has a maximum size (`Largest scripts package` in the
+  :doc:`Lente Settings <lente_settings>`).  Leave large files that the stations don't need
   out of it with ``public/prism/scripts_zip.exclude``, see :ref:`_security:Script Sync Exclusions`
 
 Naming Conventions

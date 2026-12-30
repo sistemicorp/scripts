@@ -4,7 +4,7 @@ Screenshots
 Lente screenshots.
 
 The left menu has `Home`, `Station Manager`, `Result Search`, `Result Analytics`, `Create Traveller`, and under
-`Admin`, `Account Management`, `Shutdown` and `Send Logs`.  Until a new Lente is set up, `Admin` also has
+`Admin`, `Account Management`, `Settings`, `Shutdown` and `Send Logs`.  Until a new Lente is set up, `Admin` also has
 `Setup`.  Any logged in user can open `Result Search` and `Result Analytics`.  `Create Traveller` needs the Admin,
 ConfigMan or Developer role, the other pages need Admin.
 
@@ -127,11 +127,9 @@ Prism and Lente Station management console, Admin only.
     loaded, because restarting aborts any running tests.  Restart stays available to recover a
     station that is not responding.  It also warns if a station does not start again by itself, because it was
     started with ``--restart=no``.
-  * with `"auto_sync_scripts": true` in :doc:`settings.json <settings_json>`, Lente syncs
-    scripts to all stations automatically when the scripts version changes, no user is logged in,
-    and the station's test runner has no script loaded.  If a user logs in before the sync starts,
-    it waits and runs after they log out.  When it is off there, Lente still does this for each Prism that has
-    `Install new scripts automatically` on in its settings.
+  * Lente syncs scripts automatically to each Prism that has `Install new scripts automatically` on in its
+    settings, when the scripts version changes, no user is logged in, and the station's test runner has no script
+    loaded.  If a user logs in before the sync starts, it waits and runs after they log out.
 
 * `git pull` (shown only on the root Lente, `"root_authority": true`) updates the Lente scripts from
   GitHub.  The branch, and a new version on GitHub, are shown next to the button.
@@ -140,7 +138,7 @@ Prism and Lente Station management console, Admin only.
 * `Latest release` (shown only on the root Lente) is the newest Prism and Lente version on Docker Hub.
   A computer with an older version has `(outdated)` after its version.  Update it with
   `Image Update`, there is no need to if you hold your deployment at a version.
-  Set `update_check` to `false` in :doc:`settings.json <settings_json>` to turn the check off.
+  To turn the check off, see :doc:`Lente Settings <lente_settings>`.
 * `Image Update` (shown only on the root Lente) opens the page to update Prisms and downstream Lentes, or to
   hold them at a version, see :ref:`Update From the Station Manager <image-update>`.
 * `Offline Stations` lists every station that has pinged this Lente but is not pinging now, with its
@@ -161,6 +159,14 @@ Prism and Lente Station management console, Admin only.
 `Prism Defaults`, for all Prisms of this Lente,
 
 .. image:: static/Screenshot_lente_prism_defaults.png
+
+
+Settings
+********
+
+The settings of this Lente, Admin only, see :doc:`Lente Settings <lente_settings>`.
+
+.. image:: static/Screenshot_lente_settings.png
 
 
 Account Management

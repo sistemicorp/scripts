@@ -40,12 +40,12 @@ Endpoint and Address Space
 Fields Published
 ================
 
-- auto_sync_scripts: The `auto_sync_scripts` setting
+- auto_sync_scripts: If new scripts are installed automatically on this computer
 - cmd: Last command remotely executed
 - computer: Host name of host system
 - disk_usage: Percentage of file storage space consumed on drive where result files are stored
 - ip: IP address of host system
-- num_files: Number of result backup files are stored in result_bkup_dir
+- num_files: Number of result backup files are kept on this computer
 - result_class: Not used
 - script: Currently loaded Prism script (if any), empty on Lente
 - scripts_version: Version of the scripts directory
@@ -63,8 +63,8 @@ Methods
 Settings
 ========
 
-opcua_server settings are defined in the settings.json of that Prism or Lente computer, they are not set in Lente for a
-Prism.
+opcua_server settings are defined in the settings.json of that Prism or Lente computer, they are not set in the
+browser.
 
 Example settings:
 
