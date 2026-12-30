@@ -5,7 +5,6 @@ add_admin in the image.
 """
 import json
 import os
-import re
 import stat
 import subprocess
 from pathlib import Path
@@ -62,13 +61,6 @@ def prism(tmp_path):
                            files=lambda: sorted(p.name for p in public.iterdir()))
 
 
-def new_settings_of_install_sh():
-    text = (PUBLIC / "install.sh").read_text()
-    scope = {}
-    exec(re.search(r"^NEW_SETTINGS = \{.*?\}\}\}$", text, re.S | re.M)[0], scope)
-    return scope["NEW_SETTINGS"]
-
-
 def test_new_folder(prism):
     r = prism.run("admin", EMAIL)
     assert r.rc == 0
@@ -79,11 +71,14 @@ def test_new_folder(prism):
     assert "./prism.sh --server=none start" in r.out
 
 
-def test_settings_are_those_of_install_sh(prism):
+def test_settings_are_the_prism_defaults(prism):
     prism.run("admin", EMAIL)
     settings = json.loads(prism.settings.read_text())
     assert len(settings.pop("site_key")) >= SITE_KEY_MIN_LEN
-    assert settings == new_settings_of_install_sh()
+    # the values that differ from the built-in ones, as in core/station_settings.py of Lente
+    assert settings.pop("auto_sync_scripts") and settings.pop("send_logs_on_startup")
+    rules = settings.pop("health_checks")["disk_space"]["rules"]
+    assert [r["free"] for r in rules] == ["5%", "10%", "20%"] and settings == {}
     assert stat.S_IMODE(prism.settings.stat().st_mode) == 0o600
 
 

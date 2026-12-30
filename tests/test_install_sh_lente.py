@@ -124,6 +124,9 @@ def test_root_lente(computer):
     settings = computer.settings()
     assert (settings["root_authority"], settings["use_https"]) == (True, True)
     assert len(settings["site_key"]) >= 32
+    # the others are made on the Settings page, Lente does not use them here
+    assert settings.keys() == {"site_key", "use_https", "root_authority", "result_server_url",
+                               "postgres"}
     assert _mode(computer.public / "settings.json") == 0o600
     assert _mode(computer.public / "key.pem") == 0o600
     assert (computer.public / "cert.pem").exists()

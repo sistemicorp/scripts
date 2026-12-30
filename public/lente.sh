@@ -298,16 +298,20 @@ import json
 import re
 import secrets
 import shutil
+import sqlite3
 import ssl
 import subprocess
 import sys
 import time
+from contextlib import closing
 
 PRODUCT, SERVER, PORT, IMAGE, SOURCE, TAG = *sys.argv[1:3], int(sys.argv[3]), *sys.argv[4:]
 SOURCE_HUB = "hub"
 LOCALHOST = "127.0.0.1"
 SETTINGS_FILE, CERT_FILE = "settings.json", "cert.pem"
 STATION_SETTINGS_FILE = "station_settings.json"  # of a Prism, saved from Lente
+LENTE_DB_FILE = "stations.sqlite"  # has the settings of a Lente
+PRISM, DISK_SETTING = "Prism", "health_checks.disk_space"
 CRITICAL_FREE = "5%"  # if it is not in the settings, as in Prism and Lente
 TIMEOUT_S = 15
 MAX_OFFER_BYTES = 64 * 1024
@@ -459,17 +463,21 @@ def docker(*args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def station_disk_check():
-    """ :return: the disk_space check that Lente has for this Prism, None if there is none """
-    if PRODUCT != "Prism":
-        return None
+def saved_disk_check():
+    """ :return: the disk_space check that was set in Lente, None if there is none """
     try:
-        with open(STATION_SETTINGS_FILE) as f:
-            check = json.load(f)["settings"]["health_checks.disk_space"]
+        if PRODUCT == PRISM:
+            with open(STATION_SETTINGS_FILE) as f:
+                check = json.load(f)["settings"][DISK_SETTING]
+        else:
+            with closing(sqlite3.connect(f"file:{LENTE_DB_FILE}?mode=ro", uri=True)) as db:
+                row = db.execute("SELECT value FROM setting_value WHERE scope = 'lente' "
+                                 "AND name = ?", (DISK_SETTING,)).fetchone()
+            check = json.loads(row[0])
         rule = {"free": check["critical"] or "", "level": "Critical"}
         return {"enable": check["enable"], "rules": [rule]}
-    except (OSError, ValueError, KeyError, TypeError):
-        return None  # Prism uses settings.json then, too
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+        return None
 
 
 def critical_free(settings, total):
@@ -477,8 +485,9 @@ def critical_free(settings, total):
     limits = [0]
     default = {"rules": [{"free": CRITICAL_FREE, "level": "Critical"}]}
     try:
-        check = station_disk_check() or \
-            (settings.get("health_checks") or {}).get("disk_space", default)
+        # only a Prism can have it in settings.json
+        in_file = (settings.get("health_checks") or {}) if PRODUCT == PRISM else {}
+        check = saved_disk_check() or in_file.get("disk_space", default)
         for rule in check["rules"] if check.get("enable", True) else []:
             m = re.fullmatch(r"([\d.]+)\s*(%|MB|GB)", rule.get("free", ""), re.I)
             if m and rule.get("level", "").upper() == "CRITICAL" and rule.get("enable", True):

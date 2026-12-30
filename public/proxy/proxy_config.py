@@ -43,15 +43,6 @@ SITE_KEY_DEMO = "demo-site-key-change-me"
 SITE_KEY_MIN_LEN = 16
 MAKE_SITE_KEY = "python3 -c 'import secrets; print(secrets.token_urlsafe(24))'"
 
-# of a new Lente, the same as NEW_SETTINGS of install.sh
-NEW_SETTINGS = {
-    "auto_sync_scripts": True,
-    "send_logs_on_startup": True,
-    "health_checks": {"disk_space": {"enable": True, "rules": [
-        {"free": "5%", "level": "Critical"},
-        {"free": "10%", "level": "Error"},
-        {"free": "20%", "level": "Warn"}]}}}
-
 # Origin patterns, as feature 004: scheme://host[:port] with * ? [] wildcards
 ORIGIN_RE = re.compile(r"^(https?)://([^:/]+)(?::([^/]+))?$")
 WILDCARDS = "*?]"
@@ -187,13 +178,13 @@ def read_settings(path=SETTINGS_FILE):
 
 
 def make_settings(path=SETTINGS_FILE):
-    """ The settings of a new root Lente behind the proxy.  A file that is there is not replaced """
+    """ What a new root Lente behind the proxy needs to start, its other settings are made on its
+    Settings page.  A file that is there is not replaced """
     settings = {
         "site_key": secrets.token_urlsafe(SECRET_BYTES),
         "use_https": True,
         "root_authority": True,
         "result_server_url": None,
-        **NEW_SETTINGS,
         PG_KEY: {PG_DB: {"user": PG_USER, "ip": POSTGRES_HOST,
                          "pw": secrets.token_urlsafe(SECRET_BYTES)}}}
     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, SECRET_FILE_MODE), "w") as f:

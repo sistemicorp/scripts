@@ -8,9 +8,11 @@ import hmac
 import json
 import re
 import os
+import sqlite3
 import ssl
 import subprocess
 import threading
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -328,22 +330,56 @@ def test_disk_rules_of_lente(station, critical, refused):
         assert r.rc == 0, r.err
 
 
+def _critical_free(tmp_path, monkeypatch, script, product):
+    """:return: critical_free() of the script, in an empty folder"""
+    monkeypatch.chdir(tmp_path)
+    text = (PRISM_SH.parent / f"{script}.sh").read_text()
+    functions = {"json": json, "re": re, "sqlite3": sqlite3, "closing": closing,
+                 "PRODUCT": product}
+    exec("\n".join(line for line in text.splitlines() if line.startswith(
+        ("CRITICAL_FREE =", "STATION_SETTINGS_FILE =", "LENTE_DB_FILE =", "PRISM, ", "UNITS ="))),
+        functions)
+    exec(text[text.index("def saved_disk_check"):text.index("def check_disk")], functions)
+    return functions["critical_free"]
+
+
 @pytest.mark.parametrize("script, product, check, total, limit", [
     ("prism", "Prism", None, 1000, 50),  # no rules: 5%
     ("lente", "Lente", None, 1000, 50),
     ("prism", "Prism", {"enable": False}, 1000, 0),
     ("prism", "Prism", {"rules": []}, 1000, 0),
 ])
-def test_disk_rules_without_settings(tmp_path, script, product, check, total, limit):
+def test_disk_rules_without_settings(tmp_path, monkeypatch, script, product, check, total, limit):
     """The same as the defaults of the health check in Prism and Lente"""
-    text = (Path(__file__).parent.parent / "public" / f"{script}.sh").read_text()
-    code = text[text.index("UNITS = "):text.index("def check_disk")]
-    functions = {"json": json, "re": re, "PRODUCT": product, "docker": None}
-    exec("\n".join(line for line in text.splitlines()
-                   if line.startswith(("CRITICAL_FREE =", "STATION_SETTINGS_FILE ="))), functions)
-    exec(code[:code.index("\n")] + "\n" + code[code.index("def station_disk_check"):], functions)
     settings = {} if check is None else {"health_checks": {"disk_space": check}}
-    assert functions["critical_free"](settings, total) == limit
+    assert _critical_free(tmp_path, monkeypatch, script, product)(settings, total) == limit
+
+
+@pytest.mark.parametrize("value, limit", [
+    ({"enable": True, "critical": "2%", "warn": "20%"}, 20),
+    ({"enable": True, "critical": None}, 0),
+    ({"enable": False, "critical": "2%"}, 0),
+    ("damaged", 50),  # [Unhappy] the default
+    (None, 50)])
+def test_disk_rules_of_the_settings_page(tmp_path, monkeypatch, value, limit):
+    """a09-lente#151: lente.sh reads them from stations.sqlite, and none from settings.json"""
+    critical_free = _critical_free(tmp_path, monkeypatch, "lente", "Lente")
+    with closing(sqlite3.connect(tmp_path / "stations.sqlite")) as db, db:
+        db.execute("CREATE TABLE setting_value (scope, computer, name, value)")
+        of_prisms = '{"enable": true, "critical": "90%"}'
+        rows = [("prism", "", "health_checks.disk_space", of_prisms)]
+        if value is not None:
+            rows.append(("lente", "", "health_checks.disk_space", json.dumps(value)))
+        db.executemany("INSERT INTO setting_value VALUES (?, ?, ?, ?)", rows)
+    in_file = {"health_checks": {"disk_space": {"rules": [{"free": "80%", "level": "Critical"}]}}}
+    assert critical_free(in_file, 1000) == limit
+
+
+def test_same_disk_rules_in_both_scripts():
+    def _code(script):
+        text = (PRISM_SH.parent / f"{script}.sh").read_text()
+        return text[text.index("def saved_disk_check"):text.index("def check_disk")]
+    assert _code("prism") == _code("lente")
 
 
 def test_no_settings(station):

@@ -5,7 +5,6 @@ The checks of proxy_config.py are tested in a09-lente.
 """
 import json
 import os
-import re
 import shutil
 import stat
 import subprocess
@@ -61,13 +60,6 @@ def lente(tmp_path):
     return SimpleNamespace(run=run, files=files, settings=public / "settings.json")
 
 
-def new_settings_of_install_sh():
-    text = (PUBLIC / "install.sh").read_text()
-    scope = {}
-    exec(re.search(r"^NEW_SETTINGS = \{.*?\}\}\}$", text, re.S | re.M)[0], scope)
-    return scope["NEW_SETTINGS"]
-
-
 def test_new_lente(lente):
     r = lente.run("setup", "--test")
     assert r.rc == 0, r.out + r.err
@@ -77,8 +69,7 @@ def test_new_lente(lente):
     assert min(len(site_key), len(database["pw"])) >= SECRET_MIN_LEN
     assert site_key != database["pw"]
     assert (database["user"], database["ip"]) == ("postgres", "postgres")
-    assert settings == {**new_settings_of_install_sh(), "use_https": True,
-                        "root_authority": True, "result_server_url": None}
+    assert settings == {"use_https": True, "root_authority": True, "result_server_url": None}
     assert stat.S_IMODE(lente.settings.stat().st_mode) == 0o600
     assert site_key not in r.out + r.err and database["pw"] not in r.out + r.err
 
@@ -129,3 +120,13 @@ def test_settings_not_valid(lente, text):
     assert "PROBLEM: settings.json can't be read" in r.out
     assert "Traceback" not in r.out + r.err
     assert lente.settings.read_text() == text
+
+
+@pytest.mark.parametrize("args", [(), ("admin_login_code",), ("--all",)])
+def test_settings_command(lente, args):
+    """a09-lente#151: the way back when no admin can log in"""
+    lente.run("setup", "--test")
+    r = lente.run("settings", *args)
+    assert r.rc == 0
+    assert r.docker[-1].endswith(" ".join(("-m web_app.common.reset_settings", *args)))
+    assert ("./proxy.sh start" in r.out) == bool(args)

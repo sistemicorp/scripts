@@ -12,6 +12,9 @@ usage () {
   echo "  admin <email>    Add an admin account, asks for its password. A new Lente has no users."
   echo "  admin --reset <email>"
   echo "                   Set a new password on an admin account, if it is forgotten."
+  echo "  settings         List the settings that were changed on the Settings page of Lente."
+  echo "  settings <name>... | --all"
+  echo "                   Put them back to their default, if an admin can't log in to do it."
   echo "  start            Start the proxy, Lente and Postgres. Run again after editing .env."
   echo "  stop             Stop them."
   echo "  update           Pull newer images, then use start."
@@ -54,7 +57,22 @@ helper () {
       -v "$PUBLIC_DIR":/app/public -w /app/public/proxy "$LENTE_IMAGE" proxy_config.py "$1"
 }
 
-# runs as root like Lente does, which owns users.sqlite
+# in_lente <module> [args]: runs as root like Lente does, which owns the sqlite files
+in_lente () {
+  local tty=()
+  [[ -t 0 ]] && tty=(-t)
+  docker run --rm -i "${tty[@]}" --entrypoint python -v "$PUBLIC_DIR":/app/public \
+      "$LENTE_IMAGE" -m "$@"
+}
+
+settings () {
+  load_env
+  in_lente web_app.common.reset_settings "$@"
+  if [[ $# != 0 ]]; then
+    echo "To start Lente again: ./proxy.sh stop, then ./proxy.sh start"
+  fi
+}
+
 admin () {
   local reset=()
   if [[ ${1:-} == "--reset" ]]; then
@@ -66,10 +84,7 @@ admin () {
     exit 1
   fi
   load_env
-  local tty=()
-  [[ -t 0 ]] && tty=(-t)
-  docker run --rm -i "${tty[@]}" --entrypoint python -v "$PUBLIC_DIR":/app/public \
-      "$LENTE_IMAGE" -m web_app.common.add_admin "${reset[@]}" "$1"
+  in_lente web_app.common.add_admin "${reset[@]}" "$1"
 }
 
 # ask VAR "question" default: keeps the current value on Enter
@@ -189,6 +204,7 @@ check () {
 case ${1:-} in
   setup)  shift; setup "$@" ;;
   admin)  shift; admin "$@" ;;
+  settings) shift; settings "$@" ;;
   start)  start ;;
   stop)   load_env; compose down ;;
   update) load_env; compose pull ;;

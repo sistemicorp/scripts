@@ -259,15 +259,6 @@ SECRET_BYTES = 24
 DATABASE = "resultbasekeysv1"
 DATABASE_USER, LOCALHOST = "postgres", "127.0.0.1"
 
-# of a new Lente
-NEW_SETTINGS = {
-    "auto_sync_scripts": True,
-    "send_logs_on_startup": True,
-    "health_checks": {"disk_space": {"enable": True, "rules": [
-        {"free": "5%", "level": "Critical"},
-        {"free": "10%", "level": "Error"},
-        {"free": "20%", "level": "Warn"}]}}}
-
 
 class Problem(Exception):
     pass
@@ -583,7 +574,8 @@ def configured():
 
 
 def lente_settings(site_key, use_https, password, upstream_url):
-    """ The settings of a new Lente, with those of the example that are not changed here
+    """ What a new Lente needs to start, with those of the example that are not changed here.  The
+    other settings are made on its Settings page
 
     :param password: of a database that is already there, empty for a new one
     :param upstream_url: None for the root Lente
@@ -591,7 +583,7 @@ def lente_settings(site_key, use_https, password, upstream_url):
     example = load_settings() or {}
     example.pop("demo", None)  # not used any more
     write_settings({
-        **NEW_SETTINGS, **example,
+        **example,
         "site_key": site_key,
         "use_https": use_https == "y",
         "root_authority": upstream_url is None,
