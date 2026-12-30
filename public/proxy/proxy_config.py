@@ -38,9 +38,13 @@ PG_DB = "resultbasekeysv1"
 PG_USER = "postgres"
 SECRET_BYTES = 24
 
+# the same as in site_key.py of Lente and Prism
+SITE_KEY_DEMO = "demo-site-key-change-me"
+SITE_KEY_MIN_LEN = 16
+MAKE_SITE_KEY = "python3 -c 'import secrets; print(secrets.token_urlsafe(24))'"
+
 # of a new Lente, the same as NEW_SETTINGS of install.sh
 NEW_SETTINGS = {
-    "demo": False,
     "auto_sync_scripts": True,
     "send_logs_on_startup": True,
     "health_checks": {"disk_space": {"enable": True, "rules": [
@@ -158,8 +162,13 @@ def settings_problems(settings):
     problems = []
     if not settings.get("use_https"):
         problems.append("settings.json: set use_https to true, the proxy reaches Lente over HTTPS")
-    if settings.get("demo"):
-        problems.append("settings.json: set demo to false, demo accounts have known passwords")
+    site_key = settings.get("site_key")
+    if not isinstance(site_key, str) or len(site_key) < SITE_KEY_MIN_LEN:
+        problems.append("settings.json: site_key is missing or too short, make one with: "
+                        + MAKE_SITE_KEY)
+    elif site_key == SITE_KEY_DEMO:
+        problems.append("settings.json: site_key is the demo placeholder, make a real one with: "
+                        + MAKE_SITE_KEY)
     pg = settings.get(PG_KEY, {}).get(PG_DB, {})
     if pg.get("ip") != POSTGRES_HOST:
         problems.append(f"settings.json: set {PG_KEY}.{PG_DB}.ip to \"{POSTGRES_HOST}\"")

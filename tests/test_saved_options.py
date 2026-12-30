@@ -319,6 +319,21 @@ def test_stop_without_settings(helper):
     assert helper.container() == NO_CONTAINER
 
 
+# --- the demo site_key of older versions (a09-lente#152) ---
+
+@pytest.mark.parametrize("text, warns", [
+    ('{"demo": true,\n  "site_key": "demo-site-key-change-me"}', True),
+    ('{"site_key": "the key of this site"} // was "demo-site-key-change-me"', False),
+    ('{\n  // "site_key": "demo-site-key-change-me",\n "site_key": "the key of this site"}', False),
+])
+def test_demo_site_key(helper, text, warns):
+    """[Unhappy] a warning with the solution, a station can still be started"""
+    helper.settings.write_text(text)
+    r = helper.run(*helper.required, "start")
+    assert r.rc == 0 and helper.container() != NO_CONTAINER
+    assert ("demo placeholder" in r.err and "token_urlsafe" in r.err) == warns
+
+
 # --- others ---
 
 def test_macos_has_no_linux_options(prism):

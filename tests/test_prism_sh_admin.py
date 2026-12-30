@@ -83,9 +83,7 @@ def test_settings_are_those_of_install_sh(prism):
     prism.run("admin", EMAIL)
     settings = json.loads(prism.settings.read_text())
     assert len(settings.pop("site_key")) >= SITE_KEY_MIN_LEN
-    expected = new_settings_of_install_sh()
-    del expected["demo"]  # off is the default
-    assert settings == expected
+    assert settings == new_settings_of_install_sh()
     assert stat.S_IMODE(prism.settings.stat().st_mode) == 0o600
 
 

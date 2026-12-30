@@ -220,7 +220,7 @@ Open an SSH to the VM, and install Lente as in the Installation Guide,
 scripts repo.
 
 * Answer yes for HTTPS, so passwords and results are encrypted on the VPN too.
-* The database can only be reached from the VM itself.  Don't use the commands of the demo pages in the cloud,
+* The database can only be reached from the VM itself.  Don't use Postgres commands from other pages in the cloud,
   their password is public, and they can open the database port on every network of the VM.
 
 Restart the VM, and check that WireGuard started again, with ``sudo wg show``.
@@ -329,7 +329,7 @@ Change them and run ``setup`` again, until it says "Setup done".
 
 ``admin`` adds your admin account, and asks for its password (at least 12 characters).  The account has the role
 `Sync Users`, remove it in `Account Management` if you don't want this account on your stations.
-A new Lente has no users, and the demo users do not work behind the proxy.
+A new Lente has no users.
 Skip it if ``public/users.sqlite`` already has your admin.
 If you forget the password, see :ref:`forgotten-admin-password`.
 

@@ -85,8 +85,6 @@ If there is no `settings.json` in the folder it makes one, with a `site_key` of 
 can read the file.  A `settings.json` that is there is not changed, see :doc:`settings.json <settings_json>`.
 
 * There is no self sign up.  Make the other accounts in `Admin`, `Account Management`.
-* If `settings.json` has ``"demo": true`` there are also the `@here.com` demo accounts, with known passwords.  Set
-  it to ``false`` and start Prism again, it then deactivates them.
 * If it says that the image is too old, update it with ``./prism.sh --server=none update``.
 
 This is only for Prism.  The first admin of Lente is made by `install.sh`, see the

@@ -187,7 +187,6 @@ are lost.
 * If Lente is held at a version, use that image, for example `sistemicorp/lente:v<version>`.
 * If the account comes from an upstream Lente with `Sync Users`, set the password on that Lente and sync
   again.  A password set here is replaced at the next sync.
-* If Lente runs with `"demo": true`, the `@here.com` accounts are deactivated until Lente restarts.
 * After many failed logins Lente refuses more of them for up to 10 minutes, also with the new password.
 * Don't delete `public/users.sqlite`, it has all the accounts.
 

@@ -11,6 +11,7 @@ OPTION_NAMES="restart image"
 default_restart=no
 default_image=sistemicorp/lente
 SETTINGS_FILE=settings.json
+SITE_KEY_DEMO=demo-site-key-change-me  # refused by Prism and Lente
 INSTALL_GUIDE=https://sistemicorp.github.io/scripts/build/html/install_guide.html
 
 usage () {
@@ -218,6 +219,13 @@ check_settings () {
         settings_help >&2
         exit 1
     fi
+    # only a warning, tests run without a valid site_key
+    if grep -Eq "^[^/]*\"site_key\"[^/]*\"$SITE_KEY_DEMO\"" "$SETTINGS_FILE"; then
+        echo "WARNING: site_key in $SETTINGS_FILE is the demo placeholder.  Scripts sync, travellers" >&2
+        echo "and image updates from Lente don't work with it.  Set the one of your Lente.  For the" >&2
+        echo "first computer make one with:" >&2
+        echo "    python3 -c 'import secrets; print(secrets.token_urlsafe(24))'" >&2
+    fi
 }
 
 # Cancels an update too.  Until it is finished, start starts the version from before
@@ -312,6 +320,7 @@ SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1, "maxmem": 64 * 1024 * 1024}
 PURPOSE_DEPLOYMENT = b"deployment"
 SITE_KEY_DEMO = "demo-site-key-change-me"
 SITE_KEY_MIN_LEN = 16
+MAKE_SITE_KEY = "python3 -c 'import secrets; print(secrets.token_urlsafe(24))'"
 
 # bytes on the disk for each byte of the download: Docker can keep it packed and unpacked
 DISK_FACTOR = 3.5
@@ -346,8 +355,9 @@ def deployment_key(settings):
     site_key = settings.get("site_key")
     if not isinstance(site_key, str) or len(site_key) < SITE_KEY_MIN_LEN:
         raise Problem(f"site_key in {SETTINGS_FILE} is missing or too short")
-    if site_key == SITE_KEY_DEMO and not settings.get("demo"):
-        raise Problem(f"site_key in {SETTINGS_FILE} is the demo placeholder, set a real key")
+    if site_key == SITE_KEY_DEMO:
+        raise Problem(f"site_key in {SETTINGS_FILE} is the demo placeholder, set the one of your "
+                      f"Lente.  For the first computer make one with: {MAKE_SITE_KEY}")
     if not hasattr(hashlib, "scrypt"):
         raise Problem("this Python has no scrypt, install another Python 3")
     master = hashlib.scrypt(site_key.encode(), salt=KDF_SALT, dklen=KEY_LEN, **SCRYPT)

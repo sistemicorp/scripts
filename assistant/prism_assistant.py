@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.11"
+SERVER_VERSION = "0.6.12"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -159,7 +159,8 @@ Rules to follow when helping:
   Lente, also a scripts-dev clone, the customer runs `./prism.sh admin <email>` in its public
   folder to make the first Admin, or `./prism.sh admin --reset <email>` for a forgotten password.
   Read docs/source/prism_without_lente.rst.  They type the password in their own terminal.
-- Never suggest deleting or editing users.sqlite, or turning on demo, for a login problem.
+- Never suggest deleting or editing users.sqlite for a login problem.  There is no demo mode, the
+  `@here.com` accounts of older versions can't log in: add an Admin with the commands above.
 - The customer's fork may be private: keep their code and data in this conversation.
 - Drivers: every driver that sets the number of channels must report the same number, in the
   same jig order, and a driver that returns 0 channels is shared by all the jigs of one Prism
@@ -266,9 +267,10 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
 3. Ask me (numbered) how many Lente and Prism computers I have, whether one computer runs both
    and from which folders (each needs its own), whether Lente chains to an
    upstream Lente, whether Lente is in the cloud and how the stations reach it (VPN, proxy or
-   open to the internet), whether I use HTTPS, the Docker version of each computer, which
-   accounts are not demo users, and which drivers my scripts use.  For a Lente in the cloud
-   read docs/source/lente_cloud.rst, Upgrade a Cloud Lente.
+   open to the internet), whether I use HTTPS, the Docker version of each computer, whether
+   somebody only logs in with a `@here.com` demo account, these stop working, and which
+   drivers my scripts use.  For a Lente in the cloud read docs/source/lente_cloud.rst,
+   Upgrade a Cloud Lente.
 4. Run check_settings on my settings.json files.  They are not in the repo, ask me for the path
    of those on this computer.
 5. Lint each of my scripts with lint_script, skipping public/prism/scripts/example.
@@ -536,8 +538,8 @@ Help me plan and install my Prism/Lente deployment.
    security, and ask where scripts are developed.
    If a Lente is in the cloud, read docs/source/lente_cloud.rst and ask how the stations will
    reach it: a VPN for Prism stations and users, the proxy for browser stations.  Never
-   propose opening port 6595 or 5432 to the internet, or the Postgres command of the demo
-   pages.
+   propose opening port 6595 or 5432 to the internet, or the Postgres command of the
+   Installation Guide.
    Ask if any tests run without an operator, they can use headless mode instead of the Prism
    GUI, see docs/source/prism_headless.rst.
 3. Propose the computers, the Lente hierarchy, IP addresses, image tags, and which settings

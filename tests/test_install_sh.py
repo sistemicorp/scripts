@@ -30,6 +30,7 @@ echo "prism.sh $*" >> "$CALLS"
 if [[ $* == *enroll* ]]; then echo "server=127.0.0.1" > .prism_options; fi
 exit 0
 """
+OLD_DEMO_SETTINGS = '{"demo": true, "site_key": "demo-site-key-change-me"}'
 FAKES = {
     "docker": """
 [[ $1 == version && -n $DOCKER_REFUSES && -z $INSTALL_IN_DOCKER_GROUP ]] && exit 1
@@ -153,7 +154,8 @@ def test_new_prism(computer):
                        f"curl {PAGE}"]
     settings = computer.settings()
     assert settings["site_key"] == SITE_KEY
-    assert (settings["demo"], settings["use_https"]) == (False, False)
+    assert "demo" not in settings
+    assert settings["use_https"] is False
     assert stat.S_IMODE((computer.public / "settings.json").stat().st_mode) == 0o600
     assert f"'{NAME} Prism'" in r.out and "Sync Users" in r.out
     assert SITE_KEY not in r.out + r.err
@@ -249,10 +251,23 @@ def assert_not_installed(computer, r, text):
 
 
 @pytest.mark.parametrize("site_key, text", [("site-b-key-0123456789", "the one of Lente"),
+                                            ("demo-site-key-change-me", "demo placeholder"),
                                             ("short", "at least 16")])
 def test_wrong_site_key(computer, site_key, text):
     """[Unhappy]"""
     assert_not_installed(computer, computer.run(typed=(CONTINUE, site_key)), text)
+
+
+def test_demo_site_key_in_the_settings(computer):
+    """[Unhappy] see test_wrong_site_key, from an older version"""
+    computer.public.mkdir(parents=True)
+    settings = computer.public / "settings.json"
+    settings.write_text(OLD_DEMO_SETTINGS)
+    r = computer.run()
+    assert r.rc == 1
+    assert "demo placeholder" in r.err and "token_urlsafe" in r.err
+    assert [p.name for p in computer.public.iterdir()] == ["settings.json"]
+    assert settings.read_text() == OLD_DEMO_SETTINGS
 
 
 def test_changed_prism_sh(computer, lente):

@@ -79,6 +79,7 @@ SITE_KEY_MIN_LEN = 16
 REST_TOKEN_KEY = "rest_api_token"
 REST_TOKEN_MIN_LEN = 16
 OBSOLETE_KEYS = {
+    "demo": "ignored, there is no demo mode any more, remove it",
     "prism_lente_pw": "no longer used, each station enrols with Lente, remove it",
     "lente_lente_pw": "no longer used, a Lente enrols with its upstream Lente, remove it",
     "manifest_pw": "no longer used since 0.9, remove it",
@@ -524,7 +525,6 @@ def check_settings(path=None, role=None, root=None, compare_with=None):
             role = "prism" if used_by_prism else "lente"
         else:
             role = "lente" if "postgres" in s or "root_authority" in s else "prism"
-    demo = s.get("demo", False) is True
     out = []
 
     def add(level, msg):
@@ -544,8 +544,9 @@ def check_settings(path=None, role=None, root=None, compare_with=None):
     site_key = s.get("site_key")
     if not isinstance(site_key, str) or not site_key:
         add(LEVEL_ERROR, "site_key is not set")
-    elif site_key == SITE_KEY_DEMO and not demo:
-        add(LEVEL_ERROR, "site_key is the demo value, which only works with \"demo\": true")
+    elif site_key == SITE_KEY_DEMO:
+        add(LEVEL_ERROR, "site_key is the demo value, which is refused, see "
+                         "docs/source/settings_json.rst 'Change the Site Key'")
     elif len(site_key) < SITE_KEY_MIN_LEN:
         add(LEVEL_ERROR, f"site_key must be at least {SITE_KEY_MIN_LEN} characters")
     else:
@@ -554,9 +555,6 @@ def check_settings(path=None, role=None, root=None, compare_with=None):
     token = s.get(REST_TOKEN_KEY)
     if token and (not isinstance(token, str) or len(token) < REST_TOKEN_MIN_LEN):
         add(LEVEL_ERROR, f"{REST_TOKEN_KEY} must be at least {REST_TOKEN_MIN_LEN} characters")
-
-    if demo:
-        add(LEVEL_WARN, "\"demo\": true, the demo users exist, turn it off for production")
 
     for key, why in OBSOLETE_KEYS.items():
         if key in s:
@@ -571,7 +569,7 @@ def check_settings(path=None, role=None, root=None, compare_with=None):
         pg = s.get("postgres", {}).get("resultbasekeysv1", {})
         if not pg:
             add(LEVEL_ERROR, "postgres.resultbasekeysv1 (user, pw, ip) is not set")
-        elif pg.get("pw") == EXAMPLE_POSTGRES_PW and not demo:
+        elif pg.get("pw") == EXAMPLE_POSTGRES_PW:
             add(LEVEL_WARN, "postgres pw is a well-known value, set a real password")
         if s.get("result_server_url"):
             add(LEVEL_INFO, "result_server_url is set, enrol with it in the Station Manager")

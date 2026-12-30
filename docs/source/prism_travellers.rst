@@ -76,7 +76,7 @@ This lets a Prism computer boot into a test with no setup.
 
   // On startup optionally specify to load a traveller
   //"load_traveller": "public/traveller/traveller_TZ6T.pdf",
-  //"load_user": "operator@here.com",
+  //"load_user": "operator@example.com",
 
 
 This feature can be used to create a User account that runs a Traveller.

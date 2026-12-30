@@ -252,6 +252,7 @@ KEY_LEN = 32
 SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1, "maxmem": 64 * 1024 * 1024}
 PURPOSE_DEPLOYMENT = b"deployment"
 SITE_KEY_MIN_LEN = 16
+MAKE_SITE_KEY = "python3 -c 'import secrets; print(secrets.token_urlsafe(24))'"
 SITE_KEY_DEMO = "demo-site-key-change-me"
 SECRET_BYTES = 24
 
@@ -259,7 +260,6 @@ DATABASE = "resultbasekeysv1"
 DATABASE_USER, LOCALHOST = "postgres", "127.0.0.1"
 
 NEW_SETTINGS = {
-    "demo": False,
     "auto_sync_scripts": True,
     "send_logs_on_startup": True,
     "health_checks": {"disk_space": {"enable": True, "rules": [
@@ -303,6 +303,10 @@ def is_configured(settings):
 def deployment_key(site_key):
     if not isinstance(site_key, str) or len(site_key) < SITE_KEY_MIN_LEN:
         raise Problem(f"the site_key must have at least {SITE_KEY_MIN_LEN} characters")
+    if site_key == SITE_KEY_DEMO:
+        raise Problem("the site_key is the demo placeholder, which is refused.  Use the one of the "
+                      f"Lente above, in {SETTINGS_FILE} if that is here already.  If that Lente has "
+                      f"the placeholder too, first make a new one there with: {MAKE_SITE_KEY}")
     master = hashlib.scrypt(site_key.encode(), salt=KDF_SALT, dklen=KEY_LEN, **SCRYPT)
     # HKDF
     key = hmac.new(KDF_SALT, master, hashlib.sha256).digest()
@@ -582,9 +586,10 @@ def lente_settings(site_key, use_https, password, upstream_url):
     :param password: of a database that is already there, empty for a new one
     :param upstream_url: None for the root Lente
     """
+    example = load_settings() or {}
+    example.pop("demo", None)  # not used any more
     write_settings({
-        **NEW_SETTINGS, **(load_settings() or {}),
-        "demo": False,
+        **NEW_SETTINGS, **example,
         "site_key": site_key,
         "use_https": use_https == "y",
         "root_authority": upstream_url is None,
@@ -774,7 +779,7 @@ start_postgres () {
         || fail "the database did not start.  Is another Postgres on port 5432?"
 }
 
-# The first admin account, so that the demo accounts are never needed
+# The first admin account
 add_admin () {
     local default=n email password again
     [[ -e $LENTE_OPTIONS_FILE ]] || default=y
@@ -1069,7 +1074,7 @@ make_root_settings () {
     fi
     if [[ -e $LENTE_OPTIONS_FILE ]]; then
         echo "This Lente was started before, but $PWD/$SETTINGS_FILE is"
-        echo "missing, or is still an example.  If it was lost, put it back from your backup and run"
+        echo "missing, or has no valid site_key.  If it was lost, put it back from your backup and run"
         echo "this script again.  A new file has another site_key, and the stations can't work with"
         echo "this Lente until they have it too."
         ask_yes "Make a new $SETTINGS_FILE?" n || fail "$SETTINGS_FILE is missing, it was not made"

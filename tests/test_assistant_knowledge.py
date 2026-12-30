@@ -61,7 +61,6 @@ SCRIPT = """\
 SETTINGS_GOOD = """\
 {
   // comment
-  "demo": false,
   "site_key": "0123456789abcdefXYZ",
   "auto_sync_scripts": true,
   "health_checks": {}
@@ -298,10 +297,11 @@ def test_check_settings_never_shows_values(repo):
 
 
 @pytest.mark.parametrize("settings, expect", [
-    ('{"demo": false}', "ERROR site_key is not set"),
-    ('{"demo": false, "site_key": "demo-site-key-change-me"}',
+    ('{}', "ERROR site_key is not set"),
+    ('{"demo": true, "site_key": "demo-site-key-change-me"}',
      "ERROR site_key is the demo value"),
     ('{"site_key": "short"}', "at least 16"),
+    ('{"demo": true}', "INFO demo: ignored"),
     ('{"prism_lente_pw": "x"}', "INFO prism_lente_pw: no longer used"),
     ('{"lente_lente_pw": "x"}', "INFO lente_lente_pw: no longer used"),
     ('{"rest_api_token": "short"}', "ERROR rest_api_token must be at least 16"),
@@ -313,15 +313,6 @@ def test_check_settings_problems(repo, settings, expect):
     """[Unhappy]"""
     write(repo, "public/settings.json", settings)
     assert expect in pk.check_settings(root=repo)
-
-
-def test_check_settings_demo_allows_examples(repo):
-    """[Edge] the demo values are accepted with demo on, with a warning about demo"""
-    write(repo, "public/settings.json",
-          '{"demo": true, "site_key": "demo-site-key-change-me"}')
-    out = pk.check_settings(root=repo)
-    assert "ERROR" not in out
-    assert 'WARN "demo": true' in out
 
 
 def test_check_settings_folder_of_prism_and_lente(repo):
@@ -346,7 +337,7 @@ KEY_A, KEY_B = "a-site-key-of-24-letters", "b-site-key-of-24-letters"
 
 def test_check_settings_path_in_the_home_directory(repo, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    write(tmp_path, "prism/public/settings.json", '{"demo": false}')
+    write(tmp_path, "prism/public/settings.json", "{}")
     assert "site_key is not set" in pk.check_settings("~/prism/public/settings.json", root=repo)
 
 

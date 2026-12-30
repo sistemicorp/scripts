@@ -109,7 +109,18 @@ def test_start_without_settings(lente):
     assert r.docker == []
 
 
-@pytest.mark.parametrize("text", ['{"use_https": true "demo": false}', "[]"])
+def test_demo_site_key(lente):
+    """[Unhappy] from an older version, nothing is started"""
+    lente.run("setup", "--test")
+    settings = json.loads(lente.settings.read_text())
+    settings["site_key"] = "demo-site-key-change-me"
+    lente.settings.write_text(json.dumps(settings))
+    r = lente.run("start")
+    assert r.rc == 1 and "demo placeholder" in r.out and "token_urlsafe" in r.out
+    assert not any("compose" in call for call in r.docker)
+
+
+@pytest.mark.parametrize("text", ['{"use_https": true "root_authority": true}', "[]"])
 def test_settings_not_valid(lente, text):
     """[Unhappy] a missing comma for example, a message and no traceback"""
     lente.settings.write_text(text)

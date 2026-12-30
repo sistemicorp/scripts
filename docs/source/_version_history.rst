@@ -139,3 +139,21 @@ is none.  ``./prism.sh admin --reset <email>`` sets a new password.  It needs th
 
 ``max_runners`` is 8 if it is not in `settings.json`, it was 1.  Set it to 1 on a station that must only load one
 script at a time, see :doc:`settings.json <settings_json>`.
+
+.. _no-demo-mode:
+
+There is no demo mode any more.  ``demo`` in `settings.json` is ignored, remove it.  The `@here.com` accounts that it
+made, such as `admin@here.com`, can't log in, their passwords were public.  If nobody else is an Admin, `System Log`
+shows a notice with the command that adds one.  It asks for a password of at least 12 characters,
+
+* Lente: ``docker exec -it lente python -m web_app.common.add_admin <email>``
+* Lente behind the proxy: ``./proxy.sh admin <email>``, in `public/proxy`
+* Prism with a Lente: add the Admin on Lente, then press `Sync Users` in the `Station Manager`.  If Lente can't be
+  used, ``./prism.sh admin <email>`` on the Prism computer
+* Prism without Lente: ``./prism.sh admin <email>``
+
+The `site_key` `demo-site-key-change-me` is refused.  Prism and Lente still run with it, and Prism runs tests, but
+`Sync Script`, travellers and image updates from Lente don't work.  Set a real one, see
+:ref:`Change the Site Key <settings_json:Change the Site Key>`.
+
+Without a license the health check `license` is always `Warn`.

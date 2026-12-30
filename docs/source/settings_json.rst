@@ -57,12 +57,7 @@ Prism and Lente
    * - ``site_key``
      - none, required
      - Encrypts the scripts package, the manifest, travellers and results.  At least 16 characters, and the
-       same on every computer.  The value `demo-site-key-change-me` only works with ``"demo": true``.
-       See `Check the Site Key`_
-   * - ``demo``
-     - ``false``
-     - Makes the demo accounts, such as `admin@here.com`, with known passwords.  Turn it off for production,
-       and delete the accounts, turning it off does not remove them
+       same on every computer.  See `Check the Site Key`_ and `Change the Site Key`_
    * - ``use_https``
      - ``false``
      - Serve over HTTPS.  Needs `cert.pem` and `key.pem` in `public`, a Prism gets `key.pem` from Lente.  The
@@ -283,7 +278,7 @@ Email Notifications
 *******************
 
 Lente can email a summary of the test results and the health of the stations.  Every active user with the
-`ADMIN` or `EMAIL` role gets it, except the demo accounts, see :doc:`Accounts <lente_accounts>`.
+`ADMIN` or `EMAIL` role gets it, see :doc:`Accounts <lente_accounts>`.
 
 An email is sent,
 
@@ -491,6 +486,26 @@ A station with a different key shows a `site_key does not match Lente` notice, a
 the `Station Manager` shows `Mismatch` or `Not set` in red.
 
 
+Change the Site Key
+*******************
+
+Make a new key with::
+
+    python3 -c 'import secrets; print(secrets.token_urlsafe(24))'
+
+Every Lente and Prism needs the same key, so change all of them at the same time, without production.
+
+#. If ``result_encrypt`` is on, let the stations send their staged results first, check that the `stage` folder in
+   `public/result` of each station is empty.  Lente can't read them with another key.
+#. Put the new key in `settings.json` of each Lente and Prism, and start them again.
+#. Press `Sync Script` for each station in the `Station Manager`.
+#. Make new traveller PDFs, the old ones can't be read any more.
+#. Keep the old key in your password manager, encrypted results in the `bkup` folders need it.
+
+The accounts, the results in the database and the enrolment of the stations are not changed.  A Prism keeps
+running tests in the time between.
+
+
 Logs Sent at Startup
 ********************
 
@@ -524,7 +539,8 @@ Problems
    * - Lente shows a system notice that `settings.json` has no database, or has two
      - Set one of ``postgres`` and ``mssql``, see `Lente Only`_
    * - `site_key is the demo placeholder`
-     - ``demo`` is off, but `site_key` is still `demo-site-key-change-me`.  Make a real one
+     - `site_key` is still `demo-site-key-change-me`, from an old example.  It is public, so it is refused, see
+       `Change the Site Key`_
    * - A change has no effect
      - Prism or Lente was not started again, or the name is misspelled
 

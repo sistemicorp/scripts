@@ -122,8 +122,7 @@ def test_root_lente(computer):
                     "sudo systemctl", "sudo systemctl"]
 
     settings = computer.settings()
-    assert (settings["demo"], settings["root_authority"], settings["use_https"]) == (
-        False, True, True)
+    assert (settings["root_authority"], settings["use_https"]) == (True, True)
     assert len(settings["site_key"]) >= 32
     assert _mode(computer.public / "settings.json") == 0o600
     assert _mode(computer.public / "key.pem") == 0o600
@@ -181,7 +180,7 @@ def test_example_settings_in_the_repo(computer):
     r = computer.run()
     assert r.rc == 0, r.err
     settings = computer.settings()
-    assert (settings["demo"], settings["root_authority"]) == (False, True)
+    assert settings["root_authority"] is True and "demo" not in settings
     assert len(settings["site_key"]) >= 32
     assert settings["max_runners"] == 1  # not changed
     assert _mode(computer.public / "settings.json") == 0o600

@@ -182,8 +182,7 @@ def test_downstream_lente(computer, upstream):
     assert r.rc == 0, r.err
     settings = computer.settings()
     assert settings["result_server_url"] == f"http://{SERVER}:{upstream.server_address[1]}"
-    assert (settings["site_key"], settings["root_authority"], settings["demo"]) == (
-        SITE_KEY, False, False)
+    assert (settings["site_key"], settings["root_authority"]) == (SITE_KEY, False)
     assert f"UPSTREAM_LENTE_SECRET='{SECRET}'\n" in (computer.public / ".env").read_text()
     for name in ("settings.json", ".env", "key.pem"):
         assert stat.S_IMODE((computer.public / name).stat().st_mode) == 0o600

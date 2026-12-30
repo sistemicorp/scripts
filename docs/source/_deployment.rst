@@ -967,7 +967,7 @@ Only `disk_space` can be `Critical`.  The other checks never stop testing or upl
      - Fails when
      - Do this
    * - `license`
-     - There is no valid license, `Error`, or `Warn` in demo mode.  Prism then stops sending results after a
+     - There is no valid license, `Warn`.  Prism then stops sending results after a
        while, and Lente can't read encrypted results
      - Add the license file to `public`, and start Prism or Lente again
    * - `quarantine`
