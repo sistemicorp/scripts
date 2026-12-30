@@ -160,6 +160,13 @@ def test_new_prism(computer):
     assert SITE_KEY not in r.out + r.err
 
 
+def test_where_the_site_key_is(computer):
+    """Told before it is asked for, and not when the computer has it already"""
+    command = "grep -hs site_key ~/git/scripts/public/settings.json"
+    assert command in computer.run().out
+    assert command not in computer.run(typed=(CONTINUE, "n")).out
+
+
 def test_https(computer, https):
     r = computer.run(f"https://{SERVER}")
     assert r.rc == 0, r.err

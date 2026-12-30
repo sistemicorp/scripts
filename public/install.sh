@@ -26,6 +26,8 @@ DOCKER_INTERFACES='^(docker|br-|veth)'
 LENTE_IMAGE=sistemicorp/lente
 CERT_DAYS=3650
 SETTINGS_FILE=settings.json
+# of a root Lente, or of one with another above it
+SHOW_SITE_KEY="grep -hs site_key ~/git/scripts/public/$SETTINGS_FILE ~/lente/public/$SETTINGS_FILE"
 PRISM_OPTIONS_FILE=.prism_options
 LENTE_OPTIONS_FILE=.lente_options
 DOCKER_INSTALL_URL=https://get.docker.com
@@ -658,11 +660,18 @@ except KeyboardInterrupt:
 PYTHON
 )
 
+# ask_site_key <variable> <question>
+ask_site_key () {
+    echo "The site_key is in your password manager.  Or run this on the computer of that Lente:"
+    echo "    $SHOW_SITE_KEY"
+    ask_secret "$1" "$2"
+}
+
 # files_from_lente <http|https> <ip address>: prism.sh and the settings, for the first time or again
 files_from_lente () {
     local site_key=""
     if [[ ! -e $SETTINGS_FILE ]]; then
-        ask_secret site_key "site_key of your Lente, it is not shown"
+        ask_site_key site_key "site_key of your Lente, it is not shown"
     fi
     # printf is part of bash, so the key is not in the process list
     printf '%s\n' "$site_key" \
@@ -1178,7 +1187,7 @@ get_downstream_lente () {
         echo "$SETTINGS_FILE is already made, it is not changed"
         has_lente_image && return
     else
-        ask_secret site_key "site_key of the Lente above, it is not shown"
+        ask_site_key site_key "site_key of the Lente above, it is not shown"
         ask_lente_settings
     fi
     printf '%s\n' "$site_key" "$db_password" \

@@ -100,6 +100,14 @@ It makes the `site_key` and the database password, and installs the service for 
 From another computer use the address of the network that both computers are on, for example the VPN.
 Copy the `site_key` to your password manager, every computer needs it.
 
+.. _find-site-key:
+
+**Find the site_key again.**  On the Lente computer, from the admin account::
+
+    grep -hs site_key ~/git/scripts/public/settings.json ~/lente/public/settings.json
+
+It is a secret, don't send it by email or chat.
+
 Open Lente and log in with your own account.  `Home` shows the `Setup` panel.
 
 .. _setup-panel:
@@ -161,7 +169,8 @@ Do one Prism completely, steps 5 and 6, before you start on the next one.
    Lente adds the type to the name, so this station is `line1-eol-01 Prism`.  The section `Settings` can stay closed,
    the defaults are good for most stations.
 #. It shows a command and a code.  Copy the command, and paste it in a terminal of the admin account.
-#. Enter the `site_key` and the code when it asks for them.
+#. Enter the `site_key` and the code when it asks for them.  The `site_key` is in your password manager, or see
+   :ref:`Find the site_key again <find-site-key>`.
 
 The command gets `install.sh` from Lente, and checks that it was not changed on the way.  So copy the
 command, don't type it.
