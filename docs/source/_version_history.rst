@@ -87,16 +87,25 @@ stations that made them, see :ref:`Moving Result Files Manually <move-result-fil
 
 
 **********
-Ver 0.10.x
+Ver 0.11.x
 **********
 
-The first release of Prism and Lente.
+The settings of every Prism and Lente are set in the browser, and the demo mode is gone.  Read the
+Migration Guide below before you update from 0.10.
 
-It comes with BOND firmware 0.5.0.  Update a BOND that has another version with `bond_update_0.scr`, see
-:doc:`BOND <prism_bond>`.
+The last images of 0.10, Lente `0.10.51` and Prism `0.10.36`, already have these changes.  If you did the steps
+of the Migration Guide for them, only the update itself is left.
 
-BOND firmware 0.5.0 and Teensy4 firmware 0.3.0 use simpleRPC protocol 4.  Update the Prism image before the
-firmware, a Prism image that only knows protocol 3 can't use or update these boards.
+
+New in 0.11
+===========
+
+* Results can be stored in Microsoft SQL Server, see :ref:`_database:Microsoft SQL Server`.
+* Lente warns about a low yield and a test that keeps failing, see :ref:`Product Alerts <product-alerts>`.
+* There are more health checks, and they need no settings, see :ref:`Health Checks <health-checks>`.
+* Failed logins are limited, and Admins can need a code by email, see :ref:`login-code`.
+* The root Lente can pull new scripts by itself, see :ref:`auto-git-pull`.
+* The Prism image has common Python packages for your scripts, see :ref:`Python Packages <python-packages>`.
 
 Prism and Lente on one computer is supported for production, each in its own folder, see
 :ref:`Prism and Lente on One Computer <prism-lente-one-computer>`.  `prism.sh` and `lente.sh` refuse a folder that
@@ -119,6 +128,16 @@ this version.
 ``./prism.sh admin <email>`` makes the first admin account of a Prism without Lente, and its `settings.json` if there
 is none.  ``./prism.sh admin --reset <email>`` sets a new password.  It needs the Prism image of this version.  See
 :doc:`Prism Without Lente <prism_without_lente>`.
+
+
+Migration Guide From 0.10
+=========================
+
+The steps are in :ref:`Upgrading <upgrading>`.  This is what is different in 0.11.
+
+
+Settings
+--------
 
 .. _settings-not-in-git:
 
@@ -164,6 +183,10 @@ was off if `settings.json` had none.
 A Prism loads up to 8 scripts at the same time, it was 1.  Set `Test scripts at the same time` to 1 for a station that
 must only load one.
 
+
+Accounts and Site Key
+---------------------
+
 .. _no-demo-mode:
 
 There is no demo mode any more.  ``demo`` in `settings.json` is ignored, remove it.  The `@here.com` accounts that it
@@ -180,4 +203,27 @@ The `site_key` `demo-site-key-change-me` is refused.  Prism and Lente still run 
 `Sync Script`, travellers and image updates from Lente don't work.  Set a real one, see
 :ref:`Change the Site Key <settings_json:Change the Site Key>`.
 
+
+BOND and Teensy4 Firmware
+-------------------------
+
+It comes with BOND firmware 0.5.0.  Update a BOND that has another version with `bond_update_0.scr`, see
+:doc:`BOND <prism_bond>`.
+
+BOND firmware 0.5.0 and Teensy4 firmware 0.3.0 use simpleRPC protocol 4.  Update the Prism image before the
+firmware, a Prism image that only knows protocol 3 can't use or update these boards.
+
+
+License
+-------
+
 Without a license the health check `license` is always `Warn`.
+
+
+**********
+Ver 0.10.x
+**********
+
+The first release of Prism and Lente.
+
+It comes with BOND firmware 0.4.1.

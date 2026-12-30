@@ -633,12 +633,12 @@ the version that the Lente above it has released, and needs no internet access.
 * ``--hub`` gets it from Docker Hub instead, for example ``./lente.sh --hub update``.  This is not saved.
 
 All Prisms and Lentes with the same first two numbers in their version work together, for example all
-0.10.x.  So you can try a new version on one Prism first, and keep a Prism on an older one.
+0.11.x.  So you can try a new version on one Prism first, and keep a Prism on an older one.
 
 To hold a computer at a version, pass the image with its tag using `--image=` (or `-i`) once.  It is
 saved, and every later `update` and `start` uses it::
 
-    ./lente.sh --image=sistemicorp/lente:v0.10.12 update
+    ./lente.sh --image=sistemicorp/lente:v0.11.12 update
 
     ./prism.sh --image=sistemicorp/prismng:<tag> update
 
@@ -745,7 +745,7 @@ The last column shows why a computer can't be updated from here.  Update it with
 * A version can be removed when it is not released, was not the released one before it, and no computer uses it.
   Otherwise `Remove` shows what to do first.
 * A computer that is gone still counts.  Remove it from the `Offline Stations` of the `Station Manager`.
-* A version of another series, for example 0.11 on a Lente 0.10, has a warning.  Prism and Lente of different
+* A version of another series, for example 0.12 on a Lente 0.11, has a warning.  Prism and Lente of different
   series may not work together, see :ref:`Upgrading <upgrading>`.
 
 **A root Lente without internet access**
@@ -818,7 +818,7 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
 `public/.git_trigger`, the watcher sees it and runs `git pull` in your scripts repo.  The
 `public` folder is shared with the container by `lente.sh`, so no extra Docker setup is needed.
 
-* The watcher checks GitHub for new commits every 20 seconds.  `Version 0.10.31 is available` is
+* The watcher checks GitHub for new commits every 20 seconds.  `Version 0.11.31 is available` is
   shown next to the button when there is a new version, or `New commits are available` when the
   new commits have the same version, for example after a merge.  Nothing changes in your scripts
   until you press `git pull`, unless :ref:`auto_git_pull <auto-git-pull>` is on.

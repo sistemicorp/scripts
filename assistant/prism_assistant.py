@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.14"
+SERVER_VERSION = "0.6.15"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -46,7 +46,7 @@ If the docs and code don't answer a question, say so, and suggest contacting {CO
 Don't guess at Prism/Lente internals.
 
 Rules to follow when helping:
-- Prism and Lente must run the same major.minor version (for example 0.10.x).  Before a version
+- Prism and Lente must run the same major.minor version (for example 0.11.x).  Before a version
   migration read docs/source/_version_history.rst, its Migration Guide and Upgrading sections.
 - Prism and Lente on one computer is supported, also for production.  Each needs its own public
   folder: a root Lente in the scripts repo (~/git/scripts/public), a Lente with another one
