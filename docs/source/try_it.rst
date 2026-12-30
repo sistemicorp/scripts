@@ -146,8 +146,8 @@ Use It for Production
 
 The accounts, stations, results and settings stay.
 
-#. Do the open steps of the :ref:`Setup panel <setup-panel>`: another account, your own scripts repo and your
-   license
+#. Do the open steps of the :ref:`Setup panel <setup-panel>`: your own scripts repo, your license and an
+   account for the stations
 #. Do what the panel can't check, see the :doc:`Installation Guide <install_guide>`: a fixed IP address, the
    `site_key` in your password manager, and a backup
 

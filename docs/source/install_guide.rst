@@ -116,17 +116,20 @@ The Setup Panel
 ===============
 
 The panel lists what is left to do, only for an Admin.  Lente checks each step itself, so there is nothing to
-tick.  Do the steps in any order, some can take days.
+tick.  Do the steps from top to bottom.  You can go on while you wait for something, for example the license.
 
 .. image:: static/Screenshot_lente_setup.png
    :alt: The Setup panel on Home of a new Lente
 
-* **Connect your first Prism** and **Run a test**: see steps 5 and 6 below
-* **Add another account**: see step 4 below
 * **Use your own scripts**: done if you gave the address of your own repo.  Else it shows the command to
   :ref:`change to it <change-scripts-repo>`
 * **Add your license**: save the file as `~/git/scripts/public/sistemi.lic` and start Lente again.  Lente sends it to
   the stations
+* **Create an account for the stations**: see step 4 below.  Done when an active account that is not an Admin has
+  `Sync Users`
+* **Connect your first Prism**: see step 5 below
+* **Send the accounts to the Prism**: at the end of step 5 below.  Until then nobody can log in to that Prism
+* **Run a test**: see step 6 below.  Only results since the first Prism connected count, if you kept an older database
 * **Set up email (optional)**: on the `Settings` page, see :ref:`Email <email-notifications>`
 
 `Hide` hides the panel for all Admins, `Setup` in the `Admin` menu opens it again.  When all steps are done, except
@@ -150,10 +153,12 @@ To change how this Lente works, go to `Admin`, `Settings`.  The defaults are goo
 
 In Lente go to `Admin`, `Account Management`,
 
-#. press `New Account` and make an account for each operator, with `Active`, `OPERATOR` and
-   `Sync Users`.  A password needs at least 12 characters
+#. press `New Account` and make an account to set up and check the stations, with `Active`, `CONFIGMAN` and
+   `Sync Users`.  `CONFIGMAN` can select the script to run.  A password needs at least 12 characters
+#. make an account for each operator, with `Active`, `OPERATOR` and `Sync Users`.  With `OPERATOR` only, a
+   test is started from a traveller
 #. check your own account.  `install.sh` gave it `ADMIN` and `Sync Users`, which lets Lente send it to the
-   stations.  Remove `Sync Users` if you don't want to log in to them with this account
+   stations.  Better remove `Sync Users`, else somebody who gets its password at a station is also an Admin of Lente
 
 See :doc:`Lente Accounts <lente_accounts>` for the other roles.
 
@@ -193,7 +198,7 @@ don't edit a file on the Prism computer, see :doc:`Prism Settings <prism_setting
 On the Prism, open https://127.0.0.1:6590 in Chrome, or `http` if you don't use HTTPS, and make a bookmark for
 the operator.
 
-#. Log in with your own account.  The top of the page shows `Lente: connected`.
+#. Log in with the `CONFIGMAN` account of step 4.  The top of the page shows `Lente: connected`.
 #. Run a test, see :ref:`Try It <try_it:3. Run a Test>`.  Use one of your own scripts if you have one.
 #. Find the result in the Lente `Result Search`.
 #. In the Lente `Station Manager`, the station's `Site Key` and `Health` show `OK`, and its
