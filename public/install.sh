@@ -22,6 +22,7 @@ SYSTEMD_DIR=/etc/systemd/system
 POSTGRES_CONTAINER=lente_postgres
 POSTGRES_IMAGE=postgres:16
 POSTGRES_DIR="$HOME/lente_postgres_data"
+DOCKER_INTERFACES='^(docker|br-|veth)'
 LENTE_IMAGE=sistemicorp/lente
 CERT_DAYS=3650
 SETTINGS_FILE=settings.json
@@ -805,6 +806,21 @@ start_lente () {
     installed_at="$scheme://127.0.0.1:$LENTE_PORT"
 }
 
+# The address on this computer, and those for other computers.  Those of Docker only work here
+show_addresses () {
+    local interface address others=()
+    while read -r _ interface _ address _; do
+        [[ $interface =~ $DOCKER_INTERFACES ]] || others+=("${address%/*}")
+    done < <(ip -4 -o addr show scope global 2> /dev/null)
+    echo "It runs at $installed_at"
+    if [[ ${#others[@]} != 0 ]]; then
+        echo "From another computer use the address of the network that both are on:"
+        for address in "${others[@]}"; do
+            echo "    ${installed_at/127.0.0.1/$address}"
+        done
+    fi
+}
+
 # --- the root Lente ---
 
 # set_repo_host <url>: sets repo_host and repo_port, fails if it is not an SSH address
@@ -857,9 +873,15 @@ get_repo_access () {
         fail "$repo_host can't be reached"
     fi
     chmod 600 "$known_hosts"
-    echo "The fingerprints of $repo_host, compare them with those on its web site:"
-    [[ $repo_host != "$GITHUB_HOST" ]] || echo "$GITHUB_FINGERPRINTS_URL"
+    echo "The fingerprints of $repo_host:"
     ssh-keygen -l -f "$known_hosts"
+    echo ""
+    if [[ $repo_host == "$GITHUB_HOST" ]]; then
+        echo "Compare them with those on this page of GitHub, open it in a browser:"
+        echo "    $GITHUB_FINGERPRINTS_URL"
+    else
+        echo "Compare them with those on the web site of $repo_host, or ask who manages it."
+    fi
     ask_yes "Are they the same?" n || fail "stopped, nothing was sent to $repo_host"
 
     echo ""
@@ -1125,7 +1147,7 @@ Run this script again, it continues from here"
     install_watcher
 
     say "Lente is installed"
-    echo "It runs at $installed_at"
+    show_addresses
     echo "To do:"
     echo "- Give this computer a fixed IP address"
     echo "- Keep the site_key in your password manager, every computer needs it.  To see it:"
@@ -1182,7 +1204,7 @@ install_downstream_lente () {
     start_lente
 
     say "Lente is installed"
-    echo "It runs at $installed_at"
+    show_addresses
     echo "To do:"
     echo "- Give this computer a fixed IP address, the computers below it need it"
     echo "- Log in to Lente and follow the 'Setup' panel on its Home page, it shows what is left to do"

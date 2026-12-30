@@ -48,6 +48,7 @@ echo "$GIT_SSH_COMMAND" > "$SECRETS/ssh_command"
 [[ -n $NO_ACCESS ]] && exit 128
 [[ $1 == ls-remote ]] && { printf "$REFS"; exit; }
 mkdir -p "${!#}/.git" && cp -r "$REPO" "${!#}/public" """,
+    "ip": 'printf "$ADDRESSES"',
     "ssh-keyscan": """echo "$*" > "$SECRETS/scan"
 [[ -z $NO_INTERNET ]] && echo "host ssh-ed25519 AAAA" """,
     "ssh-keygen": """if [[ $1 == -l ]]; then echo "256 SHA256:abc host (ED25519)"; exit; fi
@@ -60,6 +61,11 @@ CLONE = (URL, "y", "y", "")
 SISTEMI_URL = "https://github.com/sistemicorp/scripts.git"
 REFS = r"ref: refs/heads/main\tHEAD\n1\tHEAD\n1\trefs/heads/main\n2\trefs/heads/release\n"
 RESTART, HTTPS, NO_HTTPS = "y", "y", "n"
+ADDRESSES = r"""2: eth0    inet 192.168.0.10/24 brd 192.168.0.255 scope global eth0\\ valid_lft 9sec
+3: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0\\ valid_lft 9sec
+4: br-1a2b    inet 172.18.0.1/16 brd 172.18.255.255 scope global br-1a2b\\ valid_lft 9sec
+5: wg0    inet 10.99.0.1/24 scope global wg0\\ valid_lft 9sec
+"""
 
 
 def typed(clone=CLONE, https=HTTPS, account=ACCOUNT):
@@ -96,7 +102,8 @@ def computer(tmp_path):
         calls.write_text("")
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "CALLS": str(calls),
                "HOME": str(home), "NAME_FILE": str(name_file), "SECRETS": str(secrets),
-               "REPO": str(repo), "ORIGIN": URL, "REFS": REFS, **env}
+               "REPO": str(repo), "ORIGIN": URL, "REFS": REFS, "ADDRESSES": "",
+               **env}
         r = subprocess.run(["bash", install_sh, *(args or ("--lente",))], env=env, cwd=tmp_path,
                            input="".join(f"{line}\n" for line in typed), capture_output=True,
                            text=True, timeout=60)
@@ -229,6 +236,24 @@ def test_fingerprints_of_github(computer, url, shown):
     """The page to compare them with is only known for GitHub"""
     r = computer.run(typed=typed(clone=(url, "y", "y", "")))
     assert ("https://docs.github.com/" in r.out) == shown
+
+
+@pytest.mark.parametrize("https, scheme", [(HTTPS, "https"), (NO_HTTPS, "http")])
+def test_addresses_for_other_computers(computer, https, scheme):
+    """The LAN and the VPN, not those of Docker"""
+    r = computer.run(typed=typed(https=https), ADDRESSES=ADDRESSES)
+    assert r.rc == 0, r.err
+    shown = [line.strip() for line in r.out.splitlines() if line.endswith(":6595")]
+    assert shown == [f"It runs at {scheme}://127.0.0.1:6595", f"{scheme}://192.168.0.10:6595",
+                     f"{scheme}://10.99.0.1:6595"]
+
+
+def test_no_network(computer):
+    """[Edge] only the address on this computer"""
+    r = computer.run()
+    assert r.rc == 0, r.err
+    assert "It runs at https://127.0.0.1:6595" in r.out
+    assert "From another computer" not in r.out
 
 
 def test_run_again(computer):

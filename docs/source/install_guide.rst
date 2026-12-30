@@ -76,6 +76,9 @@ Run this on the Lente computer, from the admin account.  It needs internet acces
     curl -fO https://raw.githubusercontent.com/sistemicorp/scripts/master/public/install.sh
     bash install.sh --lente
 
+Without an address after ``--lente`` it installs the root Lente, the one that has no other Lente above it.  For a
+Lente that gets its scripts from another one, see :ref:`install_guide:Install a Lente Below Another Lente`.
+
 It asks for,
 
 * the name of the computer
@@ -83,6 +86,9 @@ It asks for,
   shows a key, add it to the repo as a deploy key without write access.  This also works with another
   Git service than GitHub.  If you don't have a repo yet press Enter, you can
   :ref:`change to your own repo <change-scripts-repo>` later
+* if the fingerprints of the Git service are right.  Compare them with those on its web site, for GitHub see `GitHub's
+  SSH key fingerprints
+  <https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints>`__
 * the branch of your repo that Lente uses.  The default is the main branch.  With another one, for example
   `release`, you decide what the stations get, by merging into it
 * if you want HTTPS.  The browser asks you to accept the certificate the first time, see
@@ -90,7 +96,8 @@ It asks for,
 * an email and a password for your admin account
 
 It makes the `site_key` and the database password, and installs the service for the
-:ref:`git pull <lente-git-pull>` button.  At the end it shows the address of Lente, and how to see the `site_key`.
+:ref:`git pull <lente-git-pull>` button.  At the end it shows the addresses of Lente, and how to see the `site_key`.
+From another computer use the address of the network that both computers are on, for example the VPN.
 Copy the `site_key` to your password manager, every computer needs it.
 
 Open Lente and log in with your own account.  `Home` shows the `Setup` panel.
