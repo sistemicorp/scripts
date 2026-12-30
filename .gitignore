@@ -34,6 +34,8 @@ public/.lente_options*
 # the settings of this computer, with its secrets.  install.sh or prism.sh admin makes them
 public/settings.json
 public/settings.json.new
+# the settings that Lente has for this Prism
+public/station_settings.json*
 # the result of an update
 public/.update_result.json*
 # Docker images that Lente serves to its stations

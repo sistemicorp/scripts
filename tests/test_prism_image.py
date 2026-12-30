@@ -6,6 +6,7 @@ the registry through the address that prism.sh gives it.
 import hashlib
 import hmac
 import json
+import re
 import os
 import ssl
 import subprocess
@@ -311,6 +312,38 @@ def test_disk_would_be_critical(station):
     station.settings(more='"health_checks": {"disk_space": {"rules": '
                           '[{"free": "100%", "level": "Critical"},]}},')
     assert_refused(station.run(station.server, "update"), "disk space")
+
+
+@pytest.mark.parametrize("critical, refused", [("100%", True), (None, False)])
+def test_disk_rules_of_lente(station, critical, refused):
+    """a09-lente#150: they go before those of settings.json"""
+    station.settings(more='"health_checks": {"disk_space": {"rules": '
+                          f'[{{"free": "{"1 MB" if refused else "100%"}", "level": "Critical"}},]}}}},')
+    (station.folder / "station_settings.json").write_text(json.dumps({"settings": {
+        "health_checks.disk_space": {"enable": True, "critical": critical, "warn": None}}}))
+    r = station.run(station.server, "update")
+    if refused:
+        assert_refused(r, "disk space")
+    else:
+        assert r.rc == 0, r.err
+
+
+@pytest.mark.parametrize("script, product, check, total, limit", [
+    ("prism", "Prism", None, 1000, 50),  # no rules: 5%
+    ("lente", "Lente", None, 1000, 50),
+    ("prism", "Prism", {"enable": False}, 1000, 0),
+    ("prism", "Prism", {"rules": []}, 1000, 0),
+])
+def test_disk_rules_without_settings(tmp_path, script, product, check, total, limit):
+    """The same as the defaults of the health check in Prism and Lente"""
+    text = (Path(__file__).parent.parent / "public" / f"{script}.sh").read_text()
+    code = text[text.index("UNITS = "):text.index("def check_disk")]
+    functions = {"json": json, "re": re, "PRODUCT": product, "docker": None}
+    exec("\n".join(line for line in text.splitlines()
+                   if line.startswith(("CRITICAL_FREE =", "STATION_SETTINGS_FILE ="))), functions)
+    exec(code[:code.index("\n")] + "\n" + code[code.index("def station_disk_check"):], functions)
+    settings = {} if check is None else {"health_checks": {"disk_space": check}}
+    assert functions["critical_free"](settings, total) == limit
 
 
 def test_no_settings(station):

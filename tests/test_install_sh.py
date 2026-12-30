@@ -153,9 +153,8 @@ def test_new_prism(computer):
                        "prism.sh --restart=always start",
                        f"curl {PAGE}"]
     settings = computer.settings()
-    assert settings["site_key"] == SITE_KEY
-    assert "demo" not in settings
-    assert settings["use_https"] is False
+    # the others are set in Lente (a09-lente#150)
+    assert settings == {"site_key": SITE_KEY, "use_https": False}
     assert stat.S_IMODE((computer.public / "settings.json").stat().st_mode) == 0o600
     assert f"'{NAME} Prism'" in r.out and "Sync Users" in r.out
     assert SITE_KEY not in r.out + r.err

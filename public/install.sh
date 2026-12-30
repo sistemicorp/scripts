@@ -259,6 +259,7 @@ SECRET_BYTES = 24
 DATABASE = "resultbasekeysv1"
 DATABASE_USER, LOCALHOST = "postgres", "127.0.0.1"
 
+# of a new Lente
 NEW_SETTINGS = {
     "auto_sync_scripts": True,
     "send_logs_on_startup": True,
@@ -569,7 +570,8 @@ def prism_files(scheme, server, port):
     for file in files:
         write(*file)
     if settings is None:
-        write_settings({"site_key": site_key, "use_https": use_https, **NEW_SETTINGS})
+        # the other settings of a Prism are set in Lente
+        write_settings({"site_key": site_key, "use_https": use_https})
     else:
         os.chmod(SETTINGS_FILE, SECRET_MODE)
 

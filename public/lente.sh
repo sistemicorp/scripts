@@ -307,6 +307,8 @@ PRODUCT, SERVER, PORT, IMAGE, SOURCE, TAG = *sys.argv[1:3], int(sys.argv[3]), *s
 SOURCE_HUB = "hub"
 LOCALHOST = "127.0.0.1"
 SETTINGS_FILE, CERT_FILE = "settings.json", "cert.pem"
+STATION_SETTINGS_FILE = "station_settings.json"  # of a Prism, saved from Lente
+CRITICAL_FREE = "5%"  # if it is not in the settings, as in Prism and Lente
 TIMEOUT_S = 15
 MAX_OFFER_BYTES = 64 * 1024
 MAX_WAIT_S = 60
@@ -457,11 +459,26 @@ def docker(*args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def station_disk_check():
+    """ :return: the disk_space check that Lente has for this Prism, None if there is none """
+    if PRODUCT != "Prism":
+        return None
+    try:
+        with open(STATION_SETTINGS_FILE) as f:
+            check = json.load(f)["settings"]["health_checks.disk_space"]
+        rule = {"free": check["critical"] or "", "level": "Critical"}
+        return {"enable": check["enable"], "rules": [rule]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None  # Prism uses settings.json then, too
+
+
 def critical_free(settings, total):
     """ :return: bytes that must stay free, from the Critical rules of the disk_space check """
     limits = [0]
+    default = {"rules": [{"free": CRITICAL_FREE, "level": "Critical"}]}
     try:
-        check = settings["health_checks"]["disk_space"]
+        check = station_disk_check() or \
+            (settings.get("health_checks") or {}).get("disk_space", default)
         for rule in check["rules"] if check.get("enable", True) else []:
             m = re.fullmatch(r"([\d.]+)\s*(%|MB|GB)", rule.get("free", ""), re.I)
             if m and rule.get("level", "").upper() == "CRITICAL" and rule.get("enable", True):

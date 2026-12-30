@@ -399,6 +399,18 @@ def test_no_warning_in_the_same_folder(helper, prefix):
     assert "WARNING" not in helper.run("start").err
 
 
+@pytest.mark.parametrize("server, has_file, told", [
+    ("none", True, True), ("none", False, False), (SERVER, True, False)])
+def test_settings_of_lente_without_lente(tmp_path, server, has_file, told):
+    """a09-lente#150: Prism goes on with the settings that its Lente had for it"""
+    prism = make_helper(tmp_path, "prism")
+    if has_file:
+        (tmp_path / "station_settings.json").write_text("{}")
+    r = prism.run(f"--server={server}", "start")
+    assert r.rc == 0
+    assert ("station_settings.json" in r.out) is told
+
+
 def test_common_part_is_the_same():
     """prism.sh is copied to a station alone, so it can't share a file with lente.sh"""
     prism_sh, lente_sh = ((PUBLIC / f"{n}.sh").read_text().split("# --- common")[1]
@@ -407,7 +419,7 @@ def test_common_part_is_the_same():
 
 
 @pytest.mark.parametrize("name", [".prism_options", ".lente_options", ".update_result.json",
-                                  SETTINGS])
+                                  SETTINGS, "station_settings.json"])
 def test_not_in_git(name):
     r = subprocess.run(["git", "check-ignore", "-q", PUBLIC / name], cwd=PUBLIC)
     assert r.returncode == 0

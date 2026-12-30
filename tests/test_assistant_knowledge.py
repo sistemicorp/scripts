@@ -147,6 +147,7 @@ SECRET_FILES = (
     "public/actions-runner/.credentials_rsaparams",
     "public/actions-runner/.runner",
     # copies of refused files
+    "public/station_settings.json",
     "public/settings.json.bak",
     "public/settings.json~",
     "public/settings.json_old",
