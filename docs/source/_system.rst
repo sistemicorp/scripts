@@ -33,10 +33,13 @@ Notes:
 
     * if a Lente is not online, testing can still continue, results will
       be staged for upload to Lente when it comes online
+    * Prism also restarts without Lente, with its scripts, accounts and settings from before.  Only
+      the first start of a new Prism needs Lente
 
 * Lente
 
   * each Prism reports to one Lente, typically one Lente per production line or LAN
+  * the settings of these Prisms are set in this Lente, see :doc:`Prism Settings <prism_settings>`
   * this computer should have a fixed IP address as every Prism is configured
     to look for Lente
   * Lente can be configured to send its results upstream to another Lente
@@ -112,7 +115,9 @@ What follows is a description of labels A-F...
 Notes:
 
 #. The Result JSON is backed up at each level, in `public/result/.../bkup`.  These backups can be turned
-   off with `"result_bkup_dir": null` in :doc:`settings.json <settings_json>`.
+   off, for a Prism with `Keep a copy of the results that were sent` in the
+   :doc:`Prism Settings <prism_settings>`, for a Lente with `"result_bkup_dir": null` in its
+   :doc:`settings.json <settings_json>`.
 #. Any Lente dashboard can be accessed with web browser.  The results that can be seen
    will be that which is local to that Lente.
 
@@ -163,7 +168,8 @@ The scripts can be found here:
         openssl_req.cnf          <---- HTTPS certificate request template
         prism/                   <---- drivers and scripts, synced by Lente
         prism.sh                 <---- Prism helper
-        settings.json            <---- local settings, not synced
+        settings.json            <---- settings of this computer, not synced
+        station_settings.json    <---- only on a Prism, its settings from Lente
         VERSION                  <---- scripts version
         log/  result/  traveller/  users.sqlite  .env   <---- created by Prism/Lente when running
         .prism_options  .lente_options   <---- options saved by the helpers, not synced

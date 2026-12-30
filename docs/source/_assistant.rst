@@ -108,7 +108,8 @@ The tools the AI assistant can use,
 * `read_file` - read files in your scripts repo
 * `list_scripts`, `lint_script` - your scripts, and the :ref:`_development:Script Lint`
 * `check_settings` - check a `settings.json` for the current version, without showing any
-  passwords or keys
+  passwords or keys.  For a Prism it tells which settings in it are not used, because they are
+  set in Lente, see :doc:`Prism Settings <prism_settings>`
 * `list_drivers`, `python_api` - the drivers with their documentation, and the Prism APIs
   used by test code
 * `repo_status` - your scripts version, and how far your fork is behind its own `origin` and Sistemi's
@@ -140,6 +141,7 @@ assistant,
 * follows the rules in this documentation, for example the
   :doc:`test item rules <prism_programs>`, the serial number in `key0`, and Prism and Lente
   running the same major.minor version
+* changes the settings of a Prism in Lente, not in a file on the Prism
 * never asks you for passwords, the `site_key`, license files or user databases, and never
   suggests committing real passwords to your repo
 * keeps your code and data in the conversation, and proposes small changes it explains

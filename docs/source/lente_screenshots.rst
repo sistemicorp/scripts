@@ -104,8 +104,11 @@ Station Manager
 
 Prism and Lente Station management console, Admin only.
 
-* View station stats - version, scripts, backups, disk usage, the script running, the test runner
-  state, active users, and last ping
+* View station stats - version, scripts, backups, disk usage, health, settings, the script running, the test
+  runner state, active users, and last ping
+* `Prism Defaults` sets the settings of all Prisms that are enrolled with this Lente, `Settings` those of the selected
+  Prism, see :doc:`Prism Settings <prism_settings>`.  The `Settings` column shows `Waiting for Prism`,
+  `Restart needed` or `Can't be used` when a Prism does not run with the settings that it should have
 * Select stations and take actions - `Ping`, `Get Log`, `Restart`, `Sync Users`, `Sync Script`
 
   * Lente never connects to a station.  An action is sent in the reply to the station's next
@@ -122,11 +125,13 @@ Prism and Lente Station management console, Admin only.
     exits the Script Runner.
   * `Restart` asks for confirmation when a selected station has a user logged in or a script
     loaded, because restarting aborts any running tests.  Restart stays available to recover a
-    station that is not responding.
+    station that is not responding.  It also warns if a station does not start again by itself, because it was
+    started with ``--restart=no``.
   * with `"auto_sync_scripts": true` in :doc:`settings.json <settings_json>`, Lente syncs
-    scripts to stations automatically when the scripts version changes, no user is logged in,
+    scripts to all stations automatically when the scripts version changes, no user is logged in,
     and the station's test runner has no script loaded.  If a user logs in before the sync starts,
-    it waits and runs after they log out.
+    it waits and runs after they log out.  When it is off there, Lente still does this for each Prism that has
+    `Install new scripts automatically` on in its settings.
 
 * `git pull` (shown only on the root Lente, `"root_authority": true`) updates the Lente scripts from
   GitHub.  The branch, and a new version on GitHub, are shown next to the button.
@@ -152,6 +157,10 @@ Prism and Lente Station management console, Admin only.
     your choice
 
 .. image:: static/Screenshot_lente_station_mgr.png
+
+`Prism Defaults`, for all Prisms of this Lente,
+
+.. image:: static/Screenshot_lente_prism_defaults.png
 
 
 Account Management

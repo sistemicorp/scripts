@@ -82,7 +82,10 @@ It asks for a password of at least 12 characters.  If the Prism image is not on 
 which takes a few minutes.
 
 If there is no `settings.json` in the folder it makes one, with a `site_key` of its own.  Only your Ubuntu account
-can read the file.  A `settings.json` that is there is not changed, see :doc:`settings.json <settings_json>`.
+can read the file.  A `settings.json` that is there is not changed.
+
+To change a setting of this Prism edit that file, and start Prism again.  The last column of
+:ref:`prism_settings:All Settings` has their names, and :doc:`settings.json <settings_json>` has examples.
 
 * There is no self sign up.  Make the other accounts in `Admin`, `Account Management`.
 * If it says that the image is too old, update it with ``./prism.sh --server=none update``.
@@ -183,11 +186,15 @@ Connect It to a Lente Later
 
 Install Prism again with `install.sh`, see :ref:`Install a Prism <install_guide:5. Install a Prism>`.
 
-* It asks for the `site_key` of Lente, and makes a new folder, `~/prism/public`.  Lente sends it the scripts, and
-  the accounts with `Sync Users`.
+* It asks for the `site_key` of Lente, and makes a new folder, `~/prism/public`.  Lente sends it the scripts and its
+  settings, and the accounts with `Sync Users`.
+* If you changed settings of this Prism, set them in Lente too, see :doc:`Prism Settings <prism_settings>`.
 * Your clone of the scripts repo is not changed.  Don't connect the clone itself to Lente, `Sync Script` replaces
   all of its `public/prism`.
 * The results of before stay in the old folder, they are not sent to Lente.
+
+**The other way**, a Prism that had a Lente and is started with ``--server=none``, goes on with the settings that it
+got from Lente, see :ref:`prism_settings:The Saved File`.
 
 If you do use the same folder with a Lente, first replace the `site_key` in its `settings.json` with the one of
 Lente.  With another `site_key` Lente's scripts and image are refused.

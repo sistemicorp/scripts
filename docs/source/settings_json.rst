@@ -1,8 +1,11 @@
 settings.json
 #############
 
-`public/settings.json` is the configuration of one Prism or Lente computer.  This page lists every
-setting.  To set up a new computer, follow the :doc:`Installation Guide <install_guide>`.
+`public/settings.json` has the settings of one Lente, and the few of a Prism that can't come from Lente.  To set up a
+new computer, follow the :doc:`Installation Guide <install_guide>`.
+
+**The settings of a Prism are set in Lente**, see :doc:`Prism Settings <prism_settings>`.  Its `settings.json` only has
+the `site_key` and what belongs to that computer.  A Prism without Lente has all its settings in this file.
 
 * Each computer has its own file.  Lente does not send it to the stations, and it is not in the scripts repo
 * `install.sh` makes it on a Lente and on a Prism with a Lente, ``./prism.sh admin`` on a Prism without one, and
@@ -10,7 +13,6 @@ setting.  To set up a new computer, follow the :doc:`Installation Guide <install
 * Prism and Lente read it when they start.  After a change, start them again
 * `//` comments are allowed
 * The file holds passwords.  Don't commit it to your repo, `.gitignore` leaves it out
-* All your Prism stations can usually use the same file
 
 .. warning::
 
@@ -24,8 +26,8 @@ Starter Files
 In a clone of the scripts repo these files are in `docs/source/static`.  Replace the values between ``<`` and
 ``>``, and let only your account read the file, with ``chmod 600 settings.json``.
 
-A Prism station needs only this.  The address of its Lente is not in the file, it is the ``--server``
-option of `prism.sh`.
+A Prism station needs only this, and ``"use_https": true`` if its Lente uses HTTPS.  The address of its Lente is not in
+the file, it is the ``--server`` option of `prism.sh`.
 
 .. literalinclude:: static/settings_prism.json
    :language: javascript
@@ -42,6 +44,9 @@ A Lente needs its database too,
     python3 -c "import secrets; print(secrets.token_urlsafe(24))"
 
 In the tables below, `Default` is what is used when the setting is not in the file.
+
+The settings that are marked with `*` are set in Lente for a Prism that has one.  Then they have no effect in the
+`settings.json` of that Prism, see :ref:`prism_settings:The Saved File`.
 
 
 Prism and Lente
@@ -62,30 +67,30 @@ Prism and Lente
      - ``false``
      - Serve over HTTPS.  Needs `cert.pem` and `key.pem` in `public`, a Prism gets `key.pem` from Lente.  The
        same value on Lente and all its stations, see :ref:`HTTPS <https>`
-   * - ``auto_sync_scripts``
+   * - ``auto_sync_scripts`` `*`
      - ``false``
-     - On a Prism: its Lente installs new scripts on it automatically.  On a Lente: it takes new scripts from
-       the Lente above it, and installs them on the stations below it
-   * - ``manifest_check``
+     - On a Lente: it takes new scripts from the Lente above it, and installs them on all stations below it.  On a
+       Prism: its Lente installs new scripts on it, also if this is off on Lente
+   * - ``manifest_check`` `*`
      - ``false``
      - Check that the files in `public/prism` were not changed.  Needs a license, see :doc:`Security <_security>`
-   * - ``health_checks``
-     - all but `disk_space`
+   * - ``health_checks`` `*`
+     - all are on
      - The checks of the computer, see `Disk Space Rules`_ and `Other Health Checks`_
    * - ``product_alerts``
      - no alerts
      - On a Lente: alerts for a low yield and for a test that keeps failing, see `Product Alerts`_
-   * - ``result_bkup_dir``
+   * - ``result_bkup_dir`` `*`
      - a folder in `public/result`
      - Where a copy of each sent result is kept.  ``null`` keeps no copy
-   * - ``send_logs_on_startup``
+   * - ``send_logs_on_startup`` `*`
      - ``false``
      - Send the log files to Lente at each start, see `Logs Sent at Startup`_
-   * - ``session_inactive_timeout_s``
+   * - ``session_inactive_timeout_s`` `*`
      - ``600``
      - Seconds without activity before a user is logged out.  ``0`` turns it off, but a user who stays logged
        in blocks `Sync Users` and `Sync Script` to that station.  On a Prism, a running test counts as activity
-   * - ``browser_credentials_timeout_h``
+   * - ``browser_credentials_timeout_h`` `*`
      - ``168`` (a week)
      - Hours before a user must log in again, even when active
    * - ``net_iface``
@@ -106,18 +111,18 @@ Prism Only
    * - Setting
      - Default
      - What it does
-   * - ``max_runners``
+   * - ``max_runners`` `*`
      - ``8``
      - How many test scripts can be loaded at the same time, each in its own Test Portal.  Each script needs its
        own hardware, see :doc:`Drivers <prism_drivers>`
-   * - ``load_traveller``, ``load_user``
+   * - ``load_traveller``, ``load_user`` `*`
      - none
      - Load this traveller when this user logs in, see
        :ref:`Auto Load Traveller <prism_travellers:Auto Load Traveller>`.  Both are needed
-   * - ``result_encrypt``
+   * - ``result_encrypt`` `*`
      - ``false``
      - Encrypt the results with the `site_key`.  Needs a license
-   * - ``local_access_only``
+   * - ``local_access_only`` `*`
      - ``false``
      - Only this computer can open the Prism pages and use the REST API, other computers can't connect to port
        6590.  Leave it off if a browser or a program on another computer uses Prism.  Lente and OPC-UA are not
@@ -126,10 +131,10 @@ Prism Only
      - none, the API is off
      - Turns on the REST API, see :ref:`prism_drivers:rest`.  At least 16 characters.  Set it only on stations
        that need it.  Make one in the same way as the `site_key`, and don't use one of your other passwords
-   * - ``result_stats_time_bucket``
+   * - ``result_stats_time_bucket`` `*`
      - ``600``
      - Seconds per bar in the throughput chart of the Test Portal
-   * - ``result_stats_max_buckets``
+   * - ``result_stats_max_buckets`` `*`
      - ``20``
      - Number of bars in that chart
 
@@ -201,8 +206,9 @@ Lente Only
 Disk Space Rules
 ****************
 
-The rules are checked in order, and the first one that fails is used, so put the most severe first and
-give the others larger values.  These rules warn twice before testing stops,
+For a Prism with a Lente, set the limits in Lente, see :doc:`Prism Settings <prism_settings>`.
+
+These are the rules if there are none in the file, they warn twice before testing stops,
 
 ::
 
@@ -217,9 +223,12 @@ give the others larger values.  These rules warn twice before testing stops,
       }
     }
 
+* The rules are checked in order, and the first one that fails is used.  So put the most severe first and give the
+  others larger values
 * `free` is a number with `MB`, `GB` or `%`
 * `Warn` and `Error` only show a notice.  `Critical` also stops new tests on a Prism, and a Lente
   refuses results until there is space.  Upper and lower case are the same
+* ``"disk_space": {"enable": false}`` turns the check off
 
 See :ref:`Health Checks <health-checks>` for when the checks run.
 
@@ -228,7 +237,7 @@ Other Health Checks
 *******************
 
 These checks are on without any settings.  Add a check to ``health_checks``, next to ``disk_space``, to change
-its limits or to turn it off,
+its limits or to turn it off.  For a Prism with a Lente, do this in Lente,
 
 ::
 
@@ -509,7 +518,7 @@ running tests in the time between.
 Logs Sent at Startup
 ********************
 
-With ``"send_logs_on_startup": true``, the log files are sent each time the computer starts, the same as
+With ``send_logs_on_startup`` on, the log files are sent each time the computer starts, the same as
 pressing `Send Logs` in the `Admin` menu.  This helps when you support a site from far away.
 
 The logs arrive as a result.  Find them in Lente `Result Search` under the script name
@@ -542,6 +551,7 @@ Problems
      - `site_key` is still `demo-site-key-change-me`, from an old example.  It is public, so it is refused, see
        `Change the Site Key`_
    * - A change has no effect
-     - Prism or Lente was not started again, or the name is misspelled
+     - Prism or Lente was not started again, or the name is misspelled.  On a Prism with a Lente, the setting is set
+       in Lente, see :doc:`Prism Settings <prism_settings>`
 
 The :doc:`Prism Assistant <_assistant>` can check a file for you, without showing its passwords.

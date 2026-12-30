@@ -63,7 +63,8 @@ Methods
 Settings
 ========
 
-opcua_server settings are defined in the settings.json.
+opcua_server settings are defined in the settings.json of that Prism or Lente computer, they are not set in Lente for a
+Prism.
 
 Example settings:
 

@@ -32,7 +32,7 @@ Start Here
    * - Install and look after the computers
      - :doc:`Installation Guide <install_guide>`, :doc:`Deployment <_deployment>`,
        :doc:`Security <_security>`,
-       :doc:`settings.json <settings_json>`,
+       :doc:`Prism Settings <prism_settings>`, :doc:`settings.json <settings_json>`,
        :ref:`Prism Computer Names <prism-computer-names>`,
        :ref:`IP Addressing <_prodplan:IP Addressing>`
    * - Run tests on the production floor
@@ -69,6 +69,7 @@ Questions?  Email info@sistemi.ca.
    install_guide
    _deployment
    prism_without_lente
+   prism_settings
    _security
    Lente in the Cloud <lente_cloud>
    MES Integration <_mes_integration>

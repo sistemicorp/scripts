@@ -17,12 +17,14 @@ Sistemi `scripts` repo on GitHub.
 Lente script sync is used to deploy scripts to Prism stations.  Each station receives a copy of the
 Lente `public/prism` folder (drivers and scripts), see :ref:`_security:Script Sync Exclusions`.
 Stations get the scripts from Lente; Lente never connects to a station.  Lente can sync stations
-automatically when the scripts version changes (`auto_sync_scripts` in
-:doc:`settings.json <settings_json>`), and the root Lente can `git pull` new scripts from the
+automatically when the scripts version changes (see :ref:`Automatic Git Pull <auto-git-pull>`), and the root Lente can `git pull` new scripts from the
 Station Manager page.
 
-`settings.json` is not synced.  Each Prism and Lente computer has its own copy, set up when the
-computer is installed, see :ref:`_deployment:Prism Computer Checklist`.
+The settings of the Prism stations are set in Lente too, see :doc:`Prism Settings <prism_settings>`.  A Prism always
+restarts and runs tests without Lente.
+
+`settings.json` is not synced.  Each Prism and Lente computer has its own, made when the computer is installed, see
+:ref:`_deployment:Prism Computer Checklist`.
 
 Stages
 ******

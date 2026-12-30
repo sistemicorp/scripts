@@ -68,11 +68,14 @@ For example see `public/prism/scripts/example/prod_v0/prod_0.scr`,
 Auto Load Traveller
 *******************
 
-The :doc:`settings.json <settings_json>` can specify a traveller that is automatically loaded when
-Prism boots up and the indicated user logs in.
+Prism can load a traveller by itself when it boots up and the indicated user logs in.
 This lets a Prism computer boot into a test with no setup.
 
-::
+In the Lente `Station Manager` select the Prism, press `Settings`, and enter the file and the user at
+`Load a traveller at login`, see :doc:`Prism Settings <prism_settings>`.  The file must be on the Prism computer,
+for example `public/traveller/traveller_TZ6T.pdf`.
+
+A Prism without Lente has them in its :doc:`settings.json <settings_json>`::
 
   // On startup optionally specify to load a traveller
   //"load_traveller": "public/traveller/traveller_TZ6T.pdf",

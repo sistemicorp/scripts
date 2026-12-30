@@ -106,6 +106,7 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
     Prism.  `prism.sh` does not start Prism without it.
 
     * `site_key` must be the same as on Lente.
+    * The other settings of a Prism are set in Lente, see :doc:`Prism Settings <prism_settings>`.
 
   * Enrol the station with its Lente.  This first gets the Prism image from Lente, no internet access
     is needed, see :ref:`Prism/Lente Docker Images <prism-image-from-lente>`.  Then it shows the name of the station and asks for a code,
@@ -123,8 +124,9 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
     ``--server`` was saved by `enroll`, see :ref:`Saved Options <saved-options>`.
 
   * On its first start Prism downloads the scripts package from Lente, installs it into
-    `public/prism`, and then starts as usual.  After that Lente keeps the scripts up to date,
-    see `auto_sync_scripts` below.
+    `public/prism`, gets its settings, and then starts as usual.  After that Lente keeps the scripts up to date,
+    if `Install new scripts automatically` is on in its settings.  Prism does not need Lente to start again or to run
+    tests.
 
     * If the download fails, Prism logs the reason in `public/log/prism.log`, also shown by
       `docker logs prism`, and exits.  Usual causes are Lente not reachable, a station
@@ -270,7 +272,8 @@ Continue with :ref:`Check the Station <install_guide:6. Check the Station>`.
 **What to know**
 
 * There are two `settings.json` files.  `site_key` and `use_https` must be the same in both.  Only the one of
-  Lente has the database settings.
+  Lente has the database settings, and the other settings of Prism are set in Lente, see
+  :doc:`Prism Settings <prism_settings>`.
 * Don't write or change scripts in the folder of Lente or Prism, see
   :ref:`Develop Scripts on This Computer <one-computer-development>`.
 * Update Lente first, then Prism, each with its own helper script in its own folder.
@@ -417,8 +420,8 @@ detail above and in the linked sections.
 
 * Prism
 
-  * a `public` folder, for example `~/prism/public`, with `prism.sh` from Lente and this
-    station's `settings.json`.  `site_key` is the same as on Lente, and `auto_sync_scripts` is set as you want.
+  * a `public` folder, for example `~/prism/public`, with `prism.sh` from Lente and a `settings.json` with the
+    `site_key` of Lente
   * enrolled with Lente, see :ref:`Station Enrolment <station-enrolment>`
   * vendor programming tools, if your drivers need them, in the `tools` folder of the
     `public` folder (for example `~/prism/public/tools`), see :ref:`prism_drivers:Included Drivers`
@@ -441,7 +444,10 @@ detail above and in the linked sections.
 
   * `docker ps` shows the `prism` container running, and it is still running after a reboot
   * the station is listed in the Lente `Station Manager`, with its `Site Key` and `Health` OK
+  * the `Settings` column shows no mark, and `Settings` has the values that you want, see
+    :doc:`Prism Settings <prism_settings>`
   * the scripts version on the Prism matches Lente
+  * Prism starts and runs a test with the network cable unplugged
   * the Prism Home page shows the right `Jigs`, if your scripts use them
   * an operator can log in, scan a Traveller, and test a known good unit and a known bad unit
 
@@ -507,7 +513,8 @@ This is a typical deployment of one product with two test stages, on one product
   * one Prism per jig type, BLT on a :doc:`BOND <prism_bond>` Bed of Nails jig with a
     programmer, FAT with a label printer, each set up with the
     :ref:`Prism Computer Checklist <prism-computer-setup>`
-  * `auto_sync_scripts` on, so a new scripts version reaches the stations without visiting them
+  * the `Prism Defaults` as they are, scripts are installed automatically, so a new scripts version reaches the
+    stations without visiting them
 
 * Releasing a script change
 
@@ -528,7 +535,10 @@ Settings.JSON File
 
   * It is made when the computer is installed, by `install.sh`, ``./prism.sh admin`` or ``./proxy.sh setup``.
   * It is not in your scripts repo, and `.gitignore` leaves it out.  Do not commit it.
-  * Edit it on the computer itself to change a setting, and start Prism or Lente again.
+  * To change a setting of Lente, edit the file on the Lente computer and start Lente again.
+
+* The settings of a Prism are set in Lente, its file only has the `site_key` and what belongs to that computer.  See
+  :doc:`Prism Settings <prism_settings>`
 
 * This file is NOT propagated within the deployment by Lente.
 * This file contains passwords in plain text so it should be handled appropriately.
@@ -537,7 +547,7 @@ Settings.JSON File
   characters.
 
 
-See :doc:`settings.json <settings_json>` for every setting, and starter files for Prism and Lente.
+See :doc:`settings.json <settings_json>` for the settings of Lente, and starter files for Prism and Lente.
 
 
 .. _jigs-file:
@@ -745,8 +755,8 @@ The last column shows why a computer can't be updated from here.  Update it with
 #. Take the file to the other root Lente, and load it there with `Load a file with images`.  Lente deletes its
    copy after it.
 
-Scripts are not part of this.  They are synced as before, see `auto_sync_scripts` in
-:doc:`settings.json <settings_json>`, whatever version a Prism has.
+Scripts are not part of this.  They are synced as before, whatever version a Prism has, see
+:ref:`Automatic Git Pull <auto-git-pull>`.
 
 
 .. _saved-options:
@@ -921,9 +931,12 @@ two later the stations have the new scripts.  Set this in the `settings.json` of
     "auto_git_pull": true,
     "auto_sync_scripts": true
 
-`auto_git_pull` updates Lente, `auto_sync_scripts` then updates the stations.  To update only some of the
-stations, set `auto_sync_scripts` on those Prisms instead of on Lente.  A station with a user logged in or a
-script loaded is updated when it is free.
+`auto_git_pull` updates Lente, `auto_sync_scripts` then updates all its stations.  A station with a user logged in or
+a script loaded is updated when it is free.
+
+To update only some of the stations, set `auto_sync_scripts` to ``false`` here.  Then in the `Station Manager` turn off
+`Install new scripts automatically` in `Prism Defaults`, and turn it on in the `Settings` of those Prisms.  While it is
+on in this file, Lente updates every station.
 
 * **Every push is a release.**  Whoever can push to the branch can run code on your stations.  Use a separate
   branch, for example `production`, protect it on GitHub, and :ref:`let Lente use it <change-scripts-repo>`.
@@ -939,11 +952,14 @@ script loaded is updated when it is free.
 Health Checks
 *************
 
-Prism and Lente check the computer they run on.  The `disk_space` check needs rules in
-:doc:`settings.json <settings_json>`, the other checks are on without any settings.
+Prism and Lente check the computer they run on.  All checks are on without any settings.
 A check that fails is shown in the notification log.
 
-The `disk_space` check compares the free disk space against each rule, in order.  Prism checks
+To change a limit or to turn a check off, for a Prism use its :doc:`settings in Lente <prism_settings>`, for a Lente
+its :doc:`settings.json <settings_json>`.
+
+The `disk_space` check compares the free disk space with its limits: less than 5% is `Critical`, 10% `Error` and 20%
+`Warn`.  Prism checks
 the disk of its result backup folder, Lente checks the disk of its result stage folder, where
 results from the stations arrive.
 
@@ -993,4 +1009,4 @@ Only `disk_space` can be `Critical`.  The other checks never stop testing or upl
      - Check that the database runs, and its settings
    * - `auto_sync_scripts`
      - Never, it shows if the `auto_sync_scripts` setting of that computer is `on` or `off`
-     - Nothing, or change the setting in :doc:`settings.json <settings_json>`
+     - Nothing, or change the setting

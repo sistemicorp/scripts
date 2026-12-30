@@ -91,6 +91,13 @@ HTTPS_FILES = ("cert.pem", "key.pem")
 PRISM_OPTIONS_FILE = ".prism_options"
 LENTE_OPTIONS_FILE = ".lente_options"
 LENTE_ONLY_KEYS = ("postgres", "root_authority", "result_server_url")
+# set in Lente, a Prism with a Lente does not use them from its settings.json
+KEYS_FROM_LENTE = (
+    "auto_sync_scripts", "browser_credentials_timeout_h", "health_checks", "load_traveller",
+    "load_user", "local_access_only", "manifest_check", "max_runners", "result_bkup_dir",
+    "result_encrypt", "result_stats_max_buckets", "result_stats_time_bucket",
+    "send_logs_on_startup", "session_inactive_timeout_s")
+STATION_SETTINGS_FILE = "station_settings.json"  # a Prism saves what it gets from Lente
 # {key: default}, a Prism and its Lente need the same
 SAME_KEYS = {"site_key": None, "use_https": False}
 LEVEL_ERROR = "ERROR"
@@ -481,6 +488,10 @@ def _settings_path(path, root):
     full = os.path.realpath(path if os.path.isabs(path) else os.path.join(root, path))
     if os.path.basename(full) != "settings.json" and not full.endswith(".json"):
         raise KnowledgeError(f"{path}: not a settings .json file")
+    if os.path.basename(full) == STATION_SETTINGS_FILE:
+        raise KnowledgeError(f"{path}: Prism saves its settings from Lente in this file, it is not "
+                             "edited or checked.  They are set in the Station Manager of Lente, "
+                             "see docs/source/prism_settings.rst")
     if not os.path.isfile(full):
         raise KnowledgeError(f"{path}: does not exist.  It is not in the scripts repo, each Prism "
                              "and Lente computer has its own, see docs/source/settings_json.rst")
@@ -581,11 +592,23 @@ def check_settings(path=None, role=None, root=None, compare_with=None):
             add(LEVEL_WARN, "this is the settings.json of Lente, keep its Lente only keys")
         elif extra:
             add(LEVEL_INFO, f"Lente only keys can be removed on a Prism: {', '.join(extra)}")
+        from_lente = [k for k in KEYS_FROM_LENTE if k in s]
+        if os.path.isfile(os.path.join(folder, STATION_SETTINGS_FILE)):
+            if from_lente:
+                add(LEVEL_WARN, "not used, this Prism has them from Lente, set them in the Station "
+                                f"Manager and remove them here: {', '.join(from_lente)}")
+            else:
+                add(LEVEL_OK, "the other settings of this Prism are set in Lente")
+        elif from_lente:
+            add(LEVEL_INFO, "only used by a Prism without Lente, with a Lente they are set in its "
+                            f"Station Manager: {', '.join(from_lente)}")
+        else:
+            add(LEVEL_INFO, "the other settings are set in the Station Manager of Lente, see "
+                            "docs/source/prism_settings.rst.  Without Lente the defaults are used")
 
-    if "auto_sync_scripts" not in s:
-        add(LEVEL_INFO, "auto_sync_scripts is not set, Lente will not sync scripts automatically")
-    if "health_checks" not in s:
-        add(LEVEL_INFO, "health_checks is not set, no disk space checks")
+    if role == "lente" and "auto_sync_scripts" not in s:
+        add(LEVEL_INFO, "auto_sync_scripts is not set, Lente only syncs scripts automatically to "
+                        "each Prism that has this in its settings")
 
     head = f"{full} (checked as {role}, values are not shown)."
     if other is None:

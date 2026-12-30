@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.12"
+SERVER_VERSION = "0.6.13"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -150,6 +150,14 @@ Rules to follow when helping:
   the repo, git ignores it.  A clone has none until install.sh, `./prism.sh admin <email>` (a
   Prism without Lente) or `./proxy.sh setup` makes it.  If a Lente in use lost it, it must be
   put back from the backup, a new one has another site_key.
+- The settings of a Prism are set in Lente, by an Admin in the Station Manager: Prism Defaults
+  for all, Settings for one Prism, or in New Code.  Never tell the customer to edit
+  settings.json on a Prism that has a Lente for one of these, it is not used there.  After a
+  change Prism needs a Restart.  Only site_key, use_https, net_iface, rest_api_token and
+  opcua_server stay in its settings.json.  A Prism without Lente has all settings in that file,
+  and a Lente has its own in its settings.json.  See docs/source/prism_settings.rst.
+- A Prism always restarts and runs tests without Lente, with its last settings.  Only the first
+  start of a new Prism needs Lente.
 - Forgotten Lente password: another Admin sets a new one in Account Management.  When no Admin
   can log in, the customer runs add_admin with --reset in the Lente image, or
   `./proxy.sh admin --reset <email>` behind the proxy.  Read docs/source/lente_accounts.rst
@@ -286,7 +294,8 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    failure must be explained.  If you can't run the commands of steps 6 and 7, give them to me
    and ask for the output.
 8. Give me an ordered checklist for my deployment: repo merge and tests, my own admin account
-   with the role Sync Users (stored as SERVERSYNC), settings changes per computer,
+   with the role Sync Users (stored as SERVERSYNC), settings changes per computer (those of a
+   Prism in Lente, docs/source/prism_settings.rst),
    vendor tools, licence, image tags, staged results sent, backup of the results database
    and the Lente files copied to another computer (before the new Lente starts, it changes
    the database), the order to upgrade Lente and the Prisms, enrolment of every station when
@@ -542,8 +551,9 @@ Help me plan and install my Prism/Lente deployment.
    Installation Guide.
    Ask if any tests run without an operator, they can use headless mode instead of the Prism
    GUI, see docs/source/prism_headless.rst.
-3. Propose the computers, the Lente hierarchy, IP addresses, image tags, and which settings
-   are the same on every computer (site_key).
+3. Propose the computers, the Lente hierarchy, IP addresses, image tags, which settings are
+   the same on every computer (site_key), and with docs/source/prism_settings.rst if the Prism
+   Defaults need a change, or one Prism other values.  Usually they don't.
 4. Give me the install steps for Lente, then for each Prism with its enrolment, following
    install_guide.rst, and use check_settings on my settings files.  After the installation I
    follow the Setup panel on Home of Lente, tell me what its open steps need.
@@ -563,8 +573,9 @@ Help me set up a Prism computer for the production floor.
    Ask if scripts are developed on it too, that needs a separate clone.
 3. Give me the steps in order, with the commands, and check its settings.json with
    check_settings (role prism, and compare_with the settings.json of Lente if it is on this
-   computer).
-4. Finish with the checks that prove the station works.
+   computer).  All other settings are set in Lente, see docs/source/prism_settings.rst.
+4. Finish with the checks that prove the station works, also that it starts and runs a test
+   with the network cable unplugged.
 """
 
 PROMPT_COVERAGE = """\
@@ -655,7 +666,8 @@ def create_server():
     @mcp.tool()
     def check_settings(path: str = "", role: str = "", compare_with: str = "") -> str:
         """Check a settings.json for the current Prism/Lente version: missing, obsolete and
-        example values.  Secret values are never shown.
+        example values.  Secret values are never shown.  Most settings of a Prism are not in it,
+        they are set in Lente, see docs/source/prism_settings.rst.
 
         path: default public/settings.json (a new clone has none), may be outside the repo, ~ is
             the home directory

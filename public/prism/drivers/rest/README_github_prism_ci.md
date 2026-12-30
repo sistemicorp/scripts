@@ -72,8 +72,8 @@ for more details)
 * `--wait` is how long the job tries again while the hardware is used by another script, or Prism
   restarts
   * Prism never takes hardware from an operator's script, even if it is idle.  An operator must exit it
-  * CI can run while an operator's script for other hardware is loaded, unless `max_runners` in
-  `settings.json` is 1
+  * CI can run while an operator's script for other hardware is loaded, unless Prism is set to
+  one script at a time, see Prism Settings in the documentation
 * `--timeout` is how long the test can run.  `timeout-minutes` must be longer than both together
 * With `use_https`, see the comment in the workflow
 * For a pull request `GITHUB_SHA` is GitHub's test merge, not the last commit of the branch.  Use
@@ -102,7 +102,8 @@ for more details)
   * `HTTP 401` - the GitHub secret is not the same as `rest_api_token`
   * `HTTP 404: there is no script` - the station does not have the script, sync it from Lente
   * `HTTP 404, the reply is not JSON` - this version of Prism is too old to load a script
-  * `HTTP 409: the most scripts are loaded already` - exit a script in Prism, or increase `max_runners`
+  * `HTTP 409: the most scripts are loaded already` - exit a script in Prism, or increase
+    `Test scripts at the same time` in the settings of this Prism in Lente
   * `HTTP 422` - the script or one of its subs can't be used
   * `HTTP 503` - `rest_api_token` is not set in `settings.json`
   * `hardware ... is in use by another script` - exit that script in Prism

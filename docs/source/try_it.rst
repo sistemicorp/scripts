@@ -80,7 +80,7 @@ Then send Prism your account.  In the `Station Manager` select the station `stat
 3. Run a Test
 *************
 
-On its first start Prism gets the test scripts from Lente, which takes a few seconds.
+On its first start Prism gets the test scripts and its settings from Lente, which takes a few seconds.
 
 Open https://127.0.0.1:6590, Chrome can show the same warning again.  Log in with the same email and
 password.  The top of the page shows `Lente: connected`.

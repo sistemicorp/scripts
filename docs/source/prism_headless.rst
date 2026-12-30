@@ -105,6 +105,8 @@ first, on the same computer and with the same `public` folder,
 * The credential is kept in `public/.env`.  In CI, a job that starts from a clean checkout must put
   this file back, store it like any other secret of your CI and don't commit it.
 * If Lente refuses the station, start the Prism GUI and enrol it again.
+* Headless mode uses the settings that the Prism GUI saved from Lente, in `public/station_settings.json`.  It does not
+  get new ones itself, start the Prism GUI once for that.  See :doc:`Prism Settings <prism_settings>`.
 
 
 Upload the Results
@@ -183,7 +185,8 @@ The container needs a `public` folder with the scripts package, `settings.json` 
 one, the license.  A checkout of your scripts repo has the scripts.  The other two are not in git, and
 `actions/checkout` of GitHub deletes them if they are in the checkout from an earlier job.  So copy them into
 `public` in each job, from a folder on the computer or from a secret of your CI service.  For `settings.json` use the
-:ref:`starter file <settings_json:Starter Files>` for a Prism, with the `site_key` of your Lente.
+:ref:`starter file <settings_json:Starter Files>` for a Prism, with the `site_key` of your Lente.  The other settings
+have good defaults for CI.  To change one, add it to that file.
 
 A new Prism station without scripts must be enrolled, and started once in the normal way to get them from
 Lente.

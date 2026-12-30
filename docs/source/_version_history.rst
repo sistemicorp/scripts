@@ -31,7 +31,7 @@ run it.  Use its `migrate_version` prompt.
    :ref:`Getting Updates From Sistemi <fork-updates>`.  Fix your scripts and drivers as the
    Migration Guide says, and check them with `prism_dev.py --lint`.
 #. Update the `settings.json` of each computer, as the Migration Guide says.  `settings.json`
-   is not synced by Lente.
+   is not synced by Lente.  The settings of a Prism are in Lente, see :doc:`Prism Settings <prism_settings>`.
 #. Let the stations send their staged results to Lente before upgrading, check that each
    station's `public/result/.../stage` folder is empty.
 #. Stop Lente, and back up the results database and the Lente files, see
@@ -137,8 +137,19 @@ is none.  ``./prism.sh admin --reset <email>`` sets a new password.  It needs th
   ``git rm --cached public/settings.json``.
 * A checkout of an older commit or branch replaces the file on that computer without a question.  Copy it before.
 
-``max_runners`` is 8 if it is not in `settings.json`, it was 1.  Set it to 1 on a station that must only load one
-script at a time, see :doc:`settings.json <settings_json>`.
+The settings of each Prism are set in Lente, with `Prism Defaults` and `Settings` in the `Station Manager`, and a
+record of who changed what.  Nobody edits a file on a Prism computer any more.  A Prism still restarts and runs tests
+without Lente, only the first start of a new Prism needs it.  See :doc:`Prism Settings <prism_settings>`.
+
+* A setting that Lente has is not used any more from the `settings.json` of a Prism with a Lente.  Set values that are
+  not the default in Lente.  `site_key`, `use_https`, `net_iface`, `rest_api_token` and `opcua_server` stay in the file.
+* A Prism without Lente has all its settings in `settings.json`, as before.
+
+The `disk_space` health check has default rules, `Critical` below 5% free, `Error` below 10% and `Warn` below 20%.  It
+was off if `settings.json` had none.
+
+A Prism loads up to 8 scripts at the same time, it was 1.  Set `Test scripts at the same time` to 1 for a station that
+must only load one.
 
 .. _no-demo-mode:
 

@@ -165,8 +165,8 @@ resource that is really shared, Prism does not check the names.
 Hardware in Use
 ~~~~~~~~~~~~~~~
 
-Prism can run more than one script at the same time, up to `max_runners` in `settings.json`
-(see :doc:`settings.json <settings_json>`).  A script takes all the hardware its drivers
+Prism can run more than one script at the same time, 8 by default, see `Test scripts at the same time` in
+:doc:`Prism Settings <prism_settings>`.  A script takes all the hardware its drivers
 find, so a second script must find other hardware, or it fails to load.
 
 * A driver that holds its device open, like a serial port, opens it exclusively, see
@@ -570,7 +570,7 @@ tests firmware in CI.  There is no hardware, Prism has the web server.
 * Driver type: `REST`
 * `{"name": <str>, "channels": <#>}` - `name` is required, clients use it as the target.
   `channels` is 1 to 8, default 1, the same as the script's other drivers.
-* The API is off until `rest_api_token` is set in :doc:`settings.json <settings_json>`.
+* The API is off until `rest_api_token` is set in the :doc:`settings.json <settings_json>` of that Prism.
   With plain HTTP the token can be read on the network, so `use_https` is recommended.
 * Each target is claimed as `rest:<name>`, see `Hardware in Use`_.
 * An operator loads the script, or the client does.  Then Prism runs it once and unloads it, and nobody

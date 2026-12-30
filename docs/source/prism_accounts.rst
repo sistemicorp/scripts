@@ -25,8 +25,8 @@ the Script Runner exits, unless a User logs in before then.  A User logged out f
 leaves the Script Runner loaded.
 
 A User is logged out after 10 minutes without activity.  This time does not count while a test is
-running, it starts when the test ends.  See `session_inactive_timeout_s` in
-:doc:`settings.json <settings_json>`.
+running, it starts when the test ends.  To change it see `Seconds without activity before logout` in
+:doc:`Prism Settings <prism_settings>`.
 
 Closing the browser (every Prism page) logs the User out a few seconds later.  This aborts any
 running tests and exits the Script Runner.

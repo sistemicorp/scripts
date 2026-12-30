@@ -148,7 +148,8 @@ Do one Prism completely, steps 5 and 6, before you start on the next one.
 #. On the Prism computer, open Lente in the browser and log in.
 #. In the `Station Manager`, under `Station Credentials`, press `New Code`.  Select the type
    `Prism`, enter the name that the computer will have, for example `line1-eol-01`, and press `Create`.
-   Lente adds the type to the name, so this station is `line1-eol-01 Prism`.
+   Lente adds the type to the name, so this station is `line1-eol-01 Prism`.  The section `Settings` can stay closed,
+   the defaults are good for most stations.
 #. It shows a command and a code.  Copy the command, and paste it in a terminal of the admin account.
 #. Enter the `site_key` and the code when it asks for them.
 
@@ -157,10 +158,14 @@ command, don't type it.
 
 It gets the Prism image from Lente, the Prism needs no internet access if it has Docker.  Right after
 Lente is installed it waits until Lente has the image itself.  At its first start Prism gets its
-scripts and license from Lente.
+scripts, license and settings from Lente.  After that it always restarts and runs tests without Lente, also if the
+network fails.
 
 Send it the accounts.  In the Lente `Station Manager` select the station, and press `Sync Users`.
 It takes up to 20 seconds.  Until then nobody can log in to this Prism.
+
+To change the settings of all Prisms use `Prism Defaults` in the `Station Manager`, and for one Prism `Settings`.  You
+don't edit a file on the Prism computer, see :doc:`Prism Settings <prism_settings>`.
 
 
 6. Check the Station
@@ -192,10 +197,14 @@ If the Lente computer fails, you need two backups to replace it.  Keep them on a
 
     docker exec lente_postgres pg_dump -U postgres -Fc resultbasekeysv1 > results.dump
 
-**The Lente files**, after a change to accounts, stations or settings, from the `public` folder:
+**The Lente files**, after a change to accounts, stations or settings, also those of a Prism, from the `public` folder:
 `.env`, `stations.sqlite`, `users.sqlite`, `settings.json` and `sistemi.lic`, and with HTTPS `cert.pem` and
 `key.pem`.  `.env` can only be read with `sudo`.  Without `stations.sqlite` every station must be enrolled
-again, and the stations refuse a Lente with another `cert.pem`.  These files have secrets, keep them private.
+again, and the settings of the Prisms are lost.  The stations refuse a Lente with another `cert.pem`.  These files have
+secrets, keep them private.
+
+The settings of a Prism need no other backup.  To replace a Prism computer, make a new code for the same name, it gets
+the settings of the old one.
 
 To restore, install the new computer as in :ref:`install_guide:Install Lente by Hand`, with the same name
 and IP address, and with the database password that is in your backup of `settings.json`.  Don't make new
@@ -318,26 +327,14 @@ way::
     curl -O http://192.168.0.10:6595/prism.sh
     chmod +x prism.sh
 
-In the same folder make `settings.json`, with your `site_key`.  The same file works for every Prism.
-Add ``"use_https": true`` if Lente uses it.
-
-::
+In the same folder make `settings.json`, with your `site_key`.  Add ``"use_https": true`` if Lente uses it.  All other
+settings come from Lente, see :doc:`Prism Settings <prism_settings>`::
 
     {
-      "site_key": "<your site_key>",
-      "auto_sync_scripts": true,
-      "send_logs_on_startup": true,
-      "health_checks": {
-        "disk_space": {
-          "enable": true,
-          "rules": [
-            {"free": "5%",  "level": "Critical"},
-            {"free": "10%", "level": "Error"},
-            {"free": "20%", "level": "Warn"}
-          ]
-        }
-      }
+      "site_key": "<your site_key>"
     }
+
+Let only your account read it, with ``chmod 600 settings.json``.
 
 Enrol the station with Lente.  It shows the name of the station and waits for a code, see
 :ref:`Station Enrolment <station-enrolment>`::
@@ -380,6 +377,8 @@ If Something Is Wrong
    * - Nobody can log in to a new Prism
      - Press `Sync Users` for it in the Station Manager.  The accounts need the role `Sync Users` and
        `Active`.
+   * - `Settings` shows `Waiting for Prism`, `Restart needed` or `Can't be used`
+     - See :ref:`prism_settings:Use a Change`.
    * - `Site Key` shows `Mismatch`
      - Copy the `site_key` from Lente to the station's `settings.json`, and start Prism again.
    * - Results don't arrive in Lente

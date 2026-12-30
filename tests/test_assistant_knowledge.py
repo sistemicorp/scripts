@@ -336,6 +336,28 @@ def test_check_settings_keeps_the_keys_of_lente(repo):
 KEY_A, KEY_B = "a-site-key-of-24-letters", "b-site-key-of-24-letters"
 
 
+def test_check_settings_of_a_prism_that_lente_has(repo):
+    """ Those that a Prism gets from Lente have no effect in its settings.json """
+    path = "public/settings.json"
+    write(repo, path, '{"site_key": "kkkkkkkkkkkkkkkkkkkk", "max_runners": 1, "net_iface": "tun0"}')
+    out = pk.check_settings(role="prism", root=repo)
+    assert "INFO only used by a Prism without Lente" in out and out.endswith(": max_runners")
+
+    write(repo, "public/station_settings.json", "{}")
+    out = pk.check_settings(role="prism", root=repo)
+    assert "WARN not used, this Prism has them from Lente" in out and out.endswith(": max_runners")
+
+    write(repo, path, '{"site_key": "kkkkkkkkkkkkkkkkkkkk"}')
+    out = pk.check_settings(role="prism", root=repo)
+    assert "WARN" not in out and "ERROR" not in out
+
+
+def test_check_settings_of_the_file_from_lente(repo):
+    """ [Unhappy] it is not one to edit """
+    with pytest.raises(pk.KnowledgeError, match="not edited"):
+        pk.check_settings("public/station_settings.json", root=repo)
+
+
 def test_check_settings_path_in_the_home_directory(repo, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     write(tmp_path, "prism/public/settings.json", "{}")

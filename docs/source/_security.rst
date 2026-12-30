@@ -9,21 +9,25 @@ until the system is operating correctly and only then able encryption and other 
 Settings.json
 =============
 
-Most of the security of the system is set by :doc:`settings.json <settings_json>`.
+Most of the security of the system is set by the :doc:`settings.json <settings_json>` of Lente, and by the
+:doc:`Prism Settings <prism_settings>` that an Admin sets in Lente.
 
-Each Prism and Lente has its own `settings.json`, made when the computer is installed.  Several Prism computers below
-a Lente can have the same settings.
+Each Prism and Lente has its own `settings.json`, made when the computer is installed.
 
 The file has the `site_key` and passwords.  It is not in the git repo, don't add it, and it is not sent between
 Lente and Prism computers.
 
 A Prism does not need the Lente settings, such as the database password, so leave them out there.
 
+The settings that a Prism gets from Lente are signed with the `site_key`, also without HTTPS, and Prism refuses them if
+they were changed on the way.  Only an Admin of Lente can change them, and Lente records each change.
+
 
 Manifest Checking
 =================
 
-Enable Manifest checking in the :doc:`settings.json <settings_json>` file.
+Turn it on for Prism with `Check that scripts were not changed` in the :doc:`Prism Settings <prism_settings>`, and for
+Lente with `manifest_check` in its :doc:`settings.json <settings_json>`.
 
 The Manifest (file) is created by Lente to ensure the integrity of all the scripts and supporting files.
 The manifest is a list of files and corresponding hashes, which Prism will use to validate there are no
@@ -130,15 +134,15 @@ The following are further suggestions to improve security,
 * encrypt the hard disk by the OS
 * strong admin password
 * set a unique `site_key`, see :doc:`settings.json <settings_json>`
-* enable result encryption
-* regularly purge the backups from the disk, (or disable backups, not recommended)
+* enable result encryption, `Encrypt the results` in the :doc:`Prism Settings <prism_settings>`
+* regularly purge the backups from the disk, (or keep no copy of the results, not recommended)
 * use Account Roles for users
 * A Ubuntu Operator account could launch Chrome in kiosk mode and launch the Prism URL
 * Prism only connects out to Lente (port 6595).  Port 6590 is the Prism browser UI, so it only needs
   to be reachable from where operators use Prism, usually just `localhost`.  If OPC UA is enabled
   it uses 4840.
-* If nobody uses Prism from another computer, set `local_access_only` in :doc:`settings.json <settings_json>`.
-  Port 6590 is then closed to the network, without a firewall.
+* If nobody uses Prism from another computer, turn on `Only this computer can open the Prism pages` in the
+  :doc:`Prism Settings <prism_settings>`.  Port 6590 is then closed to the network, without a firewall.
 
 
 Postgres DB
@@ -205,7 +209,7 @@ Prism/Lente use `public/cert.pem` and `public/key.pem`.
   station yourself.  A Lente below another Lente has its own certificate.
 * If you make new files on Lente, copy the new `cert.pem` to each Prism, delete its `key.pem`, and start
   Prism again.
-* See the :doc:`settings.json <settings_json>` to enable HTTPS.
+* Set `use_https` in the :doc:`settings.json <settings_json>` of Lente and of each Prism to enable HTTPS.
   With `use_https` on, Lente does not start if `cert.pem` or `key.pem` is missing.  Prism needs
   `cert.pem`.
 * An upstream Lente (`result_server_url`) is not checked against the site certificate.  Over HTTPS
