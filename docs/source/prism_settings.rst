@@ -43,6 +43,8 @@ A change of `Prism Defaults` is for each Prism that uses that default, a value t
 
 A value that can't be used is not saved, the reason is shown next to it.
 
+A setting with an info icon has a help text, point at it to read it.  `Docs` opens this page at that section.
+
 A Prism below another Lente gets its settings from that Lente.  The Lente above shows its marks, but can't change
 its settings.
 
@@ -97,6 +99,8 @@ All Settings
 `Default` is the value of `Prism Defaults` on a new Lente.  The last column is the name in `settings.json`, for a
 Prism without Lente.  Its defaults are in :ref:`settings_json:Prism Without Lente`.
 
+.. _prism-settings-scripts:
+
 .. list-table:: Scripts
    :header-rows: 1
    :widths: 27 12 38 23
@@ -114,6 +118,8 @@ Prism without Lente.  Its defaults are in :ref:`settings_json:Prism Without Lent
      - off
      - Needs a license, see :ref:`_security:Manifest Checking`
      - ``manifest_check``
+
+.. _prism-settings-results:
 
 .. list-table:: Results
    :header-rows: 1
@@ -135,6 +141,8 @@ Prism without Lente.  Its defaults are in :ref:`settings_json:Prism Without Lent
      - on
      - See :ref:`settings_json:Logs Sent at Startup`
      - ``send_logs_on_startup``
+
+.. _prism-settings-testing:
 
 .. list-table:: Testing
    :header-rows: 1
@@ -163,6 +171,8 @@ Prism without Lente.  Its defaults are in :ref:`settings_json:Prism Without Lent
      - In the Test Portal
      - ``result_stats_max_buckets``
 
+.. _prism-settings-users:
+
 .. list-table:: Users
    :header-rows: 1
    :widths: 27 12 38 23
@@ -184,6 +194,8 @@ Prism without Lente.  Its defaults are in :ref:`settings_json:Prism Without Lent
      - Other computers can't connect to port 6590, also not to the REST API.  Leave it off if a browser or a program
        on another computer uses Prism.  Lente and OPC-UA are not affected
      - ``local_access_only``
+
+.. _prism-settings-health-checks:
 
 **Health Checks**
 
