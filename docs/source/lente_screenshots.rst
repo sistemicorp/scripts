@@ -136,7 +136,8 @@ Prism and Lente Station management console, Admin only.
     loaded.  If a user logs in before the sync starts, it waits and runs after they log out.
 
 * `git pull` (shown only on the root Lente, `"root_authority": true`) updates the Lente scripts from
-  GitHub.  The branch, and a new version on GitHub, are shown next to the button.
+  GitHub.  `Up to date`, or a new version on GitHub, is shown next to the button.  Its tooltip has the
+  installed version, the branch and the commit.
   It requires `public/git_pull_watcher.sh` to be running on the Lente host, see
   :ref:`Lente Git Pull <lente-git-pull>`.
 * `Latest release` (shown only on the root Lente) is the newest Prism and Lente version on Docker Hub.

@@ -822,14 +822,17 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
   shown next to the button when there is a new version, or `New commits are available` when the
   new commits have the same version, for example after a merge.  Nothing changes in your scripts
   until you press `git pull`, unless :ref:`auto_git_pull <auto-git-pull>` is on.
-* `Branch release` next to the button is the branch that Lente uses, so you see what is released to the stations.
+* `Up to date` is shown when there is nothing to pull.
+* Hold the mouse over the text next to the button to see the installed version, the branch and the commit
+  that Lente uses, and the time and the result of the last check and the last pull.
 * If GitHub can't be checked, `can't check for a new version` is shown, and the reason is in the
-  system log.  The button still works.
+  tooltip and in the system log.  The button still works.
 * Lente refuses the pull if the watcher is not running, and refuses Sync Script while a pull is
   in progress.
 * While a pull is in progress, a spinner and `git pull in progress...` are shown next to the
   button.  When the pull is done, a notice shows the result, for example `Already up to date.`,
-  the files changed, or the git error.  The last result and its time stay next to the button.
+  the files changed, or the git error.  After a pull that failed, `git pull failed` is shown next to
+  the button, and the error is in the tooltip.
 * If the watcher gives no result within 5 minutes, a notice asks you to check the log.  The full
   git output of each pull is in `public/.git_pull.log` on the Lente host.
 

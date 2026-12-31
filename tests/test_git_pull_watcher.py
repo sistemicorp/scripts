@@ -51,6 +51,11 @@ def _git(folder, *args):
                     *args], check=True, capture_output=True)
 
 
+def _head(repo):
+    return subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
 def _commit(repo, version):
     (repo / "public").mkdir(exist_ok=True)
     (repo / "public" / "VERSION").write_text(f"branch=master\nversion={version}\n")
@@ -88,16 +93,16 @@ def test_new_version_is_found_without_a_pull(repos):
     found = _watch_once(clone)
     assert (found["success"], found["commits"], found["version"]) == (True, 1, "0.10-2")
     assert "0.10-1" in (clone / "public" / "VERSION").read_text()
-    head = subprocess.run(["git", "-C", remote, "rev-parse", "HEAD"], capture_output=True,
-                          text=True).stdout.strip()
-    assert found["commit"] == head
+    assert (found["commit"], found["head"]) == (_head(remote), _head(clone))
+    assert found["commit"] != found["head"]
 
 
 def test_nothing_is_available_after_a_pull(repos):
     remote, clone = repos
     _commit(remote, "0.10-2")
     (clone / "public" / ".git_trigger").touch()
-    assert _watch_once(clone)["commits"] == 0
+    found = _watch_once(clone)
+    assert (found["commits"], found["head"]) == (0, _head(remote))
     assert "0.10-2" in (clone / "public" / "VERSION").read_text()
 
 
@@ -108,6 +113,7 @@ def test_remote_not_reachable(repos):
     found = _watch_once(clone)
     assert found["success"] is False
     assert found["message"].startswith("fatal:")
+    assert found["head"] == _head(clone)
     assert "version check failed" in (clone / "public" / ".git_pull.log").read_text()
 
 
