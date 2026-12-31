@@ -138,6 +138,11 @@ Prism and Lente Station management console, Admin only.
 * `git pull` (shown only on the root Lente, `"root_authority": true`) updates the Lente scripts from
   GitHub.  `Up to date`, or a new version on GitHub, is shown next to the button.  Its tooltip has the
   installed version, the branch and the commit.
+  While connected stations get the new scripts automatically, it shows for example
+  `Up to date. Auto Sync to 1 of 4 stations`.  The tooltip lists the stations that are left, and those that are
+  in use, which wait until the user logs out.
+  It is best to do a `git pull` when all stations are online, a line below the button says so if some are offline.
+  Those get the new scripts when they are back, if `Install new scripts automatically` is on in their settings.
   It requires `public/git_pull_watcher.sh` to be running on the Lente host, see
   :ref:`Lente Git Pull <lente-git-pull>`.
 * `Latest release` (shown only on the root Lente) is the newest Prism and Lente version on Docker Hub.

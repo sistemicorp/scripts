@@ -720,6 +720,7 @@ Both work without internet access, the older version is still in the library.
 
 **What happens on the computers**
 
+* It is best to update when all computers are online, the page says so if some are not.
 * A computer that is offline gets its update when it is back.  A computer that just went offline is still shown
   as online for up to 2 minutes, see `Last Ping`.
 * The image is downloaded while Prism is used.  Prism is then replaced when its user has logged out and no
