@@ -78,6 +78,8 @@ A new Prism has no accounts.  Add your own, with the role `ADMIN`::
     cd ~/git/scripts/public
     ./prism.sh admin me@example.com
 
+`me@example.com` is the login name, it can also be a name like `admin1`.  Prism sends no emails.
+
 It asks for a password of at least 12 characters.  If the Prism image is not on the computer it is downloaded first,
 which takes a few minutes.
 
@@ -92,7 +94,7 @@ To change a setting of this Prism edit that file, and start Prism again.  The la
 
 This is only for Prism.  The first admin of Lente is made by `install.sh`, see the
 :doc:`Installation Guide <install_guide>`, or behind the proxy with ``./proxy.sh admin``, see :ref:`lente-proxy`.
-Lente then sends the accounts to its Prisms with `Sync Users`.
+Lente then sends the accounts with the role `Sync Users` to its Prisms by itself.
 
 
 Start Prism
@@ -107,7 +109,7 @@ need one to run tests.
 
 .. image:: static/Screenshot_prism_demo_2.png
 
-Press the Login button (upper right corner), and use the email and password of your admin account.
+Press the Login button (upper right corner), and use the login name and password of your admin account.
 
 ``--server=none`` is saved, next time ``./prism.sh start`` is enough.
 
@@ -169,14 +171,14 @@ If no Admin can log in, set a new password from a terminal on the Prism computer
 
 * Prism can keep running, and a running test goes on.  Whoever is logged in with this account is logged out.
 * The account must be an Admin.  It keeps its roles, and is made `Active`.
-* If you don't know the email of the Admin account, leave out ``--reset`` and use another email.  This adds a new
+* If you don't know the login name of the Admin account, leave out ``--reset`` and use another one.  This adds a new
   Admin, who can see all accounts in `Account Management`.
 * After many failed logins Prism refuses more of them for up to 10 minutes, also with the new password.
 * Don't delete `public/users.sqlite`, it has all the accounts.
 
-**A Prism with a Lente** gets its accounts from Lente.  Set the password there, and press `Sync Users`.  If Lente
-can't be used, for example because it is down, both commands also work on this Prism, in `~/prism/public`.  The next
-`Sync Users` replaces the password of an account that came from Lente.
+**A Prism with a Lente** gets its accounts from Lente.  Set the password there, Prism gets it
+by itself.  If Lente can't be used, for example because it is down, both commands also work on this Prism, in
+`~/prism/public`.  When Lente is back it replaces the password of an account that came from Lente.
 
 
 .. _prism-gets-lente:
@@ -187,7 +189,7 @@ Connect It to a Lente Later
 Install Prism again with `install.sh`, see :ref:`Install a Prism <install_guide:5. Install a Prism>`.
 
 * It asks for the `site_key` of Lente, and makes a new folder, `~/prism/public`.  Lente sends it the scripts and its
-  settings, and the accounts with `Sync Users`.
+  settings, and the accounts with the role `Sync Users`.
 * If you changed settings of this Prism, set them in Lente too, see :doc:`Prism Settings <prism_settings>`.
 * Your clone of the scripts repo is not changed.  Don't connect the clone itself to Lente, `Sync Script` replaces
   all of its `public/prism`.

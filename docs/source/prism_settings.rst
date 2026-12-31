@@ -173,8 +173,7 @@ Prism without Lente.  Its defaults are in :ref:`settings_json:Prism Without Lent
      - In settings.json
    * - Seconds without activity before logout
      - 600
-     - A running test counts as activity.  0 is never, but a user who stays logged in blocks `Sync Users` and
-       `Sync Script`
+     - A running test counts as activity.  0 is never, but a user who stays logged in blocks `Sync Script`
      - ``session_inactive_timeout_s``
    * - Hours before a user must log in again
      - 168, a week

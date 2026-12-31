@@ -13,15 +13,17 @@ display on the jig, not at the Prism screen, so tell them what your jig shows.
 1. Operator Accounts
 ********************
 
-Make the accounts in Lente, and send them to the stations,
+Make the accounts in Lente, it sends them to the stations,
 
 #. In `Admin`, `Account Management`, press `New Account`
+#. Enter a login name, for example `operator1`.  An operator needs no email
 #. Set `Active`, `OPERATOR` and `Sync Users`.  The password needs at least 12 characters
-#. In `Station Manager`, select the stations and press `Sync Users`.  Nobody can be logged in on the
-   station, and no script can be loaded
+#. Press `Add`.  The line under the table shows when the stations have the account.  A station that runs a test gets
+   it when the test ends
 
-This needs the `ADMIN` role.  When an operator leaves, turn `Active` off and sync again.  Give each
-operator their own account, don't share one.  See :doc:`Lente Accounts <lente_accounts>` for the other roles.
+This needs the `ADMIN` role.  When an operator leaves, turn `Active` off.  This also logs them out on the
+stations.  Give each operator their own account, don't share one.  See :doc:`Lente Accounts <lente_accounts>` for
+the other roles.
 
 
 2. Travellers

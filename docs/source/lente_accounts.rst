@@ -10,7 +10,15 @@ Users
 
 Users should be added to the system, rather than using the Admin account.
 
-Users are identified by a unique email address.
+Users are identified by a unique login name, for example `operator1` or an email address.
+
+* It has 3 to 64 letters, digits or ``. _ + - @``, and starts with a letter or a digit.  Upper and lower case are
+  the same.
+* It can't be changed later, make a new account instead.
+
+`Email` is where Lente sends its emails to.  It is optional, and several Users can have the same one.  If it is empty
+Lente uses the login name, when that is an email address.  An active User with the role `ADMIN` or `EMAIL` needs an
+address.
 
 Users are added by an Admin user in Account Management.
 
@@ -79,6 +87,8 @@ Developer
 Allows the User to create a Traveller and to use the `Shutdown` page.
 The User **cannot** use the `Station Manager` or `Account Management` pages.
 
+.. _sync-users:
+
 Sync Users
 ==========
 
@@ -88,8 +98,24 @@ will be overridden by the profile on Lente.
 
 All changes to this User should be made on Lente.
 
-Lente sends these Users to the stations with the button `Sync Users`, see
-:ref:`Station Manager <lente_screenshots:Station Manager>`.
+Lente sends these Users to all its Prisms and downstream Lentes by itself.  There is nothing to press.
+
+* A change, also of a password, is sent a few seconds after the last one.  Each station gets it with its next ping,
+  normally within half a minute.
+* A Prism that runs a test gets the change when the test ends.  A loaded script doesn't matter.  An offline station
+  gets it when it is back.
+* If a station can't save the accounts Lente tries again, first after a minute, then less often, up to 30 minutes.
+* A User who is not `Active`, is deleted, or doesn't have this role any more can't log in to the stations after that.
+  `Account Management` asks before such a change.
+* A User who is logged in to a station is logged out when the account is disabled there, or gets a new password.  On
+  Prism this also exits a loaded script.
+* An account of the station itself with the same login name becomes the one of Lente, with its password and roles.
+  Whoever is logged in with it is logged out once.  Other accounts of the station are not changed.
+* A new Lente without an active User with this role sends nothing.  So a Lente that lost its accounts doesn't disable
+  those of the stations.
+
+`Account Management` shows under the table which stations have the accounts, and why the others wait.  The column
+`Accounts` of the :ref:`Station Manager <lente_screenshots:Station Manager>` shows the same.
 
 Dashboard
 =========
@@ -114,13 +140,13 @@ Email
 
 LENTE ONLY
 
-The User gets the email summary of the results and the health of the stations, at the email address of the
-account.  Admin Users get it without this role.  Email has to be set up first, see
+The User gets the email summary of the results and the health of the stations, at the `Email` of the
+account.  An address gets one summary, also if several Users have it.  Admin Users get it without this role.  Email has to be set up first, see
 :ref:`Email <email-notifications>`.
 
 The role gives no rights, a User with only this role can't open any restricted page.
 
-The button `Sync Users` does not send this role, each Lente has its own recipients.
+Lente does not send this role to other Lentes, each Lente has its own recipients.
 
 
 .. _login-code:
@@ -183,11 +209,11 @@ are lost.
 
 * Only approved people may have access to the Lente computer's Ubuntu account, as whoever has it can do this.
 * The account must be an Admin.  It keeps its roles, and is made `Active`.
-* If you don't know the email of the Admin account, leave out `--reset` and use another email.  This adds a
+* If you don't know the login name of the Admin account, leave out `--reset` and use another email.  This adds a
   new Admin, who can see all accounts in `Account Management`.
 * If Lente is held at a version, use that image, for example `sistemicorp/lente:v<version>`.
-* If the account comes from an upstream Lente with `Sync Users`, set the password on that Lente and sync
-  again.  A password set here is replaced at the next sync.
+* If the account comes from an upstream Lente, set the password on that Lente.  A password set here is replaced
+  within a minute or so, if the upstream Lente can be reached.
 * After many failed logins Lente refuses more of them for up to 10 minutes, also with the new password.
 * Don't delete `public/users.sqlite`, it has all the accounts.
 

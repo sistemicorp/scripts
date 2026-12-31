@@ -327,7 +327,7 @@ A ``settings.json`` that is there is not changed.  ``setup`` lists the values th
 ``use_https`` on and ``"postgres"`` as the Postgres ``ip``.
 Change them and run ``setup`` again, until it says "Setup done".
 
-``admin`` adds your admin account, and asks for its password (at least 12 characters).  The account has the role
+``admin`` adds your admin account, with the email as its login name, and asks for its password (at least 12 characters).  The account has the role
 `Sync Users`, remove it in `Account Management` if you don't want this account on your stations.
 A new Lente has no users.
 Skip it if ``public/users.sqlite`` already has your admin.

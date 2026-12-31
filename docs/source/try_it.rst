@@ -41,7 +41,7 @@ Only the admin account has no default.  Enter your own email, and a password of 
 At the end it shows the address of Lente, https://127.0.0.1:6595.  Open it in Chrome.  Lente made its own
 certificate, so Chrome shows a warning the first time.  Press `Advanced`, and then `Proceed`.
 
-Press `Login`, and use the email and password of your admin account.  The top of the page shows
+Press `Login`, and use the email and password of your admin account, the email is its login name.  The top of the page shows
 `dB Connected`.
 
 `Home` has a `Setup` panel with what is left to do.  Lente checks each step itself.  The next two parts of this
@@ -73,8 +73,7 @@ It asks for,
   Copy what is between the quotes of the value, it is not shown when you paste it
 * the code from Lente
 
-Then send Prism your account.  In the `Station Manager` select the station `station1 Prism`, and press
-`Sync Users`.  It takes up to 20 seconds.  Until then nobody can log in to Prism.
+Lente then sends your account to Prism by itself.  It takes up to a minute.  Until then nobody can log in to Prism.
 
 
 3. Run a Test

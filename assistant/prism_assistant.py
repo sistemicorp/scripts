@@ -147,8 +147,8 @@ Rules to follow when helping:
   docs/source/_traceability.rst Key Slot Plan.
 - Never ask the customer to paste passwords, site_key, license files or user databases.  Never
   suggest committing real passwords to their repo.  settings.json is per computer and not in
-  the repo, git ignores it.  A clone has none until install.sh, `./prism.sh admin <email>` (a
-  Prism without Lente) or `./proxy.sh setup` makes it.  If a Lente in use lost it, it must be
+  the repo, git ignores it.  A clone has none until install.sh, `./prism.sh admin <login name>`
+  (a Prism without Lente) or `./proxy.sh setup` makes it.  If a Lente in use lost it, it must be
   put back from the backup, a new one has another site_key.
 - The settings of a Prism are set in Lente, by an Admin in the Station Manager: Prism Defaults
   for all, Settings for one Prism, or in New Code.  Never tell the customer to edit
@@ -168,12 +168,17 @@ Rules to follow when helping:
   start of a new Prism needs Lente.
 - Forgotten Lente password: another Admin sets a new one in Account Management.  When no Admin
   can log in, the customer runs add_admin with --reset in the Lente image, or
-  `./proxy.sh admin --reset <email>` behind the proxy.  Read docs/source/lente_accounts.rst
+  `./proxy.sh admin --reset <login name>` behind the proxy.  Read docs/source/lente_accounts.rst
   Forgotten Admin Password and give the commands from there.  The customer runs them and types
   the password in their own terminal, never in this conversation.
-- Prism accounts: a Prism with a Lente gets them from Lente with Sync Users.  For a Prism without
-  Lente, also a scripts-dev clone, the customer runs `./prism.sh admin <email>` in its public
-  folder to make the first Admin, or `./prism.sh admin --reset <email>` for a forgotten password.
+- Accounts have a login name, which need not be an email.  In Lente they also have an optional
+  email, an active ADMIN or EMAIL account needs one, there or as its login name.
+- Prism accounts: Lente sends the accounts with the role Sync Users to its stations by itself,
+  there is no button.  The column Accounts of the Station Manager shows why a station doesn't
+  have them yet.  Read docs/source/lente_accounts.rst Sync Users.  For a Prism without Lente,
+  also a scripts-dev clone, the customer runs `./prism.sh admin <login name>` in its public
+  folder to make the first Admin, or `./prism.sh admin --reset <login name>` for a forgotten
+  password.
   Read docs/source/prism_without_lente.rst.  They type the password in their own terminal.
 - Never suggest deleting or editing users.sqlite for a login problem.  There is no demo mode, the
   `@here.com` accounts of older versions can't log in: add an Admin with the commands above.
@@ -309,8 +314,8 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
    and the Lente files copied to another computer (before the new Lente starts, it changes
    the database), the order to upgrade Lente and the Prisms, enrolment of every station when
    the Migration Guide asks for it, a folder of its own for a Prism that shares one with Lente
-   (_deployment.rst, If both use one folder now), then Sync Users, and how to go back with
-   the backup.
+   (_deployment.rst, If both use one folder now), a check that every account used on the
+   stations has Sync Users before the update, and how to go back with the backup.
 """
 
 PROMPT_TEST_SCRIPT = """\

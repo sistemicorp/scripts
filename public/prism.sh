@@ -40,10 +40,11 @@ usage () {
   echo "  update                    Get the version of Prism that Lente offers, no internet is needed."
   echo "                            Prism is started again if it was running."
   echo ""
-  echo "  admin <email>             Add an admin account, asks for its password.  For a Prism without"
-  echo "                            Lente, with a Lente the accounts come from 'Sync Users'."
+  echo "  admin <login name>        Add an admin account, asks for its password.  For a Prism without"
+  echo "                            Lente, with a Lente the accounts come from there."
   echo "                            Makes $SETTINGS_FILE if there is none.  Prism can be running."
-  echo "  admin --reset <email>     Set a new password on an admin account, if it is forgotten"
+  echo "  admin --reset <login name>"
+  echo "                            Set a new password on an admin account, if it is forgotten"
   echo ""
   echo "  stop                      Stop Prism, and cancel an update that is in progress"
   echo ""
@@ -629,7 +630,7 @@ settings_help () {
         echo "- With a Lente: install this Prism with install.sh, see $INSTALL_GUIDE"
     fi
     if [[ -z $opt_server || $opt_server == "none" ]]; then
-        echo "- Without a Lente: ./prism.sh admin <email>, it makes the file and your account"
+        echo "- Without a Lente: ./prism.sh admin <login name>, it makes the file and your account"
     fi
 }
 
@@ -761,8 +762,8 @@ JSON
 # Adds the first admin account, or sets a new password with --reset.  A running Prism goes on.
 admin () {
     local tty_args=() reset_args=() needs_settings="" result server_arg="" name source
-    if [[ -z $admin_email ]]; then
-        fail "Usage: ./prism.sh admin [--reset] <email>"
+    if [[ -z $admin_login ]]; then
+        fail "Usage: ./prism.sh admin [--reset] <login name>"
     fi
     check_own_folder
     load_options
@@ -789,7 +790,7 @@ admin () {
         -v "$(pwd)":/app/public \
         --entrypoint sh \
         "${opt_image}" -c '[ -f "$1" ] || exit "$2"; shift 2; exec python -m "$@"' sh \
-        "${ADD_ADMIN//.//}.pyc" $EXIT_OLD_IMAGE $ADD_ADMIN "${reset_args[@]}" "$admin_email"
+        "${ADD_ADMIN//.//}.pyc" $EXIT_OLD_IMAGE $ADD_ADMIN "${reset_args[@]}" "$admin_login"
     result=$?
     if [[ $result == "$EXIT_OLD_IMAGE" ]]; then
         echo "The image $opt_image is too old for 'admin', nothing was changed." >&2
@@ -816,8 +817,7 @@ admin () {
         fi
     done
     if [[ $opt_server != "none" ]]; then
-        echo "This Prism has a Lente, its accounts normally come from 'Sync Users' in the Station"
-        echo "Manager of Lente."
+        echo "This Prism has a Lente, which sends it the accounts with 'Sync Users' by itself."
     elif [[ $(docker inspect --type=container -f '{{.State.Running}}' $CONTAINER \
             2> /dev/null) != "true" ]]; then
         echo "Start Prism with: ./prism.sh ${server_arg}start"
@@ -826,7 +826,7 @@ admin () {
 
 # the command runs after all the flags are read
 command=""
-admin_email=""
+admin_login=""
 reset=""
 pull_image=""
 while [ "$#" -gt 0 ]; do
@@ -847,8 +847,8 @@ while [ "$#" -gt 0 ]; do
 
     -*) fail "unknown option: $1";;
     *)
-      if [[ $command == "admin" && -z $admin_email ]]; then
-        admin_email="$1"; shift 1
+      if [[ $command == "admin" && -z $admin_login ]]; then
+        admin_login="$1"; shift 1
         continue
       fi
       if [[ -n $command ]]; then

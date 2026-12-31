@@ -93,8 +93,9 @@ Ver 0.11.x
 The settings of every Prism and Lente are set in the browser, and the demo mode is gone.  Read the
 Migration Guide below before you update from 0.10.
 
-The last images of 0.10, Lente `0.10.51` and Prism `0.10.36`, already have these changes.  If you did the steps
-of the Migration Guide for them, only the update itself is left.
+The last images of 0.10, Lente `0.10.51` and Prism `0.10.36`, already have these changes, except for
+:ref:`the accounts <accounts-0-11>`.  If you did the steps of the Migration Guide for them, only that part and the
+update itself are left.
 
 
 New in 0.11
@@ -104,6 +105,8 @@ New in 0.11
 * Lente warns about a low yield and a test that keeps failing, see :ref:`Product Alerts <product-alerts>`.
 * There are more health checks, and they need no settings, see :ref:`Health Checks <health-checks>`.
 * Failed logins are limited, and Admins can need a code by email, see :ref:`login-code`.
+* A login name need not be an email any more, see :doc:`Lente Accounts <lente_accounts>`.
+* Lente sends changed accounts to its stations by itself, see :ref:`Sync Users <sync-users>`.
 * The root Lente can pull new scripts by itself, see :ref:`auto-git-pull`.
 * The Prism image has common Python packages for your scripts, see :ref:`Python Packages <python-packages>`.
 
@@ -125,8 +128,8 @@ example scripts and use your own repo later, and it can use any branch, see
 A Lente that is in use can show it once, press `Hide` if you don't need it.  It needs the `git_pull_watcher.sh` of
 this version.
 
-``./prism.sh admin <email>`` makes the first admin account of a Prism without Lente, and its `settings.json` if there
-is none.  ``./prism.sh admin --reset <email>`` sets a new password.  It needs the Prism image of this version.  See
+``./prism.sh admin <login name>`` makes the first admin account of a Prism without Lente, and its `settings.json` if there
+is none.  ``./prism.sh admin --reset <login name>`` sets a new password.  It needs the Prism image of this version.  See
 :doc:`Prism Without Lente <prism_without_lente>`.
 
 
@@ -184,8 +187,27 @@ A Prism loads up to 8 scripts at the same time, it was 1.  Set `Test scripts at 
 must only load one.
 
 
-Accounts and Site Key
----------------------
+.. _accounts-0-11:
+
+Accounts
+--------
+
+Update Lente and its Prisms together.  A Prism that is not updated yet gets no accounts, and `Accounts` in the
+`Station Manager` says that it needs an update.  The accounts that it has still work.
+
+Existing accounts are kept.  Their login name is the email that they have, and Lente still sends emails to it.
+
+There is no `Sync Users` button any more.  Each updated Prism and downstream Lente gets the accounts shortly after it
+starts.  So check this before you update Lente,
+
+* Every account that is used on the stations has `Sync Users` and is `Active`, in `Account Management`.  Accounts that
+  a station got from Lente before, and that are not sent any more, are disabled on the station.
+* No two accounts have the same name with other upper and lower case, for example `Me@example.com` and
+  `me@example.com`, on Lente and on each Prism.  They are the same login name now.  Delete one of them.
+
+
+Demo Mode and Site Key
+----------------------
 
 .. _no-demo-mode:
 
@@ -195,9 +217,9 @@ shows a notice with the command that adds one.  It asks for a password of at lea
 
 * Lente: ``docker exec -it lente python -m web_app.common.add_admin <email>``
 * Lente behind the proxy: ``./proxy.sh admin <email>``, in `public/proxy`
-* Prism with a Lente: add the Admin on Lente, then press `Sync Users` in the `Station Manager`.  If Lente can't be
-  used, ``./prism.sh admin <email>`` on the Prism computer
-* Prism without Lente: ``./prism.sh admin <email>``
+* Prism with a Lente: add the Admin on Lente, with the role `Sync Users`.  If Lente can't be used,
+  ``./prism.sh admin <login name>`` on the Prism computer
+* Prism without Lente: ``./prism.sh admin <login name>``
 
 The `site_key` `demo-site-key-change-me` is refused.  Prism and Lente still run with it, and Prism runs tests, but
 `Sync Script`, travellers and image updates from Lente don't work.  Set a real one, see

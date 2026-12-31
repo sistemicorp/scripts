@@ -10,6 +10,7 @@ usage () {
   echo "                   settings.json if there is none."
   echo "                   --test uses a self-signed certificate, to try it on a LAN."
   echo "  admin <email>    Add an admin account, asks for its password. A new Lente has no users."
+  echo "                   The email is its login name."
   echo "  admin --reset <email>"
   echo "                   Set a new password on an admin account, if it is forgotten."
   echo "  settings         List the settings that were changed on the Settings page of Lente."

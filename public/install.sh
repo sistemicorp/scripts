@@ -731,8 +731,8 @@ install_prism () {
     wait_for_page Prism "$scheme://127.0.0.1:$PRISM_PORT/" prism
     say "Prism is installed"
     echo "It runs at $scheme://127.0.0.1:$PRISM_PORT"
-    echo "To do: nobody can log in yet.  In the Station Manager of Lente select"
-    echo "'$(hostname) Prism' and press 'Sync Users'."
+    echo "Lente sends the accounts that have 'Sync Users' to '$(hostname) Prism' by itself, within"
+    echo "a minute or so.  Until then nobody can log in."
 }
 
 # --- the root Lente and any other one ---

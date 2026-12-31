@@ -10,7 +10,7 @@ read it.
 
 Your line lead gives you,
 
-* an account: an email and a password
+* an account: a login name and a password
 * a traveller: a printed page with a large bar code
 * what the lights or the display on your jig mean, see `Rules for This Line`_
 * the rule for failed units: where they go
@@ -22,7 +22,7 @@ Your line lead may do steps 1, 2 and 5 for you.
 *********
 
 #. Open Prism in the browser and press `Login`
-#. Enter your email and password
+#. Enter your login name and password
 
 One person at a time can be logged in to a station.  If someone else is still logged in, Prism offers
 `Log them out and continue`.  This stops any test they are running, so check with them first.

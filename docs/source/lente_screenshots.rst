@@ -109,20 +109,24 @@ Prism and Lente Station management console, Admin only.
 * `Prism Defaults` sets the settings of all Prisms that are enrolled with this Lente, `Settings` those of the selected
   Prism, see :doc:`Prism Settings <prism_settings>`.  The `Settings` column shows `Waiting for Prism`,
   `Restart needed` or `Can't be used` when a Prism does not run with the settings that it should have
-* Select stations and take actions - `Ping`, `Get Log`, `Restart`, `Sync Users`, `Sync Script`
+* The `Accounts` column is empty when the station has the accounts that Lente sends, see :ref:`Sync Users <sync-users>`.
+  Else it shows why not,
+
+  * `sent shortly`: with one of the next pings
+  * `a test is running`: they are sent when it ends
+  * `failed, sent again later`: the log of the station has the reason
+  * `the station needs an update`: it gets no accounts, as its version can't tell which ones it has.  The accounts
+    that it has still work
+
+* Select stations and take actions - `Ping`, `Get Log`, `Restart`, `Sync Script`
 
   * Lente never connects to a station.  An action is sent in the reply to the station's next
     ping, about every 20 seconds, so stations behind a firewall or NAT can be managed.  The `Cmd`
     column shows the action as `pending`, then `sent`.  An action not picked up within 2 minutes
     is dropped and shown as `expired`.
-  * `Sync Users` sends the accounts that have the role `Sync Users`.  Accounts that a station got from
-    Lente before and that are not sent any more are deactivated there.  If no active account has the
-    role, a notice says so
-  * `Sync Users` and `Sync Script` are disabled while a user is logged in to the selected station,
-    or while its test runner has a script loaded (`Runner` is `IDLE` or `RUNNING`).  Prism also
-    refuses these syncs while a script is loaded, and refuses `Sync Script` while a user is logged in,
-    because installing scripts restarts Prism.  Log out on the station to allow them, logging out
-    exits the Script Runner.
+  * `Sync Script` is disabled while a user is logged in to the selected station, or while its test runner has a
+    script loaded (`Runner` is `IDLE` or `RUNNING`).  Prism also refuses it then, because installing scripts
+    restarts Prism.  Log out on the station to allow it, logging out exits the Script Runner.
   * `Restart` asks for confirmation when a selected station has a user logged in or a script
     loaded, because restarting aborts any running tests.  Restart stays available to recover a
     station that is not responding.  It also warns if a station does not start again by itself, because it was
@@ -174,12 +178,13 @@ Account Management
 
 A single page manages all of the Account Management features.
 
-The table at the top summarizes the Users; their email, whether they are Active, their Language, and their Roles.
+The table at the top summarizes the Users; their login name, email, whether they are Active, their Language, and their
+Roles.  The line under it shows which stations have the accounts.
 
 * `New Account` creates a User
 * Selecting a User in the table loads them into the editor below
 
-The editor sets the User's Language, whether the account is `Active`, and which Roles they hold.  `Set Password`
+The editor sets the User's `Email`, Language, whether the account is `Active`, and which Roles they hold.  `Set Password`
 sets the User's password.  `Update` saves the changes, `Reset` discards them, and `Delete` removes the User.
 
 .. image:: static/Screenshot_lente_acct_mgt.png

@@ -12,7 +12,8 @@ Users
 
 Users should be added to the system, rather than using the Admin account.
 
-Users are identified by a unique email address.
+Users are identified by a unique login name, for example `operator1` or an email address.  It has 3 to 64 letters,
+digits or ``. _ + - @``, and upper and lower case are the same.
 
 Users are added by an Admin user in Account Management.
 
@@ -37,7 +38,7 @@ If a User is logged in from another browser, the login page names them and offer
 After many failed logins Prism refuses more of them for up to 10 minutes.  A browser that logged in to the
 account before has its own limit, so other people can't lock a User out.
 
-When the password of a User changes, also by `Sync Users`, the User must log in again with the new password.
+When the password of a User changes, also when Lente sends a new one, the User must log in again with the new password.
 The browser where Users change their own password stays logged in.
 
 
@@ -95,10 +96,10 @@ Sync Users
 
 A User with this setting means their profile is controlled from Lente.  You
 may edit the user here on Prism, but if Users are sync'd from Lente, your changes
-will be overridden by the profile on Lente the next time there is a sync with Lente.
+will be overridden by the profile on Lente within a minute or so.  This includes a password that is changed on Prism.
 
 All changes to this User should be made on Lente.
 
-Lente sends these Users to the stations with the button `Sync Users`, see
-:ref:`Station Manager <lente_screenshots:Station Manager>`.
+Lente sends these Users to the stations by itself after each change.  A running test ends first.  See
+:ref:`Sync Users <sync-users>` of Lente.
 

@@ -134,7 +134,7 @@ your scripts repo, it gets the scripts, drivers and license from its Lente.
       (decrypt failed).  Fix it and start Prism again.
 
   * For a Prism without a Lente, git clone your scripts repo.  In its `public` folder make an account
-    with ``./prism.sh admin <email>``, and start Prism with `--server=none`, see
+    with ``./prism.sh admin <login name>``, and start Prism with `--server=none`, see
     :ref:`Prism Without Lente <prism-full-install>`.
 
 * Lente
@@ -265,7 +265,7 @@ folder that the other one uses.
 
        bash install.sh 127.0.0.1
 
-#. Enter the `site_key` and the code when it asks for them, then press `Sync Users` in the `Station Manager`.
+#. Enter the `site_key` and the code when it asks for them.  Lente then sends its accounts by itself.
 
 Continue with :ref:`Check the Station <install_guide:6. Check the Station>`.
 

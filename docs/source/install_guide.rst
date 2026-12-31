@@ -128,7 +128,8 @@ tick.  Do the steps from top to bottom.  You can go on while you wait for someth
 * **Create an account for the stations**: see step 4 below.  Done when an active account that is not an Admin has
   `Sync Users`
 * **Connect your first Prism**: see step 5 below
-* **Send the accounts to the Prism**: at the end of step 5 below.  Until then nobody can log in to that Prism
+* **Send the accounts to the Prism**: Lente does it by itself.  Done when the Prism has them, until then nobody can
+  log in to it
 * **Run a test**: see step 6 below.  Only results since the first Prism connected count, if you kept an older database
 * **Set up email (optional)**: on the `Settings` page, see :ref:`Email <email-notifications>`
 
@@ -156,7 +157,7 @@ In Lente go to `Admin`, `Account Management`,
 #. press `New Account` and make an account to set up and check the stations, with `Active`, `CONFIGMAN` and
    `Sync Users`.  `CONFIGMAN` can select the script to run.  A password needs at least 12 characters
 #. make an account for each operator, with `Active`, `OPERATOR` and `Sync Users`.  With `OPERATOR` only, a
-   test is started from a traveller
+   test is started from a traveller.  The login name can be a name like `operator1`, an operator needs no email
 #. check your own account.  `install.sh` gave it `ADMIN` and `Sync Users`, which lets Lente send it to the
    stations.  Better remove `Sync Users`, else somebody who gets its password at a station is also an Admin of Lente
 
@@ -185,8 +186,8 @@ Lente is installed it waits until Lente has the image itself.  At its first star
 scripts, license and settings from Lente.  After that it always restarts and runs tests without Lente, also if the
 network fails.
 
-Send it the accounts.  In the Lente `Station Manager` select the station, and press `Sync Users`.
-It takes up to 20 seconds.  Until then nobody can log in to this Prism.
+Lente then sends it the accounts that have `Sync Users`, by itself.  It takes up to a minute.  Until then nobody can
+log in to this Prism.
 
 To change the settings of all Prisms use `Prism Defaults` in the `Station Manager`, and for one Prism `Settings`.  You
 don't edit a file on the Prism computer, see :doc:`Prism Settings <prism_settings>`.
@@ -399,8 +400,8 @@ If Something Is Wrong
    * - The code is refused
      - It works once, for one hour, and only for the exact name that Prism shows.  Make a new code.
    * - Nobody can log in to a new Prism
-     - Press `Sync Users` for it in the Station Manager.  The accounts need the role `Sync Users` and
-       `Active`.
+     - The accounts need the role `Sync Users` and `Active`.  The `Accounts` column of the Station Manager shows why
+       a station doesn't have them yet.
    * - `Settings` shows `Waiting for Prism`, `Restart needed` or `Can't be used`
      - See :ref:`prism_settings:Use a Change`.
    * - `Site Key` shows `Mismatch`
