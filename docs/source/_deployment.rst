@@ -704,7 +704,8 @@ press `Add latest Lente`, select that version and press `Release`.
 #. If they work, do the same with more Prisms.
 #. Select the version in the library and press `Release`.  Lente then offers to let the Prisms of your trial
    follow the released version again.  Accept it, else they are left out the next time.
-#. Press `Update all Prism`, or select some of them and press `Follow the released version`.
+#. Lente then offers to update all Prisms that are not held.  Accept it, or do it later with `Update all Prism`,
+   or select some of them and press `Update to the released version`.  A release alone updates nothing.
 
 A downstream Lente is updated in the same way.  If both have an update, do the Lentes first, the page reminds
 you.  The root Lente is updated by hand, with ``./lente.sh update``, or behind the proxy as in
