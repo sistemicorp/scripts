@@ -8,7 +8,7 @@ this documentation, your scripts, the drivers and the Prism APIs.
 
 It can help you,
 
-* migrate to a new Prism/Lente version, for example `0.10` to `0.11`
+* migrate to a new Prism/Lente version, for example `0.11` to `0.12`
 * write test scripts and Python test code, and lint them
 * run scripts without the GUI, in CI or from other software, see
   :doc:`Headless Mode <prism_headless>`

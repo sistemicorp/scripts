@@ -873,10 +873,7 @@ troubleshooting, are in the comments at the top of `public/git_pull_watcher.sh`.
     sudo systemctl enable --now lente-git-pull-watcher.service
 
 * Test it by pressing `git pull` and checking `public/.git_pull.log`.
-* After a pull that changes `public/git_pull_watcher.sh`, the watcher starts itself again.  One from
-  before scripts version 0.10.32 does not, restart it once after the pull::
-
-    sudo systemctl restart lente-git-pull-watcher
+* After a pull that changes `public/git_pull_watcher.sh`, the watcher starts itself again.
 
 
 .. _change-scripts-repo:

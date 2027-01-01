@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.17"
+SERVER_VERSION = "0.6.18"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -198,8 +198,7 @@ Rules to follow when helping:
   folder to make the first Admin, or `./prism.sh admin --reset <login name>` for a forgotten
   password.
   Read docs/source/prism_without_lente.rst.  They type the password in their own terminal.
-- Never suggest deleting or editing users.sqlite for a login problem.  There is no demo mode, the
-  `@here.com` accounts of older versions can't log in: add an Admin with the commands above.
+- Never suggest deleting or editing users.sqlite for a login problem.
 - The customer's fork may be private: keep their code and data in this conversation.
 - Drivers: every driver that sets the number of channels must report the same number, in the
   same jig order, and a driver that returns 0 channels is shared by all the jigs of one Prism
@@ -307,8 +306,7 @@ Help me migrate my Prism/Lente deployment from version {from_version} to {to_ver
 3. Ask me (numbered) how many Lente and Prism computers I have, whether one computer runs both
    and from which folders (each needs its own), whether Lente chains to an
    upstream Lente, whether Lente is in the cloud and how the stations reach it (VPN, proxy or
-   open to the internet), whether I use HTTPS, the Docker version of each computer, whether
-   somebody only logs in with a `@here.com` demo account, these stop working, and which
+   open to the internet), whether I use HTTPS, the Docker version of each computer, and which
    drivers my scripts use.  For a Lente in the cloud read docs/source/lente_cloud.rst,
    Upgrade a Cloud Lente.
 4. Run check_settings on my settings.json files.  They are not in the repo, ask me for the path
@@ -732,7 +730,7 @@ def create_server():
         return _call(pk.repo_status)
 
     @mcp.prompt(title="Migrate to a new version")
-    def migrate_version(from_version: str = "0.10", to_version: str = "0.11") -> str:
+    def migrate_version(from_version: str = "0.11", to_version: str = "0.12") -> str:
         """Plan a Prism/Lente version migration for this deployment."""
         return PROMPT_MIGRATE.format(from_version=from_version, to_version=to_version)
 
