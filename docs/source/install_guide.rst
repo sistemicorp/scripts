@@ -123,8 +123,9 @@ tick.  Do the steps from top to bottom.  You can go on while you wait for someth
 
 * **Use your own scripts**: done if you gave the address of your own repo.  Else it shows the command to
   :ref:`change to it <change-scripts-repo>`
-* **Add your license**: save the file as `~/git/scripts/public/sistemi.lic` and start Lente again.  Lente sends it to
-  the stations
+* **Add your license**: commit the file to your own repo as `public/sistemi.lic`, see
+  :ref:`Add your license <commit-license>`.  Then pull it on Lente and start Lente again.  Lente sends it to the
+  stations
 * **Create an account for the stations**: see step 4 below.  Done when an active account that is not an Admin has
   `Sync Users`
 * **Connect your first Prism**: see step 5 below

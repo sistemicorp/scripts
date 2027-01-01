@@ -68,6 +68,23 @@ Remove the temporary bare clone folder and perform a standard clone of your new 
    rm -rf scripts.git
    git clone https://github.com/yourname/private-repo.git
 
+.. _commit-license:
+
+5. Add your license
+-------------------
+
+Save the license file from Sistemi as `public/sistemi.lic` in your private repo, and commit it.  `.gitignore` has this
+file, because Sistemi's repo is public, so the first time it needs ``-f``,
+
+.. code-block:: bash
+
+   git add -f public/sistemi.lic
+   git commit -m "Add the license"
+   git push
+
+Lente gets the license with its next git pull, start Lente again to use it.  Lente sends it to the stations.  For a
+new license replace the file and commit it, without ``-f``.
+
 
 .. _fork-updates:
 
@@ -103,10 +120,6 @@ private repo, and merge it into your branch,
 * Keep all of `docs`, or delete the whole folder with ``git rm -r docs`` and read the documentation
   online.  With only some pages deleted, each update has conflicts and the documentation can't be built.
   The :doc:`Prism Assistant <_assistant>` reads `docs`, so keep it if you use the assistant.
-* Don't commit `public/sistemi.lic`.  The license belongs in the `public` folder of the Lente computer, and
-  Lente sends it to the stations.  If your fork has it in git, remove it from git and keep the file with
-  ``git rm --cached public/sistemi.lic``, then commit.  When you pull that commit on the Lente computer git
-  deletes the file there, so copy it first and put it back after.
 * If you changed a Sistemi driver, merge carefully, or copy the driver into a folder of your own
   so later updates don't conflict.
 * Don't commit `public/settings.json`, it has the secrets of one computer.  `.gitignore` leaves it out.  If your

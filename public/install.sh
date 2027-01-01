@@ -15,6 +15,7 @@ REPO_KEY=id_ed25519
 # while the scripts are changed to those of another repo
 NEW_SCRIPTS=refs/install_sh/new
 KEPT_SETTINGS="$SCRIPTS_REPO_DIR.settings.json"
+KEPT_LICENSE="$SCRIPTS_REPO_DIR.sistemi.lic"
 # what Lente needs of the scripts repo, in public
 SCRIPTS_FILES=(lente.sh git_pull_watcher.sh prism/api.py)
 WATCHER_SERVICE=lente-git-pull-watcher.service
@@ -935,6 +936,12 @@ get_scripts_repo () {
         mv -f "$KEPT_SETTINGS" "$ROOT_LENTE_DIR/$SETTINGS_FILE" \
             || fail "$KEPT_SETTINGS has the settings of Lente, it could not be moved back"
     fi
+    if [[ -e $KEPT_LICENSE && -e "$ROOT_LENTE_DIR/sistemi.lic" ]]; then
+        rm -f "$KEPT_LICENSE"  # the one of the user's repo is there
+    elif [[ -e $KEPT_LICENSE ]]; then
+        mv "$KEPT_LICENSE" "$ROOT_LENTE_DIR/sistemi.lic" \
+            || fail "$KEPT_LICENSE is the license of Lente, it could not be moved back"
+    fi
     if [[ -e "$SCRIPTS_REPO_DIR/.git" ]]; then
         echo "$SCRIPTS_REPO_DIR is already there"
         if is_sistemi_repo "$(scripts_url)"; then
@@ -978,7 +985,8 @@ $changed
 Commit them in your own repo, and undo them here."
 }
 
-# check_new_scripts <branch>: fails if they can't replace the ones that are here
+# check_new_scripts <branch>: fails if they can't replace the ones that are here.  Sets new_license
+# if the repo has a license that replaces the one that is here
 check_new_scripts () {
     local file lost tips=(HEAD) in_the_way=()
     scripts_git merge-base HEAD "$NEW_SCRIPTS" > /dev/null \
@@ -996,12 +1004,17 @@ $lost
 Push them to your repo first."
     # such as users.sqlite, git replaces a file of .gitignore without a question
     while IFS= read -r -d '' file; do
-        [[ ! -e "$SCRIPTS_REPO_DIR/$file" || $file == "public/$SETTINGS_FILE" ]] \
-            || in_the_way+=("$file")
+        if [[ ! -e "$SCRIPTS_REPO_DIR/$file" || $file == "public/$SETTINGS_FILE" ]]; then
+            continue
+        elif [[ $file == public/sistemi.lic ]]; then
+            new_license=yes
+        else
+            in_the_way+=("$file")
+        fi
     done < <(scripts_git diff -z --name-only --no-renames --diff-filter=A HEAD "$NEW_SCRIPTS")
     [[ ${#in_the_way[@]} == 0 ]] || not_changed "Your repo has files that would replace those of this computer:
 $(printf '%s\n' "${in_the_way[@]}")
-Don't delete the accounts, stations or license here, remove them from your repo."
+Don't delete the accounts or stations here, remove these files from your repo."
 }
 
 # use_scripts <branch> <commit> <commit of the remote branch> <url>
@@ -1032,6 +1045,7 @@ scripts_version () {
 # not enough, the user's repo can be older than what is here
 change_scripts_repo () {
     local url=$1 old_branch old_commit old_upstream old_url replaced failed="" others
+    local license="$ROOT_LENTE_DIR/sistemi.lic" new_license=""
     local settings="$ROOT_LENTE_DIR/$SETTINGS_FILE" tracked="public/$SETTINGS_FILE"
     check_local_changes
     get_repo_access "$url"
@@ -1042,6 +1056,7 @@ change_scripts_repo () {
     echo "The scripts change from version $(scripts_version HEAD) to $(scripts_version \
         "$NEW_SCRIPTS"), of the branch $branch."
     echo "The accounts, stations, results and settings stay.  Lente is started again."
+    [[ -z $new_license ]] || echo "The license of your repo replaces the one of this computer."
     ask_yes "Continue?" y || not_changed "Stopped."
     check_local_changes  # again, git pull can have been pressed
 
@@ -1054,6 +1069,9 @@ change_scripts_repo () {
     if [[ -e $settings ]]; then
         mv "$settings" "$KEPT_SETTINGS" || not_changed "$settings could not be moved."
     fi
+    if [[ -n $new_license ]]; then  # git does not replace it
+        mv "$license" "$KEPT_LICENSE" || failed=yes
+    fi
     if scripts_git cat-file -e "HEAD:$tracked" 2> /dev/null; then
         scripts_git checkout -q HEAD -- "$tracked" || failed=yes
     fi
@@ -1065,6 +1083,11 @@ change_scripts_repo () {
         mv -f "$KEPT_SETTINGS" "$settings" \
             || fail "$KEPT_SETTINGS has the settings of Lente, move it to $settings"
     fi
+    if [[ -e $KEPT_LICENSE && -n $failed ]]; then
+        mv -f "$KEPT_LICENSE" "$license" \
+            || fail "$KEPT_LICENSE is the license of Lente, move it to $license"
+    fi
+    rm -f "$KEPT_LICENSE"
     trap - INT TERM HUP
     [[ $failed != broken ]] || fail "Git could not change the scripts, and could not go back to those
 of before, see above.  $SCRIPTS_REPO_DIR has the commit $old_commit of $old_url."

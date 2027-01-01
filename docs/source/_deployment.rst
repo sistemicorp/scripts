@@ -894,7 +894,8 @@ example a fork, see :ref:`Your Own Git Repo <_development:Your Own Git Repo>`.  
 It asks you to add a deploy key, as for a new installation, and which branch Lente uses.  It shows the old and
 the new version before it changes anything, and starts Lente again.
 
-* The accounts, stations, results, settings and license stay.
+* The accounts, stations, results and settings stay.  The license stays too, unless your repo has one, which then
+  replaces it.
 * Files that you added and that are in no repo stay too, it lists them.  Lente also sends these to the stations.
 * It stops and changes nothing if work would be lost: the clone has changed files or commits that are not in your
   repo, your repo has another history, or it has files such as `users.sqlite` that would replace the ones of Lente.

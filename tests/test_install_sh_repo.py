@@ -92,6 +92,7 @@ def _assert_not_changed(trial, before, r, reason):
     assert trial.state() == before
     assert not any(call.startswith("lente.sh") for call in r.calls)
     assert not list(trial.clone.parent.glob("*.settings.json"))
+    assert not list(trial.clone.parent.glob("*.sistemi.lic"))
 
 
 @pytest.mark.parametrize("typed_branch, branch", [(RELEASE, RELEASE), ("", "master")])
@@ -214,13 +215,51 @@ def test_no_scripts_in_the_branch(trial):
     _assert_not_changed(trial, before, trial.change(RELEASE, "y", "n"), "has no public/lente.sh")
 
 
-@pytest.mark.parametrize("name", LIVE)
+@pytest.mark.parametrize("name", [name for name in LIVE if name != "sistemi.lic"])
 def test_live_file_in_own_repo(trial, name):
     """[Unhappy] git would replace it without a question, as it is in .gitignore"""
     git(trial.own, "checkout", "-q", RELEASE)
     commit(trial.own, f"public/{name}", "other")
     before = trial.state()
     _assert_not_changed(trial, before, trial.change(RELEASE, "y", "n"), f"public/{name}")
+
+
+@pytest.fixture
+def own_license(trial):
+    """The user's repo has a license, and Lente has one too"""
+    git(trial.own, "checkout", "-q", RELEASE)
+    commit(trial.own, "public/sistemi.lic", "own license")
+    return trial.public / "sistemi.lic"
+
+
+def test_license_in_own_repo(trial, own_license):
+    """It replaces the one of Lente, the other files stay"""
+    r = trial.change(RELEASE, "y", "n")
+    assert r.rc == 0, r.err
+    assert "license of your repo replaces" in r.out
+    assert own_license.read_text() == "own license"
+    assert (trial.public / "users.sqlite").read_text() == LIVE["users.sqlite"]
+    assert git(trial.clone, "status", "--porcelain", "--untracked-files=no") == ""
+    assert not list(trial.clone.parent.glob("*.sistemi.lic"))
+
+
+def test_license_in_own_repo_not_confirmed(trial, own_license):
+    """[Unhappy]"""
+    before = trial.state()
+    _assert_not_changed(trial, before, trial.change(RELEASE, "n"), "Stopped")
+
+
+@pytest.mark.parametrize("new_is_there", [False, True])
+def test_license_power_cut(trial, new_is_there):
+    """[Unhappy] while the license is set aside, the next run puts it back if there is no other"""
+    live, kept = trial.public / "sistemi.lic", trial.clone.parent / "scripts.sistemi.lic"
+    live.rename(kept)
+    if new_is_there:
+        live.write_text("own license")
+    r = trial.computer.run(typed=("y", "", "n"), DATABASE="0123")
+    assert r.rc == 0, r.err
+    assert live.read_text() == ("own license" if new_is_there else LIVE["sistemi.lic"])
+    assert not kept.exists()
 
 
 def test_git_pull_is_running(trial):
@@ -240,6 +279,14 @@ def test_not_confirmed(trial):
                                   "remote add origin git@", "--set-upstream-to=origin/release"])
 def test_git_fails(trial, step):
     """[Unhappy] for example a full disk, it goes back"""
+    before = trial.state()
+    _assert_not_changed(trial, before, trial.change(RELEASE, "y", FAIL=step), "Git could not")
+
+
+@pytest.mark.parametrize("step", ["checkout -q --no-overwrite-ignore --no-track -B release",
+                                  "--set-upstream-to=origin/release"])
+def test_git_fails_license_in_own_repo(trial, own_license, step):
+    """[Unhappy] the license of Lente is put back too"""
     before = trial.state()
     _assert_not_changed(trial, before, trial.change(RELEASE, "y", FAIL=step), "Git could not")
 

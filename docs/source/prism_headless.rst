@@ -182,9 +182,10 @@ Upload after a failed test too, so Lente has every result.  A Lente that is down
 test.
 
 The container needs a `public` folder with the scripts package, `settings.json` and, if you have
-one, the license.  A checkout of your scripts repo has the scripts.  The other two are not in git, and
-`actions/checkout` of GitHub deletes them if they are in the checkout from an earlier job.  So copy them into
-`public` in each job, from a folder on the computer or from a secret of your CI service.  For `settings.json` use the
+one, the license.  A checkout of your scripts repo has the scripts, and the license if you
+:ref:`committed it <commit-license>`.  `settings.json` is not in git, and `actions/checkout` of GitHub deletes it if it
+is in the checkout from an earlier job.  So copy it into `public` in each job, from a folder on the computer or from a
+secret of your CI service.  For `settings.json` use the
 :ref:`starter file <settings_json:Starter Files>` for a Prism, with the `site_key` of your Lente.  The other settings
 have good defaults for CI.  To change one, add it to that file.
 
