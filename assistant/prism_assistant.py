@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.15"
+SERVER_VERSION = "0.6.16"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -68,6 +68,16 @@ Rules to follow when helping:
   ("ratio_max": 1.03) or a limit in the code (min=0).
   Never put steps, action lists, expressions, DUT commands or BOND pins in a script, and never
   generate scripts from another program.  See docs/source/prism_scripts.rst Script Design.
+- Script versions: when you change a script that is in production (a limit, enable, an item
+  added or removed), propose a new script version before changing it: copy it to the next
+  number (P001_BLT_01.scr to P001_BLT_02.scr), change the copy, and say why at the top.  Ask
+  if you don't know whether it is in production.  The program is not copied, and test items
+  and measurement names are not versioned; only a measurement that now means something else
+  gets a new test item.  Update what names the script, such as a CI workflow.  Remove the old
+  version once the new one is in production.  A script still in development is changed in
+  place.  If the customer wants to keep the name in production, that works too, but then only
+  meta_git_public or the date separates the results.  See docs/source/_prodplan.rst Script
+  Versions and When The Code Changes.
 - The customer's scripts fork is where scripts and test code are written and changed, and
   linted: never keep them in another repo and copy them in.  A tool may generate supporting
   files (a BOND header definition file, a pin table) if the tool is in the fork too and each

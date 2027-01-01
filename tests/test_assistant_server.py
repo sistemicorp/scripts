@@ -99,6 +99,8 @@ def test_deploy_prompt_reads_install_and_cloud_docs():
     ("lente_cloud.rst", "Upgrade a Cloud Lente"),
     ("lente_accounts.rst", "Forgotten Admin Password"),
     ("_deployment.rst", "Prism and Lente on One Computer"),
+    ("_prodplan.rst", "Script Versions"),
+    ("_prodplan.rst", "When The Code Changes"),
     ("_development.rst", "Run the Tests"),
     ("_development.rst", "Getting Updates From Sistemi"),
 ])
@@ -211,6 +213,15 @@ def test_script_prompts_read_script_design():
                 await c.get_prompt("review_test_script", {"script": "P1/P1_T01.scr"}))
     for r in run(go):
         assert "Script Design" in r.messages[0].content.text
+
+
+def test_script_version_rule_reaches_the_client():
+    async def go(c):
+        return c.instructions
+    text = " ".join(run(go).split())
+    assert "propose a new script version before changing it" in text
+    assert "still in development is changed in place" in text
+    assert "_prodplan.rst Script Versions" in text
 
 
 def test_flat_test_code_rules():

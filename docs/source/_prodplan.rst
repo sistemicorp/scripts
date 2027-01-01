@@ -296,11 +296,15 @@ see in the results, for example an ECO that changes a limit.
 * say why at the top of the new script, ``// ECO-123: V3V3 max 3400 -> 3450``, and in the git
   commit
 * the program is not copied.  All versions of the script use the same program
+* update what names the script, such as a CI workflow that runs it
 * remove the old version once the new one is in production, git keeps it.  Every result records
   the scripts version (`meta_git_public`), so the exact old files can always be found
 
-Changing a script in place, keeping its name, also works.  Its results are then separated by
-`meta_git_public` or by date, not by `meta_script`.
+A script that is still in development is changed in place, it has no production results to keep
+apart.
+
+Changing a script that is in production without a new version, keeping its name, also works.  Its
+results are then separated by `meta_git_public` or by date, not by `meta_script`.
 
 When The Code Changes
 =====================

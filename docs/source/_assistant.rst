@@ -129,6 +129,8 @@ assistant,
 * lints any script or test code it writes or changes
 * writes scripts as a list of tests with their limits, that a technician can change without a
   programmer, and keeps the test code simple, see :ref:`prism_scripts:Script Design`
+* proposes a new script version before it changes a script that is in production, see
+  :ref:`_prodplan:Script Versions`
 * suggests :doc:`Headless Mode <prism_headless>` when a GUI is not needed or wanted, and the Prism
   GUI when an operator runs the tests
 * analyses test coverage per part (Short, Open, Value) and per IC pin (Short, Open), and only
