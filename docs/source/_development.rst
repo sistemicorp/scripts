@@ -115,6 +115,7 @@ private repo, and merge it into your branch,
    git checkout -b scripts-sync
    git merge scripts/master
 
+* If you last did this before 2027-01-01, see :ref:`Link the New History <rewritten-history>` first.
 * Start from an up to date main branch, as above.  A sync branch made from an old one repeats merges that
   were already done, and misses the newer work in your fork.
 * Merge on a branch, and check it before you merge the branch into your main branch,
@@ -147,6 +148,51 @@ private repo, and merge it into your branch,
 
   Delete each of these from your repo, unless you made a tag with the same name yourself, and then
   make your own, see `Create a Tag`_.
+
+
+.. _rewritten-history:
+
+Once: Link the New History
+--------------------------
+
+On 2027-01-01 Sistemi removed old binary files from the history of the public `scripts` repo, which made it about
+ten times smaller.  All commits have a new ID since then, and the tags before `0.11` are gone.  If your repo was made,
+or last merged from Sistemi, before that date, link the new history with your next update.  Without this step the
+merge has many conflicts.  Do it once per repo, later updates are merged as usual.
+
+In your repo, with your main branch up to date, and in the same terminal for all steps,
+
+.. code-block:: bash
+
+   git fetch scripts
+   git checkout -b scripts-sync
+
+   # NEW is the commit of Sistemi that you merged last, in the new history.  OLD is the same commit in yours
+   key='%at %ct %ae %s'
+   read NEW OLD <<< "$(awk 'NR==FNR {id=$1; sub(/^[^ ]+ /, ""); mine[$0]=id; next}
+       {id=$1; sub(/^[^ ]+ /, ""); if ($0 in mine) {print id, mine[$0]; exit}}' \
+       <(git log --format="%H $key" HEAD) <(git log --topo-order --format="%H $key" scripts/master))"
+   git log --no-walk --format='%h %cs %s' $NEW $OLD
+
+The last command must show two lines with the same date and text, and different IDs.  With one line your repo already
+has the new history, merge as usual.  If it is something else, stop and ask Sistemi.  Then merge,
+
+.. code-block:: bash
+
+   git replace --graft $NEW $OLD
+   git merge scripts/master
+   # if there are conflicts, solve them and commit, before the next command
+   git replace -d $NEW
+
+Your own history does not change, and your repo does not become smaller.
+
+A clone of Sistemi's repo itself, without commits of your own, is changed with these commands.  Files that you changed
+are kept, or it stops,
+
+.. code-block:: bash
+
+   git fetch --prune --tags --force origin
+   git reset --keep origin/master
 
 
 Run the Tests
