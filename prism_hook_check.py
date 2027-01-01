@@ -41,7 +41,6 @@ def hook_problem(root):
             if VERSION_FILE in f.read():
                 return None
         problem = f"is another one, that does not write {VERSION_FILE}"
-    return (f"the pre-commit hook {problem}.  Commits made here keep the old version: stations "
-            "don't get the new scripts, and results can't be traced to them.  Each clone that is "
-            f"used to commit needs {HOOK_FILE}, see docs/source/_development.rst "
-            "'Install Git Hooks'")
+    return (f"the pre-commit hook {problem}.  Commits made here keep the old version, "
+            "so it does not show that the scripts changed.  Each clone that is used to commit "
+            f"needs {HOOK_FILE}, see docs/source/_development.rst 'Install Git Hooks'")

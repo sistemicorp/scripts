@@ -575,19 +575,34 @@ remote_url() {
     printf '%s' "$scheme${host##*@}${url:${#host}}"
 }
 
+head_hash() {
+    git -C "$REPO_DIR" rev-parse -q --verify HEAD 2>/dev/null
+}
+
+# What Lente sends to its stations has changes that are not committed.  --no-optional-locks, to
+# not block the git commands of somebody else
+is_dirty() {
+    [[ -n "$(git --no-optional-locks -C "$PUBLIC_DIR" -c core.fileMode=false status --porcelain -- \
+        prism VERSION lente.sh prism.sh install.sh openssl_req.cnf 2>/dev/null)" ]]
+}
+
+checked_head=""
+
 # success, message, number of new commits, version and hash of the newest one
 write_available() {
-    local branch head
+    local branch head dirty=false
     branch="$(git -C "$REPO_DIR" symbolic-ref -q --short HEAD 2>/dev/null)"
-    head="$(git -C "$REPO_DIR" rev-parse -q --verify HEAD 2>/dev/null)"
+    head="$(head_hash)"
+    checked_head="$head"
+    is_dirty && dirty=true
     # Lente reads the file at any time, so it is replaced in one step
     python3 -c '
 import json, sys
-success, message, commits, version, commit, checked_at, url, branch, head = sys.argv[1:]
+success, message, commits, version, commit, checked_at, url, branch, head, dirty = sys.argv[1:]
 print(json.dumps({"success": success == "true", "message": message, "commits": int(commits),
                   "version": version, "commit": commit, "checked_at": checked_at,
-                  "url": url, "branch": branch, "head": head}))
-' "$1" "$2" "$3" "$4" "$5" "$(date -Iseconds)" "$(remote_url)" "$branch" "$head" \
+                  "url": url, "branch": branch, "head": head, "dirty": dirty == "true"}))
+' "$1" "$2" "$3" "$4" "$5" "$(date -Iseconds)" "$(remote_url)" "$branch" "$head" "$dirty" \
         > "$AVAILABLE_FILE.tmp" \
         && mv -f "$AVAILABLE_FILE.tmp" "$AVAILABLE_FILE"
 }
@@ -683,7 +698,9 @@ while true; do
     beat
 
     if [[ ! -e "$TRIGGER_FILE" ]]; then
-        if (( SECONDS >= next_check )); then
+        # a commit or a checkout on this computer is not left for the next check, Lente puts the
+        # commit in the version that it sends to the stations
+        if (( SECONDS >= next_check )) || [[ "$(head_hash)" != "$checked_head" ]]; then
             check_for_new_version
             next_check=$((SECONDS + CHECK_SECONDS))
         fi

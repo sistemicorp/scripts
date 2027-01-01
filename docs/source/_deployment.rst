@@ -824,9 +824,9 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
   shown next to the button when there is a new version.  Nothing changes in your scripts
   until you press `git pull`, unless :ref:`auto_git_pull <auto-git-pull>` is on.
 * `New commits are available, with the same version` is shown when `public/VERSION` did not change, and a
-  warning is in the system log after the pull.  If scripts changed, press `Sync Script`, or the stations don't
-  get them.  Then check that the :ref:`pre-commit hook <_development:Install Git Hooks>` is installed in each
-  clone that is used to commit.  It also happens after a merge.
+  warning is in the system log after the pull.  The stations get the scripts.  Check that the
+  :ref:`pre-commit hook <_development:Install Git Hooks>` is installed in each clone that is used to commit.
+  It also happens after a merge.
 * `Up to date` is shown when there is nothing to pull.
 * Hold the mouse over the text next to the button to see the installed version, the branch and the commit
   that Lente uses, and the time and the result of the last check and the last pull.
@@ -904,7 +904,7 @@ the new version before it changes anything, and starts Lente again.
       cd ~/git/scripts
       git push git@github.com:my-company/scripts.git HEAD:refs/heads/first-tests
 
-* If the version did not change, press `Sync Script` in the `Station Manager`, see below.
+* The stations get the scripts of the new repo, see below.
 
 This is for a Lente that was installed with `install.sh`.  For one behind the proxy see
 :ref:`Your Own Scripts Repo <cloud-scripts-repo>`.
@@ -916,13 +916,19 @@ computer::
     cd ~/git/scripts
     git checkout release
 
-Then press `Sync Script` in the `Station Manager`.
+**When the stations get the scripts.**  Lente sends the scripts with their version and git commit, for example
+`0.11.31+27747fd`, and the `Station Manager` shows it for each station.  A station with
+`Install new scripts automatically` on is synced when its version or its commit is not the one of Lente, also after
+a merge or a change of the branch that keeps the version.
 
-**The version must change.**  Stations are only synced automatically when `public/VERSION` changes, also after the
-`git pull` button.  The `pre-commit` hook changes it with each commit, but git does not run that hook for a merge,
-and the merge button of GitHub does not either.  After a merge into `release` the version can be the same as before,
-Lente then has the new scripts and the stations do not.  Two branches can also have the same version.  Press
-`Sync Script`, it always sends the scripts, or add a commit after the merge.
+* Lente gets the commit from `git_pull_watcher.sh`.  When that does not run, only the version in `public/VERSION`
+  counts.  After a change with the same version press `Sync Script`, it always sends the scripts.
+* `.dirty` after the commit means that the scripts had changes that were not committed.  Lente does not send such
+  changes automatically, only with `Sync Script`, or together with a new version or commit.
+
+**A conflict in** `public/VERSION` comes with each merge of two branches that both have new commits.  Keep either
+version, and commit the merge on a computer with the `pre-commit` hook, which then writes the right one.  When you
+resolve it on GitHub the version can stay the same, the commit still shows the difference.
 
 
 .. _auto-git-pull:
@@ -944,7 +950,7 @@ page, with `Get new scripts from the Lente above`.
 * **Every push is a release.**  Whoever can push to the branch can run code on your stations.  Use a separate
   branch, for example `production`, protect it on GitHub, and :ref:`let Lente use it <change-scripts-repo>`.
   Merge into it to release.
-* **Every release must change** `public/VERSION`, which a merge does not always do, see
+* A push that does not change `public/VERSION`, such as a merge, is released too, see
   :ref:`Change the Repo or the Branch <change-scripts-repo>`.
 * A pull that fails is not tried again for the same commit.  The error is shown next to the `git pull` button
   and in the system log.  Fix the cause, then press `git pull` or push a new commit.

@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.19"
+SERVER_VERSION = "0.6.20"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -69,8 +69,11 @@ Rules to follow when helping:
   docs/source/_development.rst Clone Your Repo.
 - Git hook: the customer's own (private) fork needs hooks/pre-commit installed in every clone
   that somebody commits from, by each developer, `cp hooks/pre-commit .git/hooks/`.  Git does
-  not copy hooks with a clone.  The hook writes public/VERSION, which makes Lente send new
-  scripts to the stations and is stored in each result (meta_git_public) for traceability.
+  not copy hooks with a clone.  The hook writes public/VERSION, the version that people see
+  and that is stored in each result (meta_git_public) for traceability.  Lente adds the git
+  commit to it when it sends the scripts to the stations, 1.0.12+27747fd, or
+  1.0.12+27747fd.dirty when the scripts had changes that were not committed.  See
+  docs/source/_traceability.rst Find the Scripts of a Result.
   Run repo_status once at the start of each conversation about the customer's repo, before you
   change anything, and again after you help to make a fork or a clone.  If it warns about the
   hook (lint_script does too), tell the customer first, say why it matters and propose to
@@ -79,7 +82,7 @@ Rules to follow when helping:
   replace theirs.  A clone that
   only pulls, such as the one of Lente, does not need it.  The hook does not run for commits
   made on GitHub (an edit, a merge), a merge without conflicts or git revert: the version can
-  then be wrong, so follow with a commit from a clone with the hook.  See
+  then stay the same, only the commit shows the difference.  See
   docs/source/_development.rst Install Git Hooks and docs/source/_deployment.rst Change the
   Repo or the Branch.
 - A script is a list of tests with their limits, readable by a technician who is not a

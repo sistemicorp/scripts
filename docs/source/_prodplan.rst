@@ -298,8 +298,8 @@ see in the results, for example an ECO that changes a limit.
 * the program is not copied.  All versions of the script use the same program
 * update what names the script, such as a CI workflow that runs it
 * remove the old version once the new one is in production, git keeps it.  Every result records
-  the scripts version (`meta_git_public`), to find the old files with, if each commit has its own
-  version, see :doc:`Traceability <_traceability>`
+  the scripts version and its git commit (`meta_git_public`), to find the old files with, see
+  :ref:`_traceability:Find the Scripts of a Result`
 
 A script that is still in development is changed in place, it has no production results to keep
 apart.

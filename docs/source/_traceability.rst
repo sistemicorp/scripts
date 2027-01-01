@@ -32,21 +32,32 @@ the item `id`, for example `mycompany.P001.P001_BLT.BLT100_voltage.V3V3`.
 The result JSON file also has the operator and the station IP address.  These are kept in the
 result file backups (`public/result/.../bkup`), but they are not database columns.
 
-With `meta_git_public` the files in your scripts repo are traceable: scripts, test code, limits, and
-firmware images stored with the scripts (for example in an `assets` folder).  For this each commit must have its
-own version,
+Find the Scripts of a Result
+============================
 
-* install the :ref:`pre-commit hook <_development:Install Git Hooks>` in every clone that is used to commit
-* commits made on GitHub, and some merges, can keep the old version, see
-  :ref:`Change the Repo or the Branch <change-scripts-repo>`.  Add a commit with the hook after them
-* release from one branch, two branches can have the same version
-* commit your changes before the stations get them, Lente also sends files that are not committed
+`meta_git_public` has the version of the scripts and their git commit, for example `1.0.12+27747fd`.  With the
+commit you get the exact files: scripts, test code, limits, and firmware images stored with the scripts (for
+example in an `assets` folder)::
 
-To find the files of a result with `meta_git_public` `1.0.12`, which is `1.0-12` in `public/VERSION`::
+    git checkout 27747fd
 
-    git log --reverse --oneline -G'^version=1\.0-12$' -- public/VERSION
+Lente adds the commit when it sends the scripts to the stations.
 
-The first commit in the list is the one with that version, get its files with `git checkout <commit>`.
+* `1.0.12+27747fd.dirty` means that Lente sent changes that were not committed.  The files of the commit are then
+  not exactly those that ran.  Commit your changes before you press `Sync Script`
+* `1.0.12`, without a commit, is a result from before Lente added it, of a Prism without Lente, or of a Lente
+  whose `git_pull_watcher.sh` did not run.  Find the commit with the version, `1.0.12` is `1.0-12` in
+  `public/VERSION`::
+
+      git log --reverse --oneline -G'^version=1\.0-12$' -- public/VERSION
+
+  The first commit in the list is the one with that version.  This needs the
+  :ref:`pre-commit hook <_development:Install Git Hooks>` in every clone that is used to commit, and two branches
+  can have the same version
+
+To select the results of a version in SQL, with or without a commit::
+
+    where meta_git_public = '1.0.12' or meta_git_public like '1.0.12+%'
 
 
 What You Record

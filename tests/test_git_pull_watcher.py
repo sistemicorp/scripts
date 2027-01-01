@@ -106,6 +106,42 @@ def test_nothing_is_available_after_a_pull(repos):
     assert "0.10-2" in (clone / "public" / "VERSION").read_text()
 
 
+@pytest.mark.parametrize("path, dirty", [
+    (None, False),
+    ("public/VERSION", True),
+    ("public/prism/new.scr", True),
+    ("public/settings.json", False),  # not sent to the stations
+    ("docs/page.rst", False),
+])
+def test_changes_that_are_not_committed(repos, path, dirty):
+    """a09-lente#154, Lente marks the version that it sends"""
+    __, clone = repos
+    if path:
+        (clone / path).parent.mkdir(exist_ok=True)
+        (clone / path).write_text("changed")
+    assert _watch_once(clone)["dirty"] is dirty
+
+
+def test_commit_on_this_computer_is_found_at_once(repos):
+    """[Edge] a09-lente#154, Lente must not send the scripts with the commit before"""
+    __, clone = repos
+    first = _head(clone)
+    fakes_sh = clone.parent / "fakes.sh"
+    # the first sleep of the main loop makes a commit, the second one ends the watcher
+    fakes_sh.write_text(
+        "sleep () { if (( BASH_SUBSHELL )); then command sleep 0.05; return; fi\n"
+        "[[ -z ${slept:-} ]] || exit 0; slept=1\n"
+        'git -C "$REPO_DIR" -c user.name=t -c user.email=t@example.com commit -q --allow-empty '
+        "-m x; }\n" + KEEP_AVAILABLE)
+    public = clone / "public"
+    subprocess.run([WATCHER_SH], cwd=clone, capture_output=True, timeout=20,
+                   env={**os.environ, "BASH_ENV": str(fakes_sh), "PUBLIC_DIR": str(public),
+                        "CHECK_SECONDS": "1000"})
+    found = json.loads((public / ".git_pull_available.json").read_text())
+    assert _head(clone) != first
+    assert found["head"] == _head(clone)
+
+
 def test_remote_not_reachable(repos):
     """[Unhappy] refers to test_new_version_is_found_without_a_pull"""
     remote, clone = repos

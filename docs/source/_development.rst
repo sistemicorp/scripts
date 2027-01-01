@@ -234,13 +234,13 @@ For example,
     cp hooks/pre-commit .git/hooks/
 
 This githook will update `public/VERSION` file that Prism uses to display the version of the scripts.
-A change to `public/VERSION` is also what makes Lente rebuild the scripts package for stations.
 By using this githook, or some other mechanism, the script version is tracked by Prism.  The version
 number is derived from a tag.
 
-Lente also stores the version in each result.  Without the hook the version stays the same when the scripts
-change: the stations don't get the new scripts, and a result does not show which scripts made it.  The hook does
-not run for commits made on GitHub, see :ref:`Change the Repo or the Branch <change-scripts-repo>`.
+Each result has the version too.  Without the hook the version stays the same when the scripts change, and
+only the git commit that Lente adds to it shows the difference, see
+:ref:`_traceability:Find the Scripts of a Result`.  The hook does not run for commits made on GitHub, see
+:ref:`Change the Repo or the Branch <change-scripts-repo>`.
 
 
 Create a Tag
