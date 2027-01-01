@@ -32,9 +32,21 @@ the item `id`, for example `mycompany.P001.P001_BLT.BLT100_voltage.V3V3`.
 The result JSON file also has the operator and the station IP address.  These are kept in the
 result file backups (`public/result/.../bkup`), but they are not database columns.
 
-Because `meta_git_public` is recorded, every file in your scripts repo is traceable: scripts,
-test code, limits, and firmware images stored with the scripts (for example in an `assets`
-folder).  Use the version to find the exact files with `git checkout`.
+With `meta_git_public` the files in your scripts repo are traceable: scripts, test code, limits, and
+firmware images stored with the scripts (for example in an `assets` folder).  For this each commit must have its
+own version,
+
+* install the :ref:`pre-commit hook <_development:Install Git Hooks>` in every clone that is used to commit
+* commits made on GitHub, and some merges, can keep the old version, see
+  :ref:`Change the Repo or the Branch <change-scripts-repo>`.  Add a commit with the hook after them
+* release from one branch, two branches can have the same version
+* commit your changes before the stations get them, Lente also sends files that are not committed
+
+To find the files of a result with `meta_git_public` `1.0.12`, which is `1.0-12` in `public/VERSION`::
+
+    git log --reverse --oneline -G'^version=1\.0-12$' -- public/VERSION
+
+The first commit in the list is the one with that version, get its files with `git checkout <commit>`.
 
 
 What You Record
