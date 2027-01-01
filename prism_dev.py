@@ -16,9 +16,10 @@ import time
 
 from public.prism.api import ResultAPI
 from public.prism.ResultBaseKeysV1 import ResultBaseKeysV1
-from public.prism.script_lint import lint_script, errors, LEVEL_ERROR
+from public.prism.script_lint import lint_script, errors, LEVEL_ERROR, LEVEL_WARN
 from core.shared_state import SharedState
 from core.test_item import EquipmentError
+from prism_hook_check import hook_problem
 from prism_result_scan import scan_result_file
 from prism_subs import find_sub_items_replace
 
@@ -507,6 +508,18 @@ Sistemi Corporation, copyright, all rights reserved, 2019-2026
     return args_dict
 
 
+CI_ENV = "CI"  # set by GitHub Actions and others, nobody commits from that clone
+
+
+def warn_hook():
+    """Log a warning if commits of this clone don't get a new version, it is not a lint error"""
+    if os.environ.get(CI_ENV):
+        return
+    problem = hook_problem(os.path.dirname(os.path.abspath(__file__)))
+    if problem:
+        logger.warning(f"{LEVEL_WARN} {problem}")
+
+
 def lint(script, subs_applied):
     """Log the lint findings.
     :return: True if there are no errors
@@ -514,6 +527,7 @@ def lint(script, subs_applied):
     findings = lint_script(script, subs_applied=subs_applied)
     for f in findings:
         logger.log(logging.ERROR if f.level == LEVEL_ERROR else logging.WARNING, f)
+    warn_hook()
     num_errors = len(errors(findings))
     logger.info("Script lint: {} errors, {} warnings".format(
         num_errors, len(findings) - num_errors))

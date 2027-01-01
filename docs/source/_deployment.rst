@@ -821,9 +821,12 @@ by the helper script `public/git_pull_watcher.sh`.  The button creates the file
 `public` folder is shared with the container by `lente.sh`, so no extra Docker setup is needed.
 
 * The watcher checks GitHub for new commits every 20 seconds.  `Version 0.11.31 is available` is
-  shown next to the button when there is a new version, or `New commits are available` when the
-  new commits have the same version, for example after a merge.  Nothing changes in your scripts
+  shown next to the button when there is a new version.  Nothing changes in your scripts
   until you press `git pull`, unless :ref:`auto_git_pull <auto-git-pull>` is on.
+* `New commits are available, with the same version` is shown when `public/VERSION` did not change, and a
+  warning is in the system log after the pull.  If scripts changed, press `Sync Script`, or the stations don't
+  get them.  Then check that the :ref:`pre-commit hook <_development:Install Git Hooks>` is installed in each
+  clone that is used to commit.  It also happens after a merge.
 * `Up to date` is shown when there is nothing to pull.
 * Hold the mouse over the text next to the button to see the installed version, the branch and the commit
   that Lente uses, and the time and the result of the last check and the last pull.

@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.18"
+SERVER_VERSION = "0.6.19"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -67,6 +67,21 @@ Rules to follow when helping:
   versions offline.  Never use --depth: without the shared history Sistemi's updates can't be
   merged.  Don't replace a clone that exists, or change what install.sh does.  See
   docs/source/_development.rst Clone Your Repo.
+- Git hook: the customer's own (private) fork needs hooks/pre-commit installed in every clone
+  that somebody commits from, by each developer, `cp hooks/pre-commit .git/hooks/`.  Git does
+  not copy hooks with a clone.  The hook writes public/VERSION, which makes Lente send new
+  scripts to the stations and is stored in each result (meta_git_public) for traceability.
+  Run repo_status once at the start of each conversation about the customer's repo, before you
+  change anything, and again after you help to make a fork or a clone.  If it warns about the
+  hook (lint_script does too), tell the customer first, say why it matters and propose to
+  install it, before any commit.  Ask if their other developers have it.  Never use
+  --no-verify.  If the customer has another pre-commit hook, add this one to it, don't
+  replace theirs.  A clone that
+  only pulls, such as the one of Lente, does not need it.  The hook does not run for commits
+  made on GitHub (an edit, a merge), a merge without conflicts or git revert: the version can
+  then be wrong, so follow with a commit from a clone with the hook.  See
+  docs/source/_development.rst Install Git Hooks and docs/source/_deployment.rst Change the
+  Repo or the Branch.
 - A script is a list of tests with their limits, readable by a technician who is not a
   programmer: when only a limit must change, they edit the script, without a programmer.  Each
   item has only id, enable, timeout, min/max, fail and a few values a technician may change
@@ -726,7 +741,8 @@ def create_server():
     def repo_status() -> str:
         """Scripts version, branch, remotes, and how far the repo is from its own origin and from
         Sistemi's scripts (from the last fetch).  Warns when the version comes from Sistemi's
-        tags, or the branch or main branch is behind origin."""
+        tags, the branch or main branch is behind origin, or the pre-commit hook that writes
+        public/VERSION is not installed."""
         return _call(pk.repo_status)
 
     @mcp.prompt(title="Migrate to a new version")

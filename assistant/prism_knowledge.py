@@ -481,7 +481,7 @@ def lint_script(path, root=None):
     findings = _lint(script, subs_applied=False, root=root)
     n_err = len(errors(findings))
     head = (f"{_rel(full, root)}: {n_err} errors, {len(findings) - n_err} warnings")
-    return "\n".join([head] + [str(f) for f in findings])
+    return "\n".join([head] + [str(f) for f in findings] + _hook_status(root))
 
 
 # --- settings.json ----------------------------------------------------------
@@ -767,6 +767,16 @@ def _origin_status(root, branch):
     return out
 
 
+def _hook_status(root):
+    """ Warn when the hook that writes public/VERSION is not installed in this clone """
+    if DEFAULT_REPO not in sys.path:
+        sys.path.insert(0, DEFAULT_REPO)
+    from prism_hook_check import hook_problem
+
+    problem = hook_problem(root)
+    return [f"{LEVEL_WARN} {problem}"] if problem else []
+
+
 def _tag_status(root, sistemi):
     """ Warn when the version of a fork comes from Sistemi's tags
     - a tag on one of Sistemi's commits is taken as Sistemi's, this needs no network
@@ -814,6 +824,7 @@ def repo_status(root=None):
             out.append(f"remote {name}: {_strip_credentials(url)}")
     if branch:
         out += _origin_status(root, branch)
+    out += _hook_status(root)
 
     sistemi = _sistemi_remote(root)
     if sistemi is None:

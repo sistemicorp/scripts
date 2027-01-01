@@ -106,7 +106,8 @@ The tools the AI assistant can use,
   READMEs.  `read_doc` can also read a page from another branch, for example `scripts/master`, to see
   Sistemi's newest Migration Guide before you merge it
 * `read_file` - read files in your scripts repo
-* `list_scripts`, `lint_script` - your scripts, and the :ref:`_development:Script Lint`
+* `list_scripts`, `lint_script` - your scripts, and the :ref:`_development:Script Lint`.  It also warns when
+  the `pre-commit` hook is not installed
 * `check_settings` - check a `settings.json` for the current version, without showing any
   passwords or keys.  It tells which settings in it are not used, because they are set in Lente,
   see :doc:`Prism Settings <prism_settings>` and :doc:`Lente Settings <lente_settings>`
@@ -114,7 +115,8 @@ The tools the AI assistant can use,
   used by test code
 * `repo_status` - your scripts version, and how far your fork is behind its own `origin` and Sistemi's
   scripts.  It warns when your version comes from Sistemi's tags, or when your branch or main branch
-  misses commits of `origin`.  It uses your last `git fetch`
+  misses commits of `origin`, or when the `pre-commit` hook is not installed, see
+  :ref:`_development:Install Git Hooks`.  It uses your last `git fetch`
 
 
 What the Assistant Is Told

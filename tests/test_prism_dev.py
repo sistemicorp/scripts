@@ -442,3 +442,17 @@ def test_sub_value_bad_or_unknown(values):
 ])
 def test_parse_sub_values(subs, expected):
     assert prism_dev.parse_sub_values(subs) == expected
+
+
+@pytest.mark.parametrize("problem, ci, warned", [
+    ("the pre-commit hook is not installed", "", True),   # [Unhappy]
+    ("the pre-commit hook is not installed", "true", False),  # [Edge] nobody commits in CI
+    (None, "", False),
+])
+def test_lint_warns_of_missing_hook(monkeypatch, caplog, problem, ci, warned):
+    """ The warning does not change the result of the lint """
+    monkeypatch.setenv(prism_dev.CI_ENV, ci)
+    monkeypatch.setattr(prism_dev, "hook_problem", lambda _root: problem)
+    monkeypatch.setattr(prism_dev, "lint_script", lambda *_a, **_k: [])
+    assert prism_dev.lint({}, subs_applied=True) is True
+    assert ("pre-commit hook" in caplog.text) is warned

@@ -225,7 +225,8 @@ Install Git Hooks
 =================
 
 The `hooks` folder of the `scripts` repo has a git hook.  Copy it to the `.git/hooks` folder of your
-repository.  Do this again in every new clone, git does not copy hooks.  For example,
+repository.  Each developer does this in every new clone that they commit from, git does not copy hooks.
+For example,
 
 ::
 
@@ -236,6 +237,10 @@ This githook will update `public/VERSION` file that Prism uses to display the ve
 A change to `public/VERSION` is also what makes Lente rebuild the scripts package for stations.
 By using this githook, or some other mechanism, the script version is tracked by Prism.  The version
 number is derived from a tag.
+
+Lente also stores the version in each result.  Without the hook the version stays the same when the scripts
+change: the stations don't get the new scripts, and a result does not show which scripts made it.  The hook does
+not run for commits made on GitHub, see :ref:`Change the Repo or the Branch <change-scripts-repo>`.
 
 
 Create a Tag
@@ -514,6 +519,10 @@ The linter runs,
 * before every ``prism_dev.py`` run.  An error stops the run.
 * when you `Validate` a script in Prism, after substitutions.  An error rejects the script, and
   warnings are shown in the notices.
+
+``prism_dev.py`` also shows a ``WARN`` when the ``pre-commit`` hook is not installed in your clone, see
+`Install Git Hooks`_.  It is not an error, and is not checked in CI (when the environment variable ``CI`` is set)
+or in Prism.
 
 Findings are ``ERROR`` or ``WARN``, and each one names where it is.
 A script problem names the script section, and a code problem names the file, line and item,

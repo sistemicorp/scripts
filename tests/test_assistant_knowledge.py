@@ -476,6 +476,14 @@ def commit(root, rel, text):
     git(root, "commit", "-q", "-m", rel)
 
 
+def install_hook(root, text="echo version=1.0-1 > public/VERSION", mode=0o755):
+    hook = root / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f"#!/bin/sh\n{text}\n")
+    hook.chmod(mode)
+    return hook
+
+
 @pytest.fixture
 def fork(tmp_path):
     """ A fork with its own tag 1.0, its origin, and Sistemi's repo with tag 0.8 as remote
@@ -498,6 +506,7 @@ def fork(tmp_path):
     commit(sistemi, "public/settings.json", '{"site_key": "secret"}')
     git(root, "remote", "add", "--no-tags", "scripts", str(sistemi))
     git(root, "fetch", "-q", "scripts")
+    install_hook(root)
     return root
 
 
@@ -562,6 +571,31 @@ def test_repo_status_good_fork(fork):
     assert "vs scripts/master (last fetch): 1 commits ahead, 3 behind" in out
     assert 'ref="scripts/master"' in out
     assert "WARN" not in out
+
+
+def test_repo_status_warns_of_missing_hook(fork):
+    """[Unhappy] a new clone has no hook, so its commits keep the version"""
+    install_hook(fork).unlink()
+    out = pk.repo_status(root=str(fork))
+    assert "WARN the pre-commit hook is not installed in this clone" in out
+
+
+def test_lint_script_warns_of_missing_hook(fork):
+    """[Unhappy] refers to test_repo_status_warns_of_missing_hook"""
+    write(str(fork), "a.scr", "{}")
+    assert "pre-commit hook" not in pk.lint_script("a.scr", root=str(fork))
+    install_hook(fork).unlink()
+    assert "WARN the pre-commit hook is not installed" in pk.lint_script("a.scr", root=str(fork))
+
+
+@pytest.mark.parametrize("hook, problem", [
+    ({"mode": 0o644}, "is not executable"),
+    ({"text": "flake8"}, "is another one"),
+])
+def test_repo_status_warns_of_unusable_hook(fork, hook, problem):
+    """[Edge] refers to test_repo_status_warns_of_missing_hook"""
+    install_hook(fork, **hook)
+    assert f"WARN the pre-commit hook {problem}" in pk.repo_status(root=str(fork))
 
 
 def test_repo_status_warns_of_sistemi_tags(fork):
