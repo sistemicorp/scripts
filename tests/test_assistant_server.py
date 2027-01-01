@@ -132,6 +132,13 @@ def test_one_computer_development_and_lente_below_another():
     assert "~/lente/public" in prism_assistant.INSTRUCTIONS
 
 
+def test_partial_clone_in_instructions():
+    """A partial clone by default, but not for the mirror, and never a shallow one"""
+    assert "git clone --filter=blob:none" in prism_assistant.INSTRUCTIONS
+    assert "Never use --depth" in prism_assistant.INSTRUCTIONS
+    assert "full clone, without --filter, for the `--bare`" in prism_assistant.INSTRUCTIONS
+
+
 def test_check_settings_tool_compares(tmp_path):
     paths = []
     for name in ("prism", "lente"):

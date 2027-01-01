@@ -315,7 +315,7 @@ another branch, can reach the production Prism before it is ready.
 
 Once, make the clone, with an account that can push to your repo::
 
-    git clone git@github.com:my-company/scripts.git ~/git/scripts-dev
+    git clone --filter=blob:none git@github.com:my-company/scripts.git ~/git/scripts-dev
 
 and set up Python in it, see :ref:`_development:Installing Python`.  Then for each change,
 

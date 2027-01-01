@@ -63,7 +63,9 @@ clone your fork instead.
 
     mkdir -p ~/git
     cd ~/git
-    git clone https://github.com/sistemicorp/scripts.git
+    git clone --filter=blob:none https://github.com/sistemicorp/scripts.git
+
+``--filter=blob:none`` makes the download smaller, see :ref:`Clone Your Repo <partial-clone>`.
 
 Python is only needed on the host for script development, see :ref:`_development:Installing Python`.
 

@@ -60,13 +60,23 @@ Move into the bare clone directory and push everything to your new private URL.
 4. Clean up and clone locally
 -----------------------------
 
-Remove the temporary bare clone folder and perform a standard clone of your new private repo to begin working.
+Remove the temporary bare clone folder and clone your new private repo to begin working.
 
 .. code-block:: bash
 
    cd ..
    rm -rf scripts.git
-   git clone https://github.com/yourname/private-repo.git
+   git clone --filter=blob:none https://github.com/yourname/private-repo.git
+
+.. _partial-clone:
+
+**Clone Your Repo.**  ``--filter=blob:none`` makes a partial clone, which is a much smaller download.  It has all
+the commits, so `git pull` and :ref:`updates from Sistemi <fork-updates>` work as usual.  Git downloads the contents of
+old files when it needs them, for example for ``git blame`` or to check out an old version, and then needs a
+connection to GitHub.
+
+* Leave ``--filter=blob:none`` out if the computer must work with old versions offline, and for the bare clone in step 1.
+* Do not use ``--depth``.  Without the history git can't merge the updates from Sistemi.
 
 .. _commit-license:
 

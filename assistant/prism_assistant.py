@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prism_knowledge as pk  # noqa: E402
 
 SERVER_NAME = "prism-assistant"
-SERVER_VERSION = "0.6.16"
+SERVER_VERSION = "0.6.17"
 CONTACT = "info@sistemi.ca"
 
 INSTRUCTIONS = f"""\
@@ -59,6 +59,14 @@ Rules to follow when helping:
   Prism's are replaced by a sync.  After development the production Prism must be started
   again.  "One Prism per computer" is about two Prisms.  See
   docs/source/_deployment.rst Prism and Lente on One Computer.
+- Cloning the scripts repo, Sistemi's or the customer's own: by default make a partial clone,
+  `git clone --filter=blob:none <url>`.  It has all the commits, so git pull and merging
+  Sistemi's updates work, but old file contents are only downloaded when git needs them, which
+  needs a connection to the remote.  Make a full clone, without --filter, for the `--bare`
+  clone that is mirrored to a new private repo, and for a computer that must work with old
+  versions offline.  Never use --depth: without the shared history Sistemi's updates can't be
+  merged.  Don't replace a clone that exists, or change what install.sh does.  See
+  docs/source/_development.rst Clone Your Repo.
 - A script is a list of tests with their limits, readable by a technician who is not a
   programmer: when only a limit must change, they edit the script, without a programmer.  Each
   item has only id, enable, timeout, min/max, fail and a few values a technician may change
