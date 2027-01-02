@@ -58,7 +58,11 @@ Fields Published
 Methods
 =======
 
-- restart: Restart Prism or Lente application; causes active users to be logged out.
+- restart: Restart the Prism or Lente application, returns True if it restarts.
+
+  - Prism refuses while a test is running or a user is logged in.  It returns False, and a notice on
+    Prism says why.
+  - Lente always restarts, which causes active users to be logged out.
 
 Settings
 ========
